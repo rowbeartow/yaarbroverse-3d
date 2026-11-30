@@ -59,10 +59,10 @@ for (let frame = 0; frame < 400; frame += 1) {
   await page.clock.runFor(1000 / 30);
   const doing = await page.evaluate(() => {
     const { game, pike } = window.__grove;
-    return { seconds: game.seconds, phase: game.pike.phase, fight: game.fishing.fight, fightFor: game.fishing.fightFor, leaping: pike.leaping, y: pike.y };
+    return { seconds: game.seconds, phase: game.pike.phase, fight: game.fishing.fight, fightFor: game.fishing.fightFor, leaping: pike.leaping };
   });
   await page.screenshot({ path: join(out, `${difficulty}-${hero}-${String(frame).padStart(4, '0')}.png`) });
-  console.log(`${frame}: ${doing.seconds.toFixed(2)} s, ${doing.phase}, ${doing.fight} for ${doing.fightFor.toFixed(2)} s more, ${doing.leaping ? 'in the air' : 'in the water'}, drawn at height ${doing.y.toFixed(2)}`);
+  console.log(`${frame}: ${doing.seconds.toFixed(2)} s, ${doing.phase}, ${doing.fight} for ${doing.fightFor.toFixed(2)} s more, ${doing.leaping ? 'in the air' : 'in the water'}`);
   // A second of calm after the thrash, and the film is done.
   if (doing.phase !== 'hooked') break;
   if (after === null && doing.fight === 'calm') after = frame;
