@@ -884,3 +884,11 @@ Claude's calls, building what the owner asked for above. The rules are `src/game
 - **The level card and the pause screen** list the fishing button and the ring on a level with somewhere to fish, and nowhere else.
 - **The test bots** (`tests/helpers/fisher.ts`): the fishing bot presses what a player would on the new controls, and given a delay it sees what the fish and the line do that much late. At 0.35 s it lands every kind on Normal and Hard with no line snapped and no bite missed, and on Normal it lands a fish within three casts wherever it starts. It waits for the monster's shadow to pass before casting near it, as a player would: a lure in the monster's reach is the monster's.
 - **Not merged.** The work is on the branch `claude/youthful-hawking-0m9lxu` and shown on the lake preview page, which opens on "Fishing practice on the jetty" with the controls in the player's hands. It merges at the owner's OK.
+
+## 2026-11-30: The fishing controls are OK, and the pike's attacks on the log stay as they are
+
+The owner's word, after the kids played the practice page: "Catching fish now has about the right difficulty. Aiming and the 'Let go!' warning are great. Your three calls are all OK. The pike's attacks on the log are a little easy and predictable but still fun: leave them."
+
+- **The fishing controls merge as built** ("How the fishing controls are built now", above), numbers unchanged. The three calls Claude put to him with the practice page are all OK.
+- **The pike's attacks on a hero on the floating log are left as they are**: a little easy and predictable, still fun. Do not retune the snap, its tell or the time it lies spent unless he asks.
+- **Next, his ask:** when the hooked pike thrashes it leaps clear of the water and crashes back in with a splash, at least on the longer thrashes. The leap must not change the fight's timing or the "Let go!" warning. He sees a short preview from the game's camera before it merges, and is given the dock's numbers after it.
