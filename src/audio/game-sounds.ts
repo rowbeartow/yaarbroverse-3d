@@ -12,6 +12,7 @@ import type { Game, GameEvent } from '../game/game';
 import { MOVE, STEP } from '../game/hero';
 import type { SolidKind } from '../game/level';
 import type { Water } from '../game/swim';
+import { leapOf } from '../view/pike-leap';
 import type { Sound } from './mix';
 import type { SoundName } from './sounds';
 
@@ -88,6 +89,8 @@ const distanceTo = (game: Game, enemy: Enemy): number => Math.hypot(enemy.x - ga
 
 export class GameSounds {
   private walked = 0;
+  /** Whether the hooked pike was in the air on the last step. */
+  private leaping = false;
   /** What the hero last stood on: a jump pushes off from it. */
   private underfoot: SolidKind = 'bank';
 
@@ -113,6 +116,10 @@ export class GameSounds {
     this.underfoot = this.kindOf(game) ?? this.underfoot;
     this.footsteps(game);
     this.lasting(game);
+    // The hooked pike's leap (looks only: view/pike-leap.ts): the heavy splash as it crashes back in, still on the line.
+    const leaping = leapOf(game.pike, game.fishing) !== null;
+    if (this.leaping && !leaping && game.pike?.phase === 'hooked') this.sound.play('crocSplash');
+    this.leaping = leaping;
   }
 
   private events(game: Game, events: GameEvent[]): void {

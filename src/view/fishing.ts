@@ -321,8 +321,8 @@ export class FishingView {
     return this.fish.find((view) => view.fishId === fish.id) ?? null;
   }
 
-  /** Matches the picture to the rules. `hero` is where the hero's feet are. */
-  update(state: FishingState, hero: { x: number; y: number; z: number }, heroName: HeroName, dt: number, holder: HeroView | null = null): void {
+  /** Matches the picture to the rules. `hero` is where the hero's feet are; `lift` is how far over the water the thing on the line is (the monster pike, leaping). */
+  update(state: FishingState, hero: { x: number; y: number; z: number }, heroName: HeroName, dt: number, holder: HeroView | null = null, lift = 0): void {
     const { spot } = this;
     const near = Math.hypot(hero.x - spot.x, hero.z - spot.z) < NEAR;
     this.group.visible = near;
@@ -445,7 +445,7 @@ export class FishingView {
       lure.y += 3 * 4 * share * (1 - share);
     } else if (state.phase === 'wait' || state.phase === 'bite') {
       lure = new Vector3(at.x, spot.surface + 0.05 - this.sunk + (this.twitch > 0 ? 0.07 * Math.sin(this.twitch * 60) : 0.02 * Math.sin(this.clock * 3)), at.z);
-    } else if (state.phase === 'hooked') lure = new Vector3(at.x, spot.surface - 0.1, at.z);
+    } else if (state.phase === 'hooked') lure = new Vector3(at.x, spot.surface - 0.1 + lift, at.z);
     else if (flying) lure = flying;
     this.bobber.visible = state.phase === 'cast' || state.phase === 'wait' || state.phase === 'bite';
     if (lure && this.bobber.visible) this.bobber.position.copy(lure);
