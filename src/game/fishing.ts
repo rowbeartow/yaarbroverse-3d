@@ -95,7 +95,7 @@ export const FISHING = {
   /** How fast the stick moves the ring, out, back and to either side, in metres a second. */
   aimSpeed: 7,
   /** Where the ring is the first time a cast is aimed: this far out, and this far to the right, clear of the hero standing between it and the camera. */
-  firstAim: 7,
+  firstAim: 6,
   firstAcross: 2.5,
   /** How fast the button winds an empty line in, in metres a second. */
   wind: 8,
@@ -148,7 +148,7 @@ export interface MonsterNumbers {
 export const MONSTER_ID = 0;
 export const MONSTER_SIZE = 330;
 /** With help (Easy), a cast whose ring is within this far of the monster lands beside it. */
-const MONSTER_HELP = 5;
+export const MONSTER_HELP = 5;
 
 /** One fish in the water. `out` and `across` are metres from the spot, along `ahead` and to its right. */
 export interface Fish {

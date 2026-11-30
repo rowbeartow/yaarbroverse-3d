@@ -84,6 +84,18 @@ test.describe('on the keyboard', () => {
     await page.keyboard.down('ArrowUp');
     await expect.poll(async () => (await fishingState(page)).out, { timeout: 30_000 }).toBeGreaterThan(13.5);
     await page.keyboard.up('ArrowUp');
+    // Wait for its shadow to come round to the ring, as a player would: on Easy a cast within 5 m of it is a cast at it.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const { fishing } = (window as unknown as Grove).__grove.game;
+            const monster = fishing.fish.find((fish: { monster?: boolean }) => fish.monster);
+            return monster ? Math.hypot(monster.out - fishing.out, monster.across - fishing.across) : 99;
+          }),
+        { timeout: 60_000, intervals: [50] },
+      )
+      .toBeLessThan(3.5);
     await page.keyboard.down('KeyX');
     await expect.poll(async () => (await fishingState(page)).phase).not.toBe('aim');
     await page.keyboard.up('KeyX');
