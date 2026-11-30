@@ -100,7 +100,7 @@ describe('the monster pike on the lake', () => {
 });
 
 describe('the tug of war', () => {
-  const NOTHING: FishingInput = { button: false, jump: false, across: 0 };
+  const NOTHING: FishingInput = { button: false, out: 0, across: 0 };
   const BUTTON: FishingInput = { ...NOTHING, button: true };
   const numbersOn = (difficulty: Difficulty): MonsterNumbers => {
     const n = LAKE_DIFFICULTY[difficulty].pike;
@@ -173,6 +173,14 @@ describe('the tug of war', () => {
     const events = pull(state, spot, () => true, ['snapped', 'dragged']);
     expect(events[events.length - 1]).toEqual({ what: 'dragged' });
     expect(events.filter((event) => event.what === 'pip')).toHaveLength(numbersOn('easy').pips);
+  });
+
+  it.each(DIFFICULTIES)('on %s a player who sees each thrash 0.35 s late still wins the tug of war, with the line whole', (difficulty) => {
+    const { state, spot } = hooked(difficulty);
+    const late = Math.round(0.35 / STEP);
+    const seen: Array<FishingState['fight']> = [];
+    const events = pull(state, spot, () => (seen.push(state.fight), seen[Math.max(0, seen.length - 1 - late)] !== 'thrash'), ['dragged', 'snapped', 'away']);
+    expect(events[events.length - 1]).toEqual({ what: 'dragged' });
   });
 
   it.each(DIFFICULTIES)('on %s it lasts a good few seconds, and takes exactly half the pips', (difficulty) => {

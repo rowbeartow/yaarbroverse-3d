@@ -7,7 +7,7 @@ import { Game } from '../src/game/game';
 import { SPECIES } from '../src/game/fishing';
 import { buildLake } from '../src/levels/cocolalla/layout';
 import { PLAYERS_KEY, Players, fishBookOf, isBiggestYet } from '../src/save/players';
-import { biggestWords, catchWords, fishingButton, fishingNews } from '../src/ui/fishing-words';
+import { biggestWords, catchWords, fishingButton, fishingHint, fishingNews } from '../src/ui/fishing-words';
 import { catchOne } from './helpers/fisher';
 import { FakeStorage } from './helpers/storage';
 
@@ -134,9 +134,13 @@ describe('what the game says about fishing', () => {
     expect(fishingButton(false, 'off')).toBeNull();
     expect(fishingButton(true, 'off')).toBe('Fish');
     expect(fishingButton(true, 'aim')).toBe('Cast');
-    expect(fishingButton(true, 'wait')).toBe('Wait');
+    expect(fishingButton(true, 'cast')).toBe('Wait');
+    // With the lure out it winds in, unless a fish is nibbling: then it is best left alone.
+    expect(fishingButton(true, 'wait')).toBe('Wind in');
+    expect(fishingButton(true, 'wait', { nibbling: true })).toBe('Wait');
     expect(fishingButton(true, 'bite')).toBe('Hook!');
     expect(fishingButton(true, 'hooked')).toBe('Reel');
+    expect(fishingButton(true, 'hooked', { letGo: true })).toBe('Let go!');
   });
 
   it('a landed fish is named with its size, and said to be the biggest when it is', () => {
@@ -148,8 +152,22 @@ describe('what the game says about fishing', () => {
     expect(fishingNews({ what: 'bite', species: 'perch' }, false, true)?.text).toBe('A bite! Hold X to reel it in.');
     expect(fishingNews({ what: 'bite', species: 'perch' }, false, false)?.text).toBe('A bite! Press X now!');
     expect(fishingNews({ what: 'thrash', species: 'perch' }, true, true)).toBeNull();
+    expect(fishingNews({ what: 'tell', species: 'perch' }, true, true)).toBeNull();
+    expect(fishingNews({ what: 'nibble', species: 'perch' }, true, true)).toBeNull();
+    expect(fishingNews({ what: 'tell', species: 'perch' }, false, false)?.text).toBe('Let go of X! It is about to thrash.');
     expect(fishingNews({ what: 'thrash', species: 'perch' }, true, false)?.text).toContain('Let the line run');
     expect(fishingNews({ what: 'hooked', species: 'perch' }, true, false)?.text).toContain('the round button');
+  });
+
+  it('the words teach the controls as they are: press to aim, press to cast, hold to wind in, and Jump to stop', () => {
+    expect(fishingHint(false)).toBe('Press X to fish.');
+    expect(fishingHint(true)).toBe('Press the round button to fish.');
+    expect(fishingNews({ what: 'start' }, false, false)?.text).toBe('Move the gold ring with the arrow keys. Press X again to cast.');
+    expect(fishingNews({ what: 'start' }, true, false)?.text).toBe('Move the gold ring with your left thumb. Press the round button again to cast.');
+    expect(fishingNews({ what: 'plop' }, false, false)?.text).toBe('Wait for a bite. Hold X to wind the line in.');
+    expect(fishingNews({ what: 'wound' }, true, false)?.text).toBe('Move the ring and press the round button to cast again. Jump to stop fishing.');
+    // Nothing says "let go to cast" or that Jump winds in any more.
+    for (const what of ['start', 'plop', 'wound'] as const) expect(fishingNews({ what }, false, false)?.text).not.toMatch(/Let go|Jump winds/);
   });
 
   it('a run’s catch reads as a list, and its biggest as a line each', () => {

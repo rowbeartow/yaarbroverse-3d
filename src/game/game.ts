@@ -8,7 +8,7 @@ import { BOSS, bossFighting, newBoss, resetBoss, stepBoss, strikeBoss, type Boss
 import { pickupCounts, touchesPickup, type PickupKind } from './collect';
 import type { Difficulty } from './difficulty';
 import { ENEMY, callSidekick, canBeStruck, dismissSidekick, enemyBody, newEnemy, sendHome, stepEnemy, strikeEnemy, type Enemy, type EnemyPhase, type EnemyTuning } from './enemy';
-import { MONSTER_ID, dropLine, fishingPoint, monsterOf, newFishing, onSpot, setMonster, stepFishing, type Catch, type FishingEvent, type FishingState, type MonsterNumbers } from './fishing';
+import { FISHING, MONSTER_ID, dropLine, fishingPoint, monsterOf, newFishing, onSpot, setMonster, stepFishing, type Catch, type FishingEvent, type FishingState, type MonsterNumbers } from './fishing';
 import { MOVE, STEP, knockSpeed, type HeroName } from './hero';
 import { pushOutside, surfaceBelow, topAt, touchesFromAbove, type Level, type Solid } from './level';
 import { ownPieces, resetPieces, stepPieces, type PieceEvent } from './moving';
@@ -184,6 +184,8 @@ export class Game {
   fainting = 0;
   /** The level's fishing spot as it is now (see fishing.ts), or null when the level has none. */
   readonly fishing: FishingState | null;
+  /** Whether Jump was held on the last step, so that one press of it stops fishing once. */
+  private fishingJumpHeld = false;
   /** The fish landed this run. A fall takes none away. */
   readonly catches: Catch[] = [];
   /** The ids of what has been collected this run (see collect.ts). A fall takes nothing away. */
@@ -477,14 +479,21 @@ export class Game {
       const spot = level.fishing;
       const standing = !frozen && this.grounded && !this.swimming && this.climbing <= 0 && onSpot(spot, this.groundId, this.x, this.z);
       const busy = this.fishing.phase !== 'off';
+      const out = spot.ahead.x * input.moveX + spot.ahead.z * input.moveZ;
       const across = -spot.ahead.z * input.moveX + spot.ahead.x * input.moveZ;
+      // Jump is not a fishing button: a hero who jumps has stopped fishing, and jumps. (A landed fish is held up for a moment first.)
+      const jumped = standing && input.jump && !this.fishingJumpHeld;
+      this.fishingJumpHeld = input.jump;
+      const leaves = jumped && busy && (this.fishing.phase !== 'show' || this.fishing.timer >= FISHING.showFirst);
       this.monsterBefore();
-      for (const event of stepFishing(this.fishing, spot, { button: standing && Boolean(input.move), jump: standing && input.jump, across }, standing, dt)) {
+      const happened = leaves ? dropLine(this.fishing) : stepFishing(this.fishing, spot, { button: standing && Boolean(input.move), out, across }, standing, dt);
+      for (const event of happened) {
         if (event.what === 'landed') this.catches.push({ species: event.species, size: event.size });
         this.events.push({ type: 'fishing', ...event });
       }
       this.monsterAfter();
-      if (busy || this.fishing.phase !== 'off') {
+      if (leaves) input = { ...input, move: false };
+      else if (busy || this.fishing.phase !== 'off') {
         input = IDLE;
         this.facing = Math.atan2(spot.ahead.x, spot.ahead.z);
       } else if (standing) input = { ...input, move: false };

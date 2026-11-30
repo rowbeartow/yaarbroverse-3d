@@ -74,12 +74,18 @@ test.describe('on the keyboard', () => {
     const problems = await open(page, 'level=cocolalla');
     await play(page, 'Yaarbro', 'easy');
     await onJetty(page);
-    // Hold X: the ring slides out. Steer it a little left, over the middle of the pike's circle, and let go there.
+    // Press X: the ring shows. Move it a little left and out with the arrows, over the middle of the pike's circle, and press X again there.
     await page.keyboard.down('KeyX');
+    await expect.poll(async () => (await fishingState(page)).phase).toBe('aim');
+    await page.keyboard.up('KeyX');
     await page.keyboard.down('ArrowLeft');
     await expect.poll(async () => (await fishingState(page)).across, { timeout: 30_000 }).toBeLessThan(-1.2);
     await page.keyboard.up('ArrowLeft');
+    await page.keyboard.down('ArrowUp');
     await expect.poll(async () => (await fishingState(page)).out, { timeout: 30_000 }).toBeGreaterThan(13.5);
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.down('KeyX');
+    await expect.poll(async () => (await fishingState(page)).phase).not.toBe('aim');
     await page.keyboard.up('KeyX');
     await expect.poll(async () => (await fishingState(page)).phase, { timeout: 60_000 }).toBe('bite');
     // On Easy it has hooked itself: hold the button and it comes, pip by pip.

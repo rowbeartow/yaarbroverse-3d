@@ -852,3 +852,35 @@ Claude's call, fixing a flaw found after the fight merged. Dragged into the lake
 
 Claude's call. The publish runs for pull requests 97 and 98 failed three times in a row at the deploy step ("No artifacts named github-pages were found"), though the build and tests passed and the files had been uploaded a third of a second before. The run for pull request 96, an hour earlier, had gone through. The publish workflow now waits, for up to a minute, until GitHub lists the uploaded files for the run, and only then deploys. Nothing else in the workflow changed.
 
+
+## 2026-11-30: The owner's play of fishing on the Mac: nobody could catch a fish
+
+The owner's word, after he and the kids played the live game on the Mac: "We played on the Mac and couldn't catch a single fish. We couldn't aim, couldn't reel fast enough, and having to jump to wind the line in before recasting felt awkward. The fishing controls need to feel good before the pike fight can be judged."
+
+What he asked for:
+
+- **Aiming.** The ring no longer slides on its own. Pressing the button starts aiming, the stick or the arrow keys move the ring forward, back and sideways at a steady pace, and a second press casts where the ring is. It stays inside the water the jetty can reach.
+- **Winding in.** The fish button winds the line in when nothing is biting, and a full wind-in ends at the jetty ready to cast again. Jump no longer touches fishing; jumping or walking off the spot stops fishing.
+- **Bite and reel**, tuned so a kid can land a fish on Normal within three casts: longer bite windows, a clear bobber and sound cue, no scare on a nibble except on Hard, faster reeling, and a thrash warning long enough to react to, shown on screen as well as on the line. Hard stays harder, but every fish must be catchable by a player who reacts in time.
+- **Touch** has the same scheme: the round button aims, casts, hooks, reels and winds in.
+- The hints, the fishing words and the level card's list of controls say the new controls.
+- The bot still fishes and beats the pike on all three difficulties, and a bot reacting at human speed (0.35 s) lands a fish on Normal and Hard.
+- A practice page (the jetty, the new controls, a difficulty switch) for him and the kids to try before anything merges. Merge only after they say OK; then count the dock on Hard again with the pike, and he measures the lowest frames a second.
+
+Supersedes: in "How fishing works, and its numbers" (2026-11-19), "Hold the move button on the spot: a gold ring slides out and back ... Let go to cast. Jump winds in at any point before a fish is hooked", and that entry's numbers for the bite, the warning, the snap and the reeling speed.
+
+## 2026-11-30: How the fishing controls are built now
+
+Claude's calls, building what the owner asked for above. The rules are `src/game/fishing.ts`; the numbers are `fishing` in the lake's `difficulty.ts` and `FISHING` in the rules.
+
+- **Aiming.** A press on the spot shows the ring 7 m out (the perch's water); after that it shows where the last cast went. The stick moves it at 7 m a second in any direction (a thumb pushed half way moves it at half that), inside the water a cast reaches: 3 to 24 m out, 7 m to either side. Held or let go, the button does nothing more until it is pressed again: that press casts.
+- **Winding in.** With the lure out, holding the button winds it toward the jetty at 8 m a second (about three seconds from the far end). A fish already on its way follows the lure, and takes it if the winding stops. Wound all the way in, the ring is out again where the cast went, so the same press casts there again or the stick moves it first. A hold left over from the cast winds nothing in: the button must come up once first.
+- **While a fish nibbles the button does nothing** on Easy and Normal, so a press that comes early loses nothing. On Hard it still scares the fish.
+- **Jump and walking off.** A hero who jumps while fishing has stopped fishing, at any moment, and does jump (a hooked fish gets away; a landed fish is held up for 1.6 s first). With the lure waiting, pushing the stick for 0.3 s drops the line and the hero walks; a stick still pushed from aiming does not count until it has been let go. While aiming the stick is the ring's, and while a fish is on the line it does nothing.
+- **The numbers** (Easy, Normal, Hard; what they were is in brackets). A bite lasts: for ever, 2.5 s, 1.2 s (for ever, 1.5, 0.7). The warning before a thrash: 1.2, 1.2, 0.8 s (1, 0.7, 0.4). Reeling through a thrash snaps the line after: never, 1.6 s, 1 s (never, 1.5, 0.8). The line comes in at 5, 4.5 and 4 m a second (3.2, 3, 2.8). How near a fish the lure must land: 3, 3, 1.8 m (3, 2.5, 1.2). Unchanged: on Easy the cast lands beside the nearest fish and a fish hooks itself; on Hard each fish nibbles once more, a press on a nibble scares it, and a lure within 0.5 m of a trout scares it. Every window on Normal and Hard is at least twice a child's reaction time of 0.35 s; `tests/fishing.test.ts` holds them to that.
+- **What a player sees and hears.** A bite: the bobber goes under, a bright "!" beats over it, the bite sound plays, the button says "Hook!" and pulses. A thrash coming: the words "Let go! It is about to thrash" in big letters over the line bar, the button says "Let go!" and pulses, the water boils over the fish, and the splash sound plays at the warning (it played at the thrash itself before, which was too late to act on; the thrash still splashes, more quietly). The reel sound plays quietly while an empty line is wound in. No new recording: these are the sounds the owner picked on 2026-11-19, at new moments.
+- **The button's names**: Fish, Cast, Wait (the lure in the air, or a fish nibbling), Wind in, Hook!, Reel, Let go!.
+- **The monster pike's tug of war is the same length as before**: the fish come in faster, and its `heavy` (0.29, 0.3 and 0.315) is lowered by as much, so the bot's tug of war takes about 8, 19 and 24 seconds (6, 16 and 27 before; the longer warning is the difference). A player who sees each thrash 0.35 s late wins it on every difficulty with the line whole (`tests/pike.test.ts`). Whether it is the right length is still the owner's to say once the fishing feels right.
+- **The level card and the pause screen** list the fishing button and the ring on a level with somewhere to fish, and nowhere else.
+- **The test bots** (`tests/helpers/fisher.ts`): the fishing bot presses what a player would on the new controls, and given a delay it sees what the fish and the line do that much late. At 0.35 s it lands every kind on Normal and Hard with no line snapped and no bite missed, and on Normal it lands a fish within three casts wherever it starts. It waits for the monster's shadow to pass before casting near it, as a player would: a lure in the monster's reach is the monster's.
+- **Not merged.** The work is on the branch `claude/youthful-hawking-0m9lxu` and shown on the lake preview page, which opens on "Fishing practice on the jetty" with the controls in the player's hands. It merges at the owner's OK.

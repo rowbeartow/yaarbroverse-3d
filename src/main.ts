@@ -261,7 +261,7 @@ const boot = (): void => {
   const showGhostSwitch = (): void => {
     // The controls on the picked card follow the hero picked now (and the pause screen's with them).
     picker.showControls(isTouchDevice(), choice.hero);
-    screens.setControls(choice.hero);
+    screens.setControls(choice.hero, Boolean(level.fishing));
     const slot = ghostSlot();
     if (who && slot) picker.showGhost(ghostOn(who, choice.difficulty), loadGhost(ghosts, slot) !== null);
   };
@@ -532,12 +532,18 @@ const boot = (): void => {
       screens.setHearts(game.hearts, level.hearts);
       // At the fishing spot the round button fishes, and says so.
       const atSpot = Boolean(level.fishing && game.fishing && game.grounded && onSpot(level.fishing, game.groundId, game.x, game.z));
-      const fishLabel = game.fishing ? fishingButton(atSpot, game.fishing.phase) : null;
+      const canSnap = level.fishing?.numbers.snap !== Infinity;
+      const fishLabel = game.fishing
+        ? fishingButton(atSpot, game.fishing.phase, {
+            nibbling: game.fishing.fish.some((fish) => fish.id === game.fishing?.taker && fish.mood === 'nibbling'),
+            letGo: canSnap && game.fishing.fight !== 'calm',
+          })
+        : null;
       if (fishLabel) screens.setFishing(fishLabel);
       else screens.setSwimming(game.swimming);
       if (atSpot && !wasAtSpot && game.fishing?.phase === 'off' && game.seconds >= newsUntil) screens.say(fishingHint(isTouchDevice()), 4);
       wasAtSpot = atSpot;
-      screens.setLine(game.fishing?.phase === 'hooked' ? { strain: game.fishing.strain, fight: game.fishing.fight } : null);
+      screens.setLine(game.fishing?.phase === 'hooked' ? { strain: game.fishing.strain, fight: game.fishing.fight, warn: canSnap } : null);
       screens.setBreath(Number.isFinite(game.maxBreath) && (game.under || game.breath < game.maxBreath) ? game.breath / game.maxBreath : null);
       showBoss();
       screens.setFound(level.pickups?.length ? { berries: game.berries, berriesIn: toFind.berry, leaves: game.leaves, leavesIn: toFind.leaf } : null);

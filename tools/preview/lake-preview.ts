@@ -29,9 +29,10 @@ interface Place {
 }
 
 const PLACES: Place[] = [
-  // First, so the page opens on it: the newest thing to look at. It starts on the pier's landing, the fight's checkpoint.
+  // First, so the page opens on it: the newest thing to try. Fishing practice opens with the controls in your hands.
+  { id: 'fishing', label: 'Fishing practice on the jetty', at: 'jetty', until: 'none' },
+  // It starts on the pier's landing, the fight's checkpoint.
   { id: 'pike', label: 'The monster pike', at: 'landing', until: 'none' },
-  { id: 'fishing', label: 'Fishing from the jetty', at: 'jetty', until: 'none' },
   { id: 'logs', label: 'Sinking logs', at: 'headland', until: 'gravel-bar' },
   { id: 'open', label: 'The Open Water', at: 'gravel-bar', until: 'reed-bar' },
   { id: 'tunnel', label: 'The Rock Tunnel', at: 'reed-bar', until: 'cove-beach' },
@@ -60,7 +61,8 @@ const asked = new URLSearchParams(window.location.hash.includes('=') ? window.lo
 const place = PLACES.find((each) => each.id === asked.get('place')) ?? PLACES[0];
 const difficulty = (DIFFICULTIES.find(([id]) => id === asked.get('difficulty'))?.[0] ?? 'normal') as Difficulty;
 const hero = HEROES.find((each) => each === asked.get('hero')) ?? 'Yaarbro';
-const watching = asked.get('mode') !== 'play';
+// Fishing practice is for trying the controls: it opens hands-on unless Watch is picked. Every other place opens with the bot playing.
+const watching = place.id === 'fishing' ? asked.get('mode') === 'watch' : asked.get('mode') !== 'play';
 
 let bot = new Bot();
 /** Watching the fishing: the rule tests' fishing bot, after each kind of fish in turn. */
@@ -105,6 +107,8 @@ const page = window as unknown as { __previewHold?: boolean };
       }
     : undefined,
   again: (game: Game) => {
+    // Practising the fishing, nothing from the dock comes onto the jetty.
+    if (!watching && place.id === 'fishing') for (const enemy of game.enemies) if (enemy.phase !== 'defeated') Object.assign(enemy, { phase: 'defeated', timer: 99 });
     if (!watching) return false;
     const there = game.grounded && game.groundId === place.until;
     if (!there) stoodSince = null;
@@ -156,7 +160,9 @@ const note = document.createElement('div');
 note.className = 'note';
 note.textContent = watching
   ? 'The test bot is playing, over and over. Tap the picture once to hear it.'
-  : 'Arrow keys or WASD to move, Space to jump. On the iPad, thumbs as in the game.';
+  : place.id === 'fishing'
+    ? 'Fishing: press X (or the round button) for the gold ring. Move the ring with the arrow keys (or your left thumb). Press X again to cast. Press X when the bobber goes under. Hold X to reel; let go when it says so. With nothing biting, hold X to wind the line in. Space jumps, and stops fishing. The long dark shadow is the monster pike.'
+    : 'Arrow keys or WASD to move, Space to jump. On the iPad, thumbs as in the game.';
 panel.append(note);
 const show = (): void => {
   document.body.append(panel);

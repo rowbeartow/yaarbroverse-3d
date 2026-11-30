@@ -9,7 +9,7 @@
 //
 //   folder   where to put the page. Anything already there is replaced.
 //
-// The page opens on the first place in `PLACES`, on Normal, as Yaarbro, watching. Its own
+// The page opens on the first place in `PLACES`, on Normal, as Yaarbro: hands-on for fishing practice, watching elsewhere. Its own
 // part is tools/preview/lake-preview.ts; the rest is src/ as it is now.
 //
 // Like the other preview pages, it is made to be published as a private

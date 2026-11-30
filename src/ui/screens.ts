@@ -317,7 +317,7 @@ export class Screens {
 
   /**
    * At the fishing spot the round button fishes, so it says what it does now
-   * (Fish, Cast, Hook!, Reel). Call `setSwimming` instead when it does not.
+   * (Fish, Cast, Wind in, Hook!, Reel, Let go!). Call `setSwimming` instead when it does not.
    */
   setFishing(label: string): void {
     const key = `fish:${label}`;
@@ -327,14 +327,16 @@ export class Screens {
     button.dataset.dive = 'false';
     button.textContent = label;
     button.setAttribute('aria-label', label);
-    button.classList.toggle('pulse', label === 'Hook!');
+    button.classList.toggle('pulse', label === 'Hook!' || label === 'Let go!');
+    button.dataset.warn = String(label === 'Let go!');
   }
 
   /**
    * The fishing line while a fish is hooked: how strained it is (0 to 1) and
-   * what the fish is doing, or null to hide the bar.
+   * what the fish is doing, or null to hide the bar. `warn`: the line can
+   * snap, so a thrash coming or on is said in big letters over the bar.
    */
-  setLine(line: { strain: number; fight: 'calm' | 'tell' | 'thrash' } | null): void {
+  setLine(line: { strain: number; fight: 'calm' | 'tell' | 'thrash'; warn: boolean } | null): void {
     const bar = el('#line');
     if (line === null) {
       if (!bar.hidden) bar.hidden = true;
@@ -344,13 +346,16 @@ export class Screens {
     el('#line-strain').style.transform = `scaleX(${Math.max(0.06, Math.min(1, line.strain)).toFixed(3)})`;
     bar.classList.toggle('tell', line.fight === 'tell');
     bar.classList.toggle('thrash', line.fight === 'thrash');
-    bar.setAttribute('aria-label', line.fight === 'thrash' ? 'The fish is thrashing: let the line run' : 'The fish is tiring: reel');
+    const warning = line.warn && line.fight !== 'calm';
+    el('#line-warn').hidden = !warning;
+    if (warning) el('#line-warn').textContent = line.fight === 'tell' ? 'Let go! It is about to thrash' : 'Let go! It is thrashing';
+    bar.setAttribute('aria-label', line.fight === 'thrash' ? 'The fish is thrashing: let the line run' : line.fight === 'tell' ? 'The fish is about to thrash: let go' : 'The fish is tiring: reel');
     bar.dataset.fight = line.fight;
   }
 
   /** The controls on the pause screen, for this device and hero. */
-  setControls(hero: HeroName): void {
-    showControls(el('#paused-controls'), isTouchDevice(), hero);
+  setControls(hero: HeroName, fishing = false): void {
+    showControls(el('#paused-controls'), isTouchDevice(), hero, fishing);
   }
 
   /** Makes the round button pulse for a few seconds, to show where diving is. */

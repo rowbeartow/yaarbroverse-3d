@@ -12,7 +12,7 @@ import { LAKE_DIFFICULTY } from '../src/levels/cocolalla/difficulty';
 import { Fisher, catchOne } from './helpers/fisher';
 
 const spotOn = (difficulty: Difficulty): FishingSpot => buildLake(difficulty).fishing!;
-const NOTHING: FishingInput = { button: false, jump: false, across: 0 };
+const NOTHING: FishingInput = { button: false, out: 0, across: 0 };
 const BUTTON: FishingInput = { ...NOTHING, button: true };
 
 /** Steps fishing with one input until `until` says stop, collecting what happened. */
@@ -37,6 +37,7 @@ const castAt = (state: FishingState, spot: FishingSpot, species: Species, off = 
   // Hold the fish where it is, so the cast is judged against a known place.
   fish.home = { out: fish.out, across: fish.across };
   stepFishing(state, spot, NOTHING, true, STEP);
+  stepFishing(state, spot, BUTTON, true, STEP);
   run(state, spot, NOTHING, happened('plop'));
 };
 
@@ -91,43 +92,64 @@ describe('the fishing spot', () => {
 });
 
 describe('casting', () => {
-  it('holding the button slides the ring out and back between the near and far ends', () => {
+  it('a press shows the ring, and it stays where it is until the stick moves it', () => {
     const spot = spotOn('normal');
     const state = newFishing(spot);
-    stepFishing(state, spot, BUTTON, true, STEP);
+    expect(stepFishing(state, spot, BUTTON, true, STEP)).toEqual([{ what: 'start' }]);
     expect(state.phase).toBe('aim');
-    let furthest = 0;
-    let nearest = Infinity;
-    for (let i = 0; i < 12 / STEP; i += 1) {
-      stepFishing(state, spot, BUTTON, true, STEP);
-      furthest = Math.max(furthest, state.out);
-      nearest = Math.min(nearest, state.out);
-      expect(state.phase).toBe('aim');
-    }
-    expect(furthest).toBeCloseTo(spot.far, 5);
-    expect(nearest).toBeCloseTo(spot.near, 5);
+    const ring = { out: state.out, across: state.across };
+    expect(ring.out).toBeGreaterThan(spot.near);
+    expect(ring.out).toBeLessThan(spot.far);
+    // Held or let go, the ring does not move on its own, and nothing is cast.
+    for (let i = 0; i < 3 / STEP; i += 1) stepFishing(state, spot, i < 90 ? BUTTON : NOTHING, true, STEP);
+    expect(state.phase).toBe('aim');
+    expect({ out: state.out, across: state.across }).toEqual(ring);
   });
 
-  it('the stick moves the ring to either side, never past the edge of the water', () => {
+  it('the stick moves the ring out, back and to either side at a steady pace', () => {
     const spot = spotOn('normal');
     const state = newFishing(spot);
     stepFishing(state, spot, BUTTON, true, STEP);
-    for (let i = 0; i < 4 / STEP; i += 1) stepFishing(state, spot, { ...BUTTON, across: 1 }, true, STEP);
+    const from = { out: state.out, across: state.across };
+    for (let i = 0; i < 1 / STEP; i += 1) stepFishing(state, spot, { ...NOTHING, out: 1 }, true, STEP);
+    expect(state.out - from.out).toBeCloseTo(FISHING.aimSpeed, 5);
+    expect(state.across).toBe(from.across);
+    for (let i = 0; i < 0.5 / STEP; i += 1) stepFishing(state, spot, { ...NOTHING, out: -1 }, true, STEP);
+    expect(state.out - from.out).toBeCloseTo(FISHING.aimSpeed / 2, 5);
+    for (let i = 0; i < 0.5 / STEP; i += 1) stepFishing(state, spot, { ...NOTHING, across: 1 }, true, STEP);
+    expect(state.across - from.across).toBeCloseTo(FISHING.aimSpeed / 2, 5);
+    // A diagonal is no faster than straight, and half a push is half the pace (a thumb on a touch screen).
+    const before = { out: state.out, across: state.across };
+    for (let i = 0; i < 0.5 / STEP; i += 1) stepFishing(state, spot, { ...NOTHING, out: 1, across: -1 }, true, STEP);
+    expect(Math.hypot(state.out - before.out, state.across - before.across)).toBeCloseTo(FISHING.aimSpeed / 2, 5);
+    const then = state.out;
+    for (let i = 0; i < 1 / STEP; i += 1) stepFishing(state, spot, { ...NOTHING, out: -0.5 }, true, STEP);
+    expect(then - state.out).toBeCloseTo(FISHING.aimSpeed / 2, 5);
+  });
+
+  it('the ring never leaves the water a cast can reach', () => {
+    const spot = spotOn('normal');
+    const state = newFishing(spot);
+    stepFishing(state, spot, BUTTON, true, STEP);
+    for (let i = 0; i < 6 / STEP; i += 1) stepFishing(state, spot, { ...NOTHING, out: 1, across: 1 }, true, STEP);
+    expect(state.out).toBeCloseTo(spot.far, 5);
     expect(state.across).toBeCloseTo(spot.halfWidth, 5);
-    for (let i = 0; i < 6 / STEP; i += 1) stepFishing(state, spot, { ...BUTTON, across: -1 }, true, STEP);
+    for (let i = 0; i < 6 / STEP; i += 1) stepFishing(state, spot, { ...NOTHING, out: -1, across: -1 }, true, STEP);
+    expect(state.out).toBeCloseTo(spot.near, 5);
     expect(state.across).toBeCloseTo(-spot.halfWidth, 5);
   });
 
-  it('letting go casts: the lure lands where the ring was', () => {
+  it('a second press casts: the lure lands where the ring is', () => {
     const spot = spotOn('normal');
     const state = newFishing(spot);
     stepFishing(state, spot, BUTTON, true, STEP);
-    for (let i = 0; i < 1 / STEP; i += 1) stepFishing(state, spot, BUTTON, true, STEP);
+    for (let i = 0; i < 1 / STEP; i += 1) stepFishing(state, spot, { ...NOTHING, out: 1, across: -0.5 }, true, STEP);
     const ring = { out: state.out, across: state.across };
-    const events = run(state, spot, NOTHING, happened('plop'));
-    expect(events.map((event) => event.what)).toEqual(['cast', 'plop']);
+    expect(stepFishing(state, spot, BUTTON, true, STEP)).toEqual([{ what: 'cast' }]);
+    const events = run(state, spot, BUTTON, happened('plop'));
+    expect(events.map((event) => event.what)).toEqual(['plop']);
     expect(state.phase).toBe('wait');
-    expect(state.out).toBeCloseTo(ring.out, 1);
+    expect(state.out).toBe(ring.out);
     expect(state.across).toBe(ring.across);
   });
 
@@ -135,8 +157,9 @@ describe('casting', () => {
     const spot = spotOn('easy');
     const state = newFishing(spot);
     stepFishing(state, spot, BUTTON, true, STEP);
-    // Let go at once: the ring has hardly left the jetty.
+    // Cast at once, the ring where it first showed.
     stepFishing(state, spot, NOTHING, true, STEP);
+    stepFishing(state, spot, BUTTON, true, STEP);
     const nearest = Math.min(...state.fish.map((fish) => Math.hypot(fish.out - state.out, fish.across - state.across)));
     expect(nearest).toBeLessThan(1);
     // And that fish comes and bites with nothing more asked of the player.
@@ -159,19 +182,25 @@ describe('casting', () => {
       state.out = spot.near;
       state.across = -spot.halfWidth;
       stepFishing(state, spot, NOTHING, true, STEP);
+      stepFishing(state, spot, BUTTON, true, STEP);
       const events = run(state, spot, NOTHING, () => false, 8);
       expect(events.some((event) => event.what === 'nibble' || event.what === 'bite')).toBe(false);
       expect(state.phase).toBe('wait');
       expect(perch.mood).toBe('idle');
-      // Jump winds in, and the next press casts again.
-      expect(stepFishing(state, spot, { ...NOTHING, jump: true }, true, STEP)).toEqual([{ what: 'stop' }]);
-      expect(state.phase).toBe('off');
+      // Holding the button winds the line in, and the ring is back where it was, ready to cast again.
+      const wound = run(state, spot, BUTTON, happened('wound'), 5);
+      expect(wound).toEqual([{ what: 'wound' }]);
+      expect(state.phase).toBe('aim');
+      expect(state.out).toBe(spot.near);
+      expect(state.across).toBe(-spot.halfWidth);
+      stepFishing(state, spot, NOTHING, true, STEP);
+      expect(stepFishing(state, spot, BUTTON, true, STEP)).toEqual([{ what: 'cast' }]);
     }
   });
 
-  it('how near the lure must land: 2.5 m on Normal, 1.2 m on Hard', () => {
-    expect(LAKE_DIFFICULTY.normal.fishing.notice).toBe(2.5);
-    expect(LAKE_DIFFICULTY.hard.fishing.notice).toBe(1.2);
+  it('how near the lure must land: 3 m on Normal, 1.8 m on Hard', () => {
+    expect(LAKE_DIFFICULTY.normal.fishing.notice).toBe(3);
+    expect(LAKE_DIFFICULTY.hard.fishing.notice).toBe(1.8);
     const spot = spotOn('hard');
     const state = newFishing(spot);
     castAt(state, spot, 'perch', 2);
@@ -186,7 +215,7 @@ describe('casting', () => {
     state.out = trout.out;
     state.across = trout.across;
     stepFishing(state, spot, NOTHING, true, STEP);
-    const events = run(state, spot, NOTHING, happened('plop'));
+    const events = run(state, spot, BUTTON, happened('plop'));
     expect(events.some((event) => event.what === 'scared')).toBe(true);
     expect(trout.mood).toBe('fleeing');
   });
@@ -226,8 +255,8 @@ describe('bites', () => {
     expect(state.phase).toBe('hooked');
   });
 
-  it('a bite lasts 1.5 seconds on Normal and 0.7 on Hard: too late, and the fish is gone but the lure stays out', () => {
-    for (const [difficulty, window] of [['normal', 1.5], ['hard', 0.7]] as const) {
+  it('a bite lasts 2.5 seconds on Normal and 1.2 on Hard: too late, and the fish is gone but the lure stays out', () => {
+    for (const [difficulty, window] of [['normal', 2.5], ['hard', 1.2]] as const) {
       const spot = spotOn(difficulty);
       expect(spot.numbers.biteWindow).toBe(window);
       const state = newFishing(spot);
@@ -290,7 +319,7 @@ describe('reeling', () => {
   });
 
   it('a thrash is warned of first, for as long as the difficulty says', () => {
-    for (const [difficulty, tell] of [['easy', 1], ['normal', 0.7], ['hard', 0.4]] as const) {
+    for (const [difficulty, tell] of [['easy', 1.2], ['normal', 1.2], ['hard', 0.8]] as const) {
       const spot = spotOn(difficulty);
       expect(spot.numbers.tell).toBe(tell);
       const state = hook(spot, 'trout');
@@ -366,8 +395,8 @@ describe('reeling', () => {
 });
 
 describe('the line snapping', () => {
-  it('reeling through a thrash strains the line, and it snaps after 1.5 seconds on Normal and 0.8 on Hard', () => {
-    for (const [difficulty, snap] of [['normal', 1.5], ['hard', 0.8]] as const) {
+  it('reeling through a thrash strains the line, and it snaps after 1.6 seconds on Normal and 1 on Hard', () => {
+    for (const [difficulty, snap] of [['normal', 1.6], ['hard', 1]] as const) {
       const spot = spotOn(difficulty);
       expect(spot.numbers.snap).toBe(snap);
       const state = hook(spot, 'pike');
@@ -493,15 +522,99 @@ describe('fishing in the game', () => {
     expect(fishingEvents(game.events)).toEqual([{ type: 'fishing', what: 'start' }]);
     expect(game.rolling).toBe(false);
     const at = { x: game.x, z: game.z };
-    // With a line out the stick aims; it does not walk the hero off the jetty.
-    for (let i = 0; i < 1 / STEP; i += 1) game.step({ moveX: 1, moveZ: -1, jump: false, move: true });
+    // While a cast is aimed the stick moves the ring; it does not walk the hero off the jetty.
+    for (let i = 0; i < 1 / STEP; i += 1) game.step({ moveX: 1, moveZ: -1, jump: false, move: false });
     expect(game.x).toBeCloseTo(at.x, 5);
     expect(game.z).toBeCloseTo(at.z, 5);
+    expect(game.fishing!.phase).toBe('aim');
     expect(game.fishing!.across).toBeGreaterThan(1);
-    // Jump winds in rather than jumping.
-    game.step({ ...IDLE, jump: true, move: true });
+    expect(game.fishing!.out).toBeGreaterThan(FISHING.firstAim + 1);
+  });
+
+  it('Jump is not a fishing button: a hero who jumps stops fishing, and jumps', () => {
+    for (const until of ['aim', 'wait', 'hooked'] as const) {
+      const game = new Game(buildLake('normal'), 'normal', 'Yaarbro');
+      game.startOn('jetty');
+      game.step(IDLE);
+      const fisher = new Fisher('perch');
+      for (let i = 0; i < 60 / STEP && game.fishing!.phase !== until; i += 1) game.step(fisher.input(game));
+      expect(game.fishing!.phase).toBe(until);
+      game.step({ ...IDLE, jump: true });
+      expect(fishingEvents(game.events)).toEqual([{ type: 'fishing', what: 'stop' }]);
+      expect(game.fishing!.phase).toBe('off');
+      expect(game.grounded).toBe(false);
+      expect(game.catches).toEqual([]);
+    }
+  });
+
+  it('walking off while the lure waits stops fishing; a stick still pushed from aiming does not', () => {
+    const game = new Game(buildLake('normal'), 'normal', 'Yaarbro');
+    game.startOn('jetty');
+    game.step(IDLE);
+    game.step({ ...IDLE, move: true });
+    // Park the fish out of the lure's reach, aim with the stick, and cast with the stick still pushed.
+    for (const fish of game.fishing!.fish) Object.assign(fish, { out: 23, across: 5, home: { out: 23, across: 5 } });
+    for (let i = 0; i < 0.3 / STEP; i += 1) game.step({ ...IDLE, moveX: -1 });
+    game.step({ ...IDLE, moveX: -1, move: true });
+    const at = { x: game.x, z: game.z };
+    for (let i = 0; i < 2 / STEP; i += 1) game.step({ ...IDLE, moveX: -1 });
+    expect(game.fishing!.phase).toBe('wait');
+    expect(game.x).toBe(at.x);
+    // Let the stick go, then push it: after a moment the line is dropped and the hero walks.
+    game.step(IDLE);
+    for (let i = 0; i < 1 / STEP; i += 1) game.step({ ...IDLE, moveZ: 1 });
     expect(game.fishing!.phase).toBe('off');
-    expect(game.grounded).toBe(true);
+    expect(Math.hypot(game.x - at.x, game.z - at.z)).toBeGreaterThan(1);
+  });
+
+  it('winding in: the button brings an empty line back to the jetty, and a fish on its way follows the lure', () => {
+    const spot = spotOn('normal');
+    const state = newFishing(spot);
+    castAt(state, spot, 'trout', 2.5);
+    // A hold left over from the cast winds nothing in.
+    const landed = state.out;
+    const trout = state.fish.find((each) => each.species === 'trout')!;
+    expect(trout.mood).toBe('idle');
+    stepFishing(state, spot, NOTHING, true, STEP);
+    expect(trout.mood).toBe('coming');
+    for (let i = 0; i < 0.5 / STEP; i += 1) stepFishing(state, spot, BUTTON, true, STEP);
+    expect(state.reeling).toBe(true);
+    expect(landed - state.out).toBeCloseTo(FISHING.wind * 0.5, 0);
+    expect(state.taker).toBe(trout.id);
+    // Wound all the way in, the fish loses interest and nothing is lost.
+    expect(run(state, spot, BUTTON, happened('wound'), 5).map((event) => event.what)).toEqual(['wound']);
+    expect(state.phase).toBe('aim');
+    expect(state.taker).toBeNull();
+    expect(trout.mood).toBe('idle');
+    expect(state.reeling).toBe(false);
+  });
+
+  it('a hold left over from the cast winds nothing in', () => {
+    const spot = spotOn('normal');
+    const state = newFishing(spot);
+    for (const fish of state.fish) Object.assign(fish, { out: 23, across: 5, home: { out: 23, across: 5 } });
+    stepFishing(state, spot, BUTTON, true, STEP);
+    stepFishing(state, spot, NOTHING, true, STEP);
+    stepFishing(state, spot, BUTTON, true, STEP);
+    run(state, spot, BUTTON, happened('plop'));
+    const landed = state.out;
+    for (let i = 0; i < 1 / STEP; i += 1) stepFishing(state, spot, BUTTON, true, STEP);
+    expect(state.out).toBe(landed);
+    expect(state.reeling).toBe(false);
+  });
+
+  it('while a fish nibbles the button does nothing on Easy and Normal: the lure stays put', () => {
+    for (const difficulty of ['easy', 'normal'] as const) {
+      const spot = spotOn(difficulty);
+      const state = newFishing(spot);
+      castAt(state, spot, 'trout');
+      run(state, spot, NOTHING, happened('nibble'));
+      const lure = state.out;
+      const events = run(state, spot, BUTTON, happened('bite'), 6);
+      expect(events.some((event) => event.what === 'scared' || event.what === 'wound')).toBe(false);
+      expect(state.out).toBe(lure);
+      expect(['bite', 'hooked']).toContain(state.phase);
+    }
   });
 
   it('a hero hurt while fishing drops the line, and the hooked fish gets away', () => {
@@ -520,6 +633,60 @@ describe('fishing in the game', () => {
 
   it('dropping a line that is not out does nothing', () => {
     expect(dropLine(newFishing(spotOn('easy')))).toEqual([]);
+  });
+
+  // A player sees a bite, a thrash and a tiring fish a moment after they happen. This bot does too: 0.35 s late.
+  const REACTION = 0.35;
+  for (const difficulty of ['normal', 'hard'] as const) {
+    it(`on ${difficulty} a bot that reacts at human speed (${REACTION} s) lands every kind of fish, and never snaps the line`, () => {
+      for (const species of SPECIES) {
+        const game = new Game(buildLake(difficulty), difficulty, 'Yaarbro');
+        game.startOn('jetty');
+        const fisher = new Fisher(species, REACTION);
+        let landed = false;
+        const seen: string[] = [];
+        for (let i = 0; i < 120 / STEP && !landed; i += 1) {
+          game.step(fisher.input(game));
+          for (const event of fishingEvents(game.events)) seen.push(event.what);
+          landed = game.catches.some((each) => each.species === species);
+        }
+        expect(landed, species).toBe(true);
+        expect(seen, species).not.toContain('snapped');
+        expect(seen, species).not.toContain('away');
+        expect(seen, species).not.toContain('missed');
+      }
+    });
+  }
+
+  it(`on Normal that bot lands a fish within three casts, wherever it starts fishing`, () => {
+    for (const species of SPECIES) {
+      const game = new Game(buildLake('normal'), 'normal', 'Caputo');
+      game.startOn('jetty');
+      // It aims at one kind and lands whatever takes the lure.
+      const fisher = new Fisher(species, REACTION, true);
+      for (let i = 0; i < 60 / STEP && game.catches.length === 0; i += 1) game.step(fisher.input(game));
+      expect(game.catches.length, species).toBe(1);
+      expect(fisher.casts, species).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('a bite and a thrash can be reacted to: every window is at least twice a human reaction', () => {
+    for (const difficulty of ['normal', 'hard'] as const) {
+      const n = LAKE_DIFFICULTY[difficulty].fishing;
+      expect(n.biteWindow).toBeGreaterThanOrEqual(REACTION * 2);
+      expect(n.tell).toBeGreaterThanOrEqual(REACTION * 2);
+      expect(n.snap).toBeGreaterThanOrEqual(REACTION * 2);
+    }
+    // And Hard is still the harder: shorter windows, a nearer cast, a fish scared by a press on its nibble.
+    const { normal, hard } = LAKE_DIFFICULTY;
+    expect(hard.fishing.biteWindow).toBeLessThan(normal.fishing.biteWindow);
+    expect(hard.fishing.tell).toBeLessThan(normal.fishing.tell);
+    expect(hard.fishing.snap).toBeLessThan(normal.fishing.snap);
+    expect(hard.fishing.notice).toBeLessThan(normal.fishing.notice);
+    expect(hard.fishing.reel).toBeLessThan(normal.fishing.reel);
+    expect(hard.fishing.nibbleScares).toBe(true);
+    expect(normal.fishing.nibbleScares).toBe(false);
+    expect(LAKE_DIFFICULTY.easy.fishing.nibbleScares).toBe(false);
   });
 
   for (const difficulty of DIFFICULTIES) {

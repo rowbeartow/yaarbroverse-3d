@@ -1,6 +1,19 @@
 # Session handoff
 
-Last updated: 2026-11-26. Milestone eleven, part two is under way. **The monster pike fight and Walblum's rescue are built** (rules, drawing, bot, tests): the fight merged as pull request 96 and the rescue as pull request 97, and both are live. **Walblum's kick, Caputo's Claw Slash and the new sounds are not in the game**: each waits for the owner's OK on its preview page. Everything under "The record" is as earlier sessions wrote it.
+Last updated: 2026-11-30. **The fishing controls are reworked and waiting for the owner's OK on a practice page; nothing of the rework is merged.** Milestone eleven, part two is under way: the monster pike fight and Walblum's rescue are built and live; Walblum's kick, Caputo's Claw Slash and the new sounds wait for the owner's OK on their preview pages. Everything under "The record" is as earlier sessions wrote it.
+
+## First: the fishing controls rework (2026-11-30)
+
+The owner and the kids played on the Mac and could not catch a single fish: they could not aim, could not reel fast enough, and jumping to wind in felt awkward (`docs/decisions.md`, 2026-11-30, both entries). **The pike fight cannot be judged until fishing feels good.**
+
+- **The practice page**: https://claude.ai/artifact/P7pkftvVCtbE7569X8aWDp . It is the lake preview page, opening on "Fishing practice on the jetty" with the controls in the player's hands, and Easy, Normal and Hard in its panel. The dock's scouts are kept off while practising. The monster pike is in the water, as in the game.
+- **The work is on the branch `claude/youthful-hawking-0m9lxu`, pushed, with no pull request open.** When the owner says OK: open the pull request, let the checks pass, merge, confirm the live site, then count the dock on Hard with the pike (`node tools/draw-measure.mjs cocolalla hard`) and ask him for the lowest frames a second at the jetty and through the fight on Hard in Safari. If he asks for changes first: the numbers are `fishing` in the lake's `difficulty.ts` and `FISHING` in `src/game/fishing.ts`; rebuild the page (`npm run assets`, `node tools/preview/lake.mjs <folder>`) and publish it over the same address.
+- **The new controls**: press the button for a ring (it stays where it is put), move it with the stick or the arrows, press again to cast; press on the bite; hold to reel, let go through a thrash; with nothing at the lure, hold to wind in, and wound in the ring is out again ready to cast. Jump is not a fishing button: a hero who jumps, or walks off while the lure waits, has stopped fishing. Touch is the same, on the round button.
+- **What a player is shown**: a shaft of light stands on the ring (straight ahead of the hero the ring was hidden behind him, so it also starts 2.5 m to the right); a "!" beats over the bobber on a bite; "Let go! It is about to thrash" stands in big letters over the line bar and the button says "Let go!"; the splash sound plays at the warning.
+- **The numbers** are in the second decisions entry of 2026-11-30. The pike's tug of war is as long as it was (about 8, 19 and 24 s for the bot).
+- **The checks**: `npm test` passes (1,430 rule tests), with the bot fishing and beating the pike on every difficulty as each hero, and a bot that sees the fish and the line 0.35 s late landing every kind on Normal and Hard with no line snapped (`tests/fishing.test.ts`, `tests/pike.test.ts`). The fishing and pike browser checks pass in Chromium at both sizes. See the session's last report for WebKit and the rest of the browser checks.
+- **Nobody has played it.** A cloud session saw still frames: the ring and its light, the bite mark, the warning. Whether the ring's pace (7 m a second) is right, whether Normal is now catchable for the kids and Hard still work for the older player, and how the pike's tug of war feels are the owner's and the kids' to say.
+- The download is 15.68 MB (budget 20 MB).
 
 ## Start here
 
@@ -67,7 +80,7 @@ Nobody has heard them: they were chosen by name, length and loudness. "Squeaky R
 
 ### What exists now from part one
 
-- **Fishing** from a jetty off the lake's fishing dock: bass, perch, trout and pike. Rules `src/game/fishing.ts`; every number is `fishing` and `FISH` in the lake's `difficulty.ts`; drawn by `src/view/fishing.ts`; words `src/ui/fishing-words.ts`; recipe `docs/adding-a-level.md`, "Fishing". `tests/fishing.test.ts` covers it and the fishing bot (`tests/helpers/fisher.ts`) catches every kind on every difficulty as each hero.
+- **Fishing** from a jetty off the lake's fishing dock: bass, perch, trout and pike (its controls as they are live are the old ones: see the top of this page). Rules `src/game/fishing.ts`; every number is `fishing` and `FISH` in the lake's `difficulty.ts`; drawn by `src/view/fishing.ts`; words `src/ui/fishing-words.ts`; recipe `docs/adding-a-level.md`, "Fishing". `tests/fishing.test.ts` covers it and the fishing bot (`tests/helpers/fisher.ts`) catches every kind on every difficulty as each hero.
 - **The fish book**: each player's catch (how many of each kind, and the biggest), on the end card and the lake's card. `fish` on the player in `src/save/players.ts`; `tests/fish-book.test.ts`.
 - **The fishing sounds** are in (the owner's picks, choice A of each).
 - **Yaarbro's fishing clips** (the owner's OK, 2026-11-20): made by `tools/prepare-rigged.py` from keys in `tools/yaarbro.guide.json`. He has no finger bones, so the rod, its reel and a landed fish are held at a grip point in the middle of each palm.

@@ -218,6 +218,10 @@ export class FishingView {
   /** Seconds the bobber has left to twitch (a nibble) and how far under it is (a bite). */
   private twitch = 0;
   private sunk = 0;
+  /** The mark over the bobber while a fish bites: a bright "!" that cannot be missed from the jetty. */
+  private readonly alarm: Mesh;
+  /** The shaft of light that stands on the aiming ring. */
+  private readonly beam: Mesh;
 
   constructor(private readonly spot: FishingSpot, models: Map<Species, GLTF>, simple: boolean, private readonly water: WaterView | null, deckTop: number, boards: Boards | null = null) {
     // With nothing known of what the spot is on, the boards are taken to run a few metres round it.
@@ -251,6 +255,11 @@ export class FishingView {
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.renderOrder = 4;
     this.ring.visible = false;
+    // A shaft of light standing on the ring, so it can be found at a glance, and seen over the hero when the ring is straight ahead.
+    this.beam = new Mesh(new CylinderGeometry(0.1, 0.28, 3.6, 12, 1, true).translate(0, 1.8, 0), look(new MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.5, side: DoubleSide, depthWrite: false, fog: false })));
+    this.beam.renderOrder = 4;
+    this.beam.frustumCulled = false;
+    this.beam.visible = false;
     // The bobber: white below, red on top.
     this.bobber = new Group();
     const white = new Mesh(new SphereGeometry(0.2, 14, 10), look(simple ? new MeshLambertMaterial({ color: 0xfffbee }) : new MeshStandardMaterial({ color: 0xfffbee, roughness: 0.5 })));
@@ -281,7 +290,15 @@ export class FishingView {
     for (const part of [drum, knob, near, far]) part.dispose();
     this.reel.frustumCulled = false;
     this.reel.visible = false;
-    this.group.add(this.mark, this.ring, this.bobber, this.rod, this.heldRod, this.reel, this.line);
+    // The bite mark: a bar over a dot, in one shape, lit by nothing so it reads the same in any light.
+    const bar = new CylinderGeometry(0.2, 0.11, 0.95, 10).translate(0, 0.82, 0);
+    const dot = new SphereGeometry(0.16, 10, 8);
+    this.alarm = new Mesh(mergeGeometries([bar, dot]), look(new MeshBasicMaterial({ color: 0xffd23a, fog: false })));
+    bar.dispose();
+    dot.dispose();
+    this.alarm.frustumCulled = false;
+    this.alarm.visible = false;
+    this.group.add(this.mark, this.ring, this.bobber, this.rod, this.heldRod, this.reel, this.line, this.alarm, this.beam);
   }
 
   /** What the rules reported this step: splashes and the bobber's twitch. */
@@ -292,7 +309,11 @@ export class FishingView {
       this.twitch = 0.3;
       this.water?.ring(at.x, at.z, 0.7, 0.7);
     } else if (event.what === 'bite') this.water?.splash(at.x, at.z, 0.5);
-    else if (event.what === 'thrash') this.water?.splash(at.x, at.z, 0.8);
+    else if (event.what === 'tell') {
+      // The warning before a thrash: the water boils over the fish.
+      this.water?.splash(at.x, at.z, 0.6);
+      this.water?.ring(at.x, at.z, 1.4, 0.9);
+    } else if (event.what === 'thrash') this.water?.splash(at.x, at.z, 0.8);
     else if (event.what === 'landed' || event.what === 'snapped') this.water?.splash(at.x, at.z, 0.6);
   }
 
@@ -409,9 +430,11 @@ export class FishingView {
 
     // The ring while aiming.
     this.ring.visible = state.phase === 'aim';
+    this.beam.visible = this.ring.visible;
     if (this.ring.visible) {
       this.ring.position.set(at.x, spot.surface + 0.06, at.z);
-      this.ring.scale.setScalar(1 + 0.08 * Math.sin(this.clock * 8));
+      this.ring.scale.setScalar(1.25 + 0.1 * Math.sin(this.clock * 8));
+      this.beam.position.set(at.x, spot.surface, at.z);
     }
 
     // The lure: in the air through the cast, then the bobber on the water, then with the fish.
@@ -426,6 +449,12 @@ export class FishingView {
     else if (flying) lure = flying;
     this.bobber.visible = state.phase === 'cast' || state.phase === 'wait' || state.phase === 'bite';
     if (lure && this.bobber.visible) this.bobber.position.copy(lure);
+    // A bite: the mark stands over where the bobber went under, and beats.
+    this.alarm.visible = state.phase === 'bite';
+    if (this.alarm.visible) {
+      this.alarm.position.set(at.x, spot.surface + 1.1 + 0.12 * Math.sin(this.clock * 14), at.z);
+      this.alarm.scale.setScalar(1.5 + 0.25 * Math.sin(this.clock * 14));
+    }
     this.line.visible = lure !== null;
     if (lure) {
       // Slack hangs in a curve; a strained line is straight.
@@ -520,7 +549,7 @@ export class FishingView {
   }
 
   /** What is drawn, for the browser checks. `rodInPalm` is the rod held by a hero with fishing clips: in a palm, or in the jaws. */
-  info(): { fish: number; ring: boolean; bobber: boolean; line: boolean; mark: boolean; thrashing: boolean; rodInPalm: boolean; fishOnPalms: boolean; fishOnBoards: boolean } {
+  info(): { fish: number; ring: boolean; bobber: boolean; biteMark: boolean; line: boolean; mark: boolean; thrashing: boolean; rodInPalm: boolean; fishOnPalms: boolean; fishOnBoards: boolean } {
     return {
       rodInPalm: this.heldRod.visible,
       fishOnPalms: this.onPalms,
@@ -528,6 +557,7 @@ export class FishingView {
       fish: this.fish.filter((view) => view.root.visible).length,
       ring: this.ring.visible,
       bobber: this.bobber.visible,
+      biteMark: this.alarm.visible,
       line: this.line.visible,
       mark: this.mark.visible,
       thrashing: this.fish.some((view) => view.root.visible && view.clip === 'thrash'),
@@ -543,5 +573,7 @@ export class FishingView {
     this.heldRod.geometry.dispose();
     this.reel.geometry.dispose();
     this.line.geometry.dispose();
+    this.alarm.geometry.dispose();
+    this.beam.geometry.dispose();
   }
 }

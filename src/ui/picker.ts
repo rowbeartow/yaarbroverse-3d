@@ -139,7 +139,8 @@ export class Picker {
   /** Shows the controls on the picked card: for a keyboard or for touch, with the hero's own move by name. */
   showControls(touch: boolean, hero: HeroName): void {
     const card = this.cards.get(this.picked);
-    if (card) showControls(card.controls, touch, hero);
+    // A card with a fish book is a level with somewhere to fish: its list says how.
+    if (card) showControls(card.controls, touch, hero, card.fish !== null);
   }
 
   /** Fills every card's marks for a player: finished difficulties and best times. */
