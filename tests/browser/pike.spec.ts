@@ -84,7 +84,7 @@ test.describe('on the keyboard', () => {
     await page.keyboard.down('ArrowUp');
     await expect.poll(async () => (await fishingState(page)).out, { timeout: 30_000 }).toBeGreaterThan(13.5);
     await page.keyboard.up('ArrowUp');
-    // Wait for its shadow to come round to the ring, as a player would: on Easy a cast within 5 m of it is a cast at it.
+    // Wait for its shadow to come round to the ring, as a player would: on Easy a cast within 5 m of it is a cast at it (it circles 4.5 m from the middle).
     await expect
       .poll(
         () =>
@@ -95,7 +95,7 @@ test.describe('on the keyboard', () => {
           }),
         { timeout: 60_000, intervals: [50] },
       )
-      .toBeLessThan(3.5);
+      .toBeLessThan(4.7);
     await page.keyboard.down('KeyX');
     await expect.poll(async () => (await fishingState(page)).phase).not.toBe('aim');
     await page.keyboard.up('KeyX');
