@@ -892,3 +892,15 @@ The owner's word, after the kids played the practice page: "Catching fish now ha
 - **The fishing controls merge as built** ("How the fishing controls are built now", above), numbers unchanged. The three calls Claude put to him with the practice page are all OK.
 - **The pike's attacks on a hero on the floating log are left as they are**: a little easy and predictable, still fun. Do not retune the snap, its tell or the time it lies spent unless he asks.
 - **Next, his ask:** when the hooked pike thrashes it leaps clear of the water and crashes back in with a splash, at least on the longer thrashes. The leap must not change the fight's timing or the "Let go!" warning. He sees a short preview from the game's camera before it merges, and is given the dock's numbers after it.
+
+## 2026-11-30: The hooked pike leaps
+
+Claude's calls, building the owner's ask (the entry above). The leap is `src/view/pike-leap.ts`; `tests/pike-leap.test.ts` holds it to its timing.
+
+- **Looks and sound only.** Nothing in `src/game` changed: the tug of war, the warning and every number are as they were. The leap is worked out from the thrash the rules already run.
+- **When.** Any thrash of the monster's that lasts a second or more has a leap in it, which is every one today (1.2, 1.9 and 1.4 s on Easy, Normal and Hard). Ordinary fish do not leap.
+- **The "Let go!" warning is untouched.** Through the whole warning the pike stays in the water, the water boiling over it as before. It leaves the water on the first step of the thrash itself.
+- **The leap.** 1.1 seconds from leaving the water to crashing back: out nose up, its middle 2.4 m over the water at the top and rolled a little onto its side, back in nose down. It turns side on to the hero so the whole fish is seen, and the line goes up with it. What is left of a longer thrash it churns at the surface as it always did.
+- **The splashes.** Water thrown up and a ring as it bursts out; a bigger crash along its whole length as it comes down, with a wide ring and bubbles.
+- **The sound.** The splash that already plays as a thrash begins is the burst out. The crash is the crocodile's heavy splash, which the pike already borrows for the drag and for coming up beside the log. No new recording.
+- **What it costs to draw**: nothing more. It is the same model moved, and a few more droplets for a moment.

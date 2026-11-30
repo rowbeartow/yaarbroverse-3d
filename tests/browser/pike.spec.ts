@@ -14,6 +14,8 @@ interface PikeInfo {
   shade: boolean;
   flashing: boolean;
   aim: boolean;
+  leaping: boolean;
+  y: number;
   long: number;
   phase: string;
   health: number;
@@ -111,6 +113,16 @@ test.describe('on the keyboard', () => {
     const bossBox = (await page.locator('#boss').boundingBox())!;
     expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(bossBox.y);
     expect((await pike(page)).clip).toBe('thrash');
+    // Through a thrash it leaps: drawn in the air, well over the water, while the rules still have it thrashing on the line.
+    const leap = await page.waitForFunction(
+      () => {
+        const grove = (window as unknown as Grove).__grove;
+        return grove.pike.leaping && grove.pike.y > 1 ? { fight: grove.game.fishing.fight, phase: grove.game.pike.phase } : null;
+      },
+      null,
+      { polling: 'raf', timeout: 120_000 },
+    );
+    expect(await leap.jsonValue()).toEqual({ fight: 'thrash', phase: 'hooked' });
     await expect.poll(async () => (await pike(page)).health, { timeout: 120_000 }).toBe(2);
     // Half its pips gone: off the jetty and into the water.
     await expect(page.locator('#message')).toContainText('floating log');

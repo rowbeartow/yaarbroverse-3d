@@ -10,7 +10,7 @@ The owner and the kids could not catch a fish on the Mac; the controls were rewo
 - **What a player is shown**: a shaft of light stands on the ring; a "!" beats over the bobber on a bite; "Let go! It is about to thrash" stands in big letters over the line bar and the button says "Let go!"; the splash sound plays at the warning.
 - **The numbers** are `fishing` in the lake's `difficulty.ts` and `FISHING` in `src/game/fishing.ts`, and are written out in the second decisions entry of 2026-11-30.
 - **The pike's attacks on the log stay as they are** (the owner: a little easy and predictable, still fun). Do not retune them unless he asks.
-- **Next, the owner's ask: the hooked pike leaps.** When it thrashes on the line it leaps clear of the water and crashes back in with a splash, at least on the longer thrashes, without changing the fight's timing or the "Let go!" warning. He sees a short preview from the game's camera before it merges, and gets the dock's numbers after it.
+- **The hooked pike leaps through a thrash** (`src/view/pike-leap.ts`, `tests/pike-leap.test.ts`; `docs/decisions.md`, "The hooked pike leaps"): looks and sound only, nothing in the rules changed. `node tools/preview/pike-film.mjs` films it from the game's camera.
 - **Still his to measure**: the lowest frames a second at the jetty and through the fight on Hard in Safari, with `?fps`.
 
 ## Start here

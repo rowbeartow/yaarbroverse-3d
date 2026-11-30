@@ -28,7 +28,7 @@ const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
 page.on('pageerror', (error) => console.log(`error: ${error.message}`));
 await page.goto(`http://localhost:4180/?quality=${quality}#place=pike&difficulty=${difficulty}&hero=${hero}&mode=watch`);
 await page.waitForFunction(() => window.__grove?.ready && window.__grove.mode === 'playing', null, { timeout: 600_000 });
-await page.addStyleTag({ content: '#preview-panel{display:none}' });
+await page.addStyleTag({ content: '#preview-panel{display:none !important}' });
 
 // Play on to the warning before the thrash that was asked for, and hold the game there.
 await page.evaluate((count) => {

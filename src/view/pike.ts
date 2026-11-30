@@ -211,11 +211,13 @@ export class PikeView {
       this.body.position.y += leap.height;
       this.body.rotation.set(-leap.pitch, this.leapFacing + wobble * 0.5, leap.roll);
     } else if (this.leapFacing !== null) {
+      this.body.rotation.y = this.leapFacing;
       this.leapFacing = null;
       if (this.water && pike.phase === 'hooked') {
-        this.water.splash(pike.x, pike.z, 1);
-        this.water.splash(pike.x, pike.z, 0.6);
-        this.water.ring(pike.x, pike.z, 7, 1.6);
+        // The crash: water thrown up all along its length, and a wide ring.
+        const facing = this.body.rotation.y;
+        for (const along of [-1.4, -0.5, 0.5, 1.4]) this.water.splash(pike.x + Math.sin(facing) * along, pike.z + Math.cos(facing) * along, 1);
+        this.water.ring(pike.x, pike.z, 8, 1.8);
         this.water.bubbles(pike.x, pike.y, pike.z, 6);
       }
     }
