@@ -22,6 +22,18 @@ describe('the controls shown before a run and on the pause screen', () => {
     expect(rows.find((row) => row.does === 'Pause')?.how).toBe('Esc');
   });
 
+  it('a level with somewhere to fish says how, and no other level does', () => {
+    for (const touch of [false, true]) {
+      expect(controlsFor(touch, 'Yaarbro').some((row) => /fish/i.test(row.how + row.does))).toBe(false);
+      const rows = controlsFor(touch, 'Yaarbro', true);
+      const fish = rows.find((row) => row.does.startsWith('Fish'));
+      expect(fish?.how).toBe(touch ? 'Round button on a fishing spot' : 'X or Shift on a fishing spot');
+      // The same button aims, casts, hooks, reels and winds in. Jump is not among them.
+      expect(fish?.does).toBe('Fish: press to aim, press again to cast, press on a bite, hold to reel or to wind in');
+      expect(rows.find((row) => row.does === 'Move the gold ring')?.how).toBe(touch ? 'Drag on the left while aiming' : 'Arrows while aiming');
+    }
+  });
+
   it('name where to touch on touch: the round button for the move and the dive, and no keys', () => {
     const rows = controlsFor(true, 'Yaarbro');
     expect(rows.find((row) => row.does === 'Roll')?.how).toBe('Round button');

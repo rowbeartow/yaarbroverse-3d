@@ -1,7 +1,7 @@
 // How the test bot fights a monster pike (src/game/pike.ts), the way a careful
 // player would, on walk, jump and the fishing button alone:
-//   - on the dock it walks to the fishing spot and casts onto the pike's circle,
-//     a little ahead of its shadow, winds in if anything else takes the lure,
+//   - on the dock it walks to the fishing spot and puts the ring on the pike's circle,
+//     a little ahead of its shadow, and casts; winds in if anything else is after the lure,
 //     hooks the bite, reels while the pike tires and lets the line run while it
 //     thrashes;
 //   - dragged in, it swims for the floating log and climbs onto it, getting out
@@ -18,6 +18,7 @@ import { MOVE, STEP } from '../../src/game/hero';
 import { topAt, type Solid } from '../../src/game/level';
 import { PIKE, pikeFighting, pikeOpen } from '../../src/game/pike';
 import { SWIM } from '../../src/game/swim';
+import { ringStick } from './fisher';
 
 /** What the bot keeps between steps while it deals with a pike. Plain values, so a copy of the bot copies it. */
 export interface PikeFighter {
@@ -247,21 +248,20 @@ export const pikeInput = (state: PikeFighter, game: Game): Input => {
       const z = pike.spot.home.z + Math.cos(here) * pike.spot.circle;
       const out = (x - spot.x) * spot.ahead.x + (z - spot.z) * spot.ahead.z;
       const across = (x - spot.x) * -spot.ahead.z + (z - spot.z) * spot.ahead.x;
-      const side = across - fishing.across;
-      const stick = Math.abs(side) > 0.15 ? Math.sign(side) : 0;
-      const steer = { moveX: -spot.ahead.z * stick, moveZ: spot.ahead.x * stick };
-      const near = Math.abs(fishing.out - out) <= Math.max(0.5, spot.numbers.sweep * STEP * 1.5) && Math.abs(side) < 0.5;
-      return near ? rest() : hold(steer);
+      const stick = ringStick(spot, fishing, out, across);
+      return stick.far > 0.5 ? rest(stick) : press();
     }
     case 'wait': {
       const taker = fishing.taker;
       state.idle = taker === MONSTER_ID ? 0 : state.idle + STEP;
-      // Something else has the lure, or the pike has gone by: wind in and cast again.
-      if ((taker !== null && taker !== MONSTER_ID) || state.idle > 4) return rest({ jump: true });
+      // Something else is after the lure, or the pike has gone by: hold the button to wind in, and cast again.
+      if (taker !== null && taker !== MONSTER_ID && fishing.fish.find((fish) => fish.id === taker)?.mood === 'nibbling') return rest();
+      if ((taker !== null && taker !== MONSTER_ID) || state.idle > 4 || fishing.reeling) return state.buttonUp || fishing.reeling ? hold() : rest();
       return rest();
     }
     case 'bite':
-      return fishing.taker === MONSTER_ID ? press() : rest({ jump: spot.numbers.biteWindow === Infinity });
+      // Another fish has bitten: let it go, or where it has hooked itself for good (Easy), hop to drop the line.
+      return fishing.taker === MONSTER_ID ? press() : rest({ jump: spot.numbers.biteWindow === Infinity && jump(true) });
     case 'hooked':
       return fishing.fight === 'thrash' ? rest() : hold();
     default:

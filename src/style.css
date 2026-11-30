@@ -198,6 +198,11 @@ body {
   background: var(--shade);
 }
 
+/* With a boss's bar up (the monster pike on the line), the line's bar stands clear above it. */
+#line.over-boss {
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 96px);
+}
+
 #line b {
   position: absolute;
   left: 14px;
@@ -214,6 +219,34 @@ body {
   border-radius: 999px;
   background: #6fcf7a;
   transform-origin: left center;
+}
+
+/* The warning over the bar: a thrash is coming, or on. Big, and it pulses, so it is seen without looking for it. */
+#line-warn {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: #f2c14e;
+  color: #2b1d0e;
+  font-style: normal;
+  font-weight: 800;
+  font-size: clamp(18px, 2.6vw, 28px);
+  white-space: nowrap;
+  animation: line-warn 0.45s ease-in-out infinite alternate;
+}
+
+#line.thrash #line-warn {
+  background: #e5484d;
+  color: #fff6dd;
+}
+
+@keyframes line-warn {
+  to {
+    transform: translateX(-50%) scale(1.12);
+  }
 }
 
 #line.tell #line-strain {

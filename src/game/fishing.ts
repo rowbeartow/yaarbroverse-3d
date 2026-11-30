@@ -1,22 +1,26 @@
 // Fishing, which any level can have: a spot to stand on beside water with
 // fish in it. One button does it all, with the stick to aim.
 //
-//   1. Standing on the spot, hold the move button: a ring slides out over the
-//      water and back. The stick moves it left and right. Let go, and the lure
-//      lands where the ring is.
+//   1. Standing on the spot, press the move button: a ring shows on the water.
+//      The stick moves it out, back and to either side at a steady pace, and
+//      it stays where it is put. Press again, and the lure lands where the
+//      ring is.
 //   2. The bobber floats. A fish near enough comes over. It may nibble (the
 //      bobber twitches: wait), then it bites (the bobber goes under): press
 //      the button while the bite lasts to hook it.
-//   3. Reeling is a tug of war. Hold the button to reel while the fish tires.
+//   3. With nothing at the lure, holding the button winds the line in. Wound
+//      all the way in, the ring is back where it was, ready to cast again.
+//   4. Reeling is a tug of war. Hold the button to reel while the fish tires.
 //      When it thrashes, let go and let the line run: reeling through a thrash
 //      strains the line, and a line strained too long snaps.
-//   4. Reeled all the way in, the fish is landed: it counts for the run, and
+//   5. Reeled all the way in, the fish is landed: it counts for the run, and
 //      goes back in the lake.
 //
-// Jump stops fishing at any point before a fish is hooked, and nothing is
-// ever lost by a bad cast. On Easy nothing needs timing: the cast lands
-// beside the nearest fish, a fish hooks itself and the line cannot snap (the
-// numbers are the level's, in its `difficulty.ts`).
+// Jump is not a fishing button. A hero who jumps, or who walks off while the
+// lure waits, has stopped fishing (`game.ts` drops the line for a jump), and
+// nothing is ever lost by a bad cast. On Easy nothing needs timing: the cast
+// lands beside the nearest fish, a fish hooks itself and the line cannot snap
+// (the numbers are the level's, in its `difficulty.ts`).
 //
 // No drawing here and no browser code. `game.ts` steps it while the hero
 // stands on the spot; `docs/adding-a-level.md` says how to give a level one.
@@ -45,8 +49,6 @@ export interface SpeciesNumbers {
 export interface FishingNumbers {
   /** True when a cast lands beside the nearest fish wherever the ring is (Easy). */
   castHelp: boolean;
-  /** How fast the ring slides out and back while the button is held, in metres a second. */
-  sweep: number;
   /** How near a fish the lure must land for the fish to come, in metres. */
   notice: number;
   /** A lure landing this near a shy fish (the trout) scares it off. 0 for never. */
@@ -90,8 +92,16 @@ export interface FishingSpot {
 export const FISHING = {
   /** Seconds a cast spends in the air. */
   castTime: 0.55,
-  /** How fast the stick moves the ring sideways, in metres a second. */
-  aimSpeed: 5,
+  /** How fast the stick moves the ring, out, back and to either side, in metres a second. */
+  aimSpeed: 7,
+  /** Where the ring is the first time a cast is aimed: this far out, and this far to the right, clear of the hero standing between it and the camera. */
+  firstAim: 6,
+  firstAcross: 2.5,
+  /** How fast the button winds an empty line in, in metres a second. */
+  wind: 8,
+  /** How far the stick must be pushed, and for how many seconds, for a hero whose lure waits to walk off and stop fishing. */
+  walkPush: 0.5,
+  walkAfter: 0.3,
   /** How fast a fish swims to a lure, and away when scared, in metres a second. */
   approach: 2.2,
   flee: 4.5,
@@ -138,7 +148,7 @@ export interface MonsterNumbers {
 export const MONSTER_ID = 0;
 export const MONSTER_SIZE = 330;
 /** With help (Easy), a cast whose ring is within this far of the monster lands beside it. */
-const MONSTER_HELP = 5;
+export const MONSTER_HELP = 5;
 
 /** One fish in the water. `out` and `across` are metres from the spot, along `ahead` and to its right. */
 export interface Fish {
@@ -163,7 +173,8 @@ export interface Fish {
 export type FishingPhase = 'off' | 'aim' | 'cast' | 'wait' | 'bite' | 'hooked' | 'show' | 'lost';
 
 export type FishingEvent =
-  | { what: 'start' | 'stop' | 'cast' | 'plop' | 'scared' | 'missed' | 'snapped' | 'away' }
+  /** `wound`: the empty line is wound all the way in, and the ring is out again to aim the next cast. */
+  | { what: 'start' | 'stop' | 'cast' | 'plop' | 'scared' | 'missed' | 'snapped' | 'away' | 'wound' }
   | { what: 'nibble' | 'bite' | 'hooked' | 'tell' | 'thrash' | 'calm'; species: Species }
   | { what: 'landed'; species: Species; size: number }
   /** The monster lost a pip on the line (`left` still to go on the line), or lost its last one there and drags the hero in. */
@@ -183,8 +194,9 @@ export interface FishingState {
   /** Where the ring is while aiming, then where the lure is. */
   out: number;
   across: number;
-  /** Which way the ring is sliding: 1 out, -1 back. */
-  sliding: 1 | -1;
+  /** Where the ring was when the last cast was made: it comes back there to aim the next. */
+  aimOut: number;
+  aimAcross: number;
   fish: Fish[];
   /** The fish that is at the lure or on the line, by id. */
   taker: number | null;
@@ -196,13 +208,17 @@ export interface FishingState {
   strain: number;
   fight: 'calm' | 'tell' | 'thrash';
   fightFor: number;
-  /** True while the button reels. */
+  /** True while the button reels a fish in, or winds an empty line in. */
   reeling: boolean;
+  /** While the lure waits: whether the button has been up since it landed (a hold from the cast winds nothing in), and the same for the stick. */
+  armed: boolean;
+  stickFree: boolean;
+  /** Seconds the stick has been pushed while the lure waits. */
+  walkFor: number;
   /** The fish being held up. */
   shown: Catch | null;
   /** Whether the button was held on the last step. */
   held: boolean;
-  jumpHeld: boolean;
   /** The monster's numbers while there is one in the water, how many pips it has left on the line, and the line length that takes the next. */
   monster: MonsterNumbers | null;
   pips: number;
@@ -245,8 +261,8 @@ const stock = (state: FishingState, spot: FishingSpot, species: Species): Fish =
 
 export const newFishing = (spot: FishingSpot, seed = 20261119): FishingState => {
   const state: FishingState = {
-    phase: 'off', timer: 0, out: spot.near, across: 0, sliding: 1, fish: [], taker: null, nibbles: 0, next: 0,
-    line: 0, strain: 0, fight: 'calm', fightFor: 0, reeling: false, shown: null, held: false, jumpHeld: false, monster: null, pips: 0, pipAt: 0, seed, nextId: 1,
+    phase: 'off', timer: 0, out: spot.near, across: 0, aimOut: Math.min(spot.far, Math.max(spot.near, FISHING.firstAim)), aimAcross: Math.min(spot.halfWidth, FISHING.firstAcross), fish: [], taker: null, nibbles: 0, next: 0,
+    line: 0, strain: 0, fight: 'calm', fightFor: 0, reeling: false, armed: false, stickFree: false, walkFor: 0, shown: null, held: false, monster: null, pips: 0, pipAt: 0, seed, nextId: 1,
   };
   for (const species of SPECIES) for (let i = 0; i < spot.numbers.species[species].count; i += 1) state.fish.push(stock(state, spot, species));
   return state;
@@ -336,6 +352,7 @@ const stop = (state: FishingState, events: FishingEvent[]): void => {
   state.strain = 0;
   state.reeling = false;
   state.shown = null;
+  state.walkFor = 0;
   events.push({ what: 'stop' });
 };
 
@@ -364,10 +381,10 @@ const fishFor = (state: FishingState, spot: FishingSpot, out: number, across: nu
 };
 
 export interface FishingInput {
-  /** The move button, and Jump. */
+  /** The move button. */
   button: boolean;
-  jump: boolean;
-  /** The stick, to the right of `ahead` (-1 to 1). */
+  /** The stick, along `ahead` and to the right of it (each -1 to 1). */
+  out: number;
   across: number;
 }
 
@@ -379,10 +396,7 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
   const events: FishingEvent[] = [];
   const n = spot.numbers;
   const pressed = input.button && !state.held;
-  const released = !input.button && state.held;
-  const jumped = input.jump && !state.jumpHeld;
   state.held = input.button;
-  state.jumpHeld = input.jump;
   stepFish(state, spot, dt);
   state.timer += dt;
 
@@ -396,30 +410,23 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
       if (!standing || !pressed) break;
       state.phase = 'aim';
       state.timer = 0;
-      state.out = spot.near;
-      state.across = 0;
-      state.sliding = 1;
+      state.out = state.aimOut;
+      state.across = state.aimAcross;
       events.push({ what: 'start' });
       break;
     }
     case 'aim': {
-      if (jumped) {
-        stop(state, events);
+      if (!pressed) {
+        // The stick puts the ring anywhere in the water a cast can reach, and it stays there.
+        const push = Math.hypot(input.out, input.across);
+        const scale = (push > 1 ? 1 / push : 1) * FISHING.aimSpeed * dt;
+        state.out = Math.max(spot.near, Math.min(spot.far, state.out + input.out * scale));
+        state.across = Math.max(-spot.halfWidth, Math.min(spot.halfWidth, state.across + input.across * scale));
         break;
       }
-      if (input.button && !released) {
-        state.out += state.sliding * n.sweep * dt;
-        if (state.out >= spot.far) {
-          state.out = spot.far;
-          state.sliding = -1;
-        } else if (state.out <= spot.near) {
-          state.out = spot.near;
-          state.sliding = 1;
-        }
-        state.across = Math.max(-spot.halfWidth, Math.min(spot.halfWidth, state.across + input.across * FISHING.aimSpeed * dt));
-        break;
-      }
-      // Let go: the lure flies. With help it lands beside the fish nearest the ring.
+      state.aimOut = state.out;
+      state.aimAcross = state.across;
+      // A second press: the lure flies. With help it lands beside the fish nearest the ring.
       if (n.castHelp) {
         let nearest: Fish | null = null;
         for (const fish of state.fish) {
@@ -444,6 +451,10 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
       state.phase = 'wait';
       state.timer = 0;
       state.taker = null;
+      state.reeling = false;
+      state.armed = false;
+      state.stickFree = false;
+      state.walkFor = 0;
       events.push({ what: 'plop' });
       // A lure dropped on a shy fish's head scares it.
       if (n.spook > 0) {
@@ -457,11 +468,42 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
       break;
     }
     case 'wait': {
-      if (jumped) {
+      // A hold left over from the cast winds nothing in, and a stick still pushed from aiming walks nowhere.
+      if (!input.button) state.armed = true;
+      const push = Math.hypot(input.out, input.across);
+      if (push < FISHING.walkPush) {
+        state.stickFree = true;
+        state.walkFor = 0;
+      } else if (state.stickFree) state.walkFor += dt;
+      let fish = takerOf(state);
+      const atLure = fish !== null && fish.mood === 'nibbling';
+      // Walking off: the line is dropped. A fish at the lure keeps the hero where they are.
+      if (!atLure && state.walkFor >= FISHING.walkAfter) {
         stop(state, events);
         break;
       }
-      let fish = takerOf(state);
+      // With nothing at the lure the button winds the line in, and a fish on its way follows the lure.
+      state.reeling = input.button && state.armed && !atLure;
+      if (state.reeling) {
+        const far = Math.hypot(state.out, state.across);
+        const left = Math.max(FISHING.landAt, far - FISHING.wind * dt);
+        state.out *= left / far;
+        state.across *= left / far;
+        if (left <= FISHING.landAt) {
+          // Wound all the way in: the ring is back where the last cast went, ready for the next.
+          if (fish) {
+            fish.mood = 'idle';
+            state.taker = null;
+          }
+          state.phase = 'aim';
+          state.timer = 0;
+          state.reeling = false;
+          state.out = state.aimOut;
+          state.across = state.aimAcross;
+          events.push({ what: 'wound' });
+          break;
+        }
+      }
       if (!fish) {
         fish = fishFor(state, spot, state.out, state.across);
         if (!fish) break;
@@ -521,9 +563,16 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
         events.push({ what: 'hooked', species: fish.species });
         break;
       }
-      if (jumped && n.biteWindow === Infinity) {
-        stop(state, events);
-        break;
+      // A fish that has hooked itself waits for ever (Easy): a hero who would rather walk off can.
+      if (n.biteWindow === Infinity) {
+        if (Math.hypot(input.out, input.across) < FISHING.walkPush) {
+          state.stickFree = true;
+          state.walkFor = 0;
+        } else if (state.stickFree) state.walkFor += dt;
+        if (state.walkFor >= FISHING.walkAfter) {
+          stop(state, events);
+          break;
+        }
       }
       if (state.timer >= n.biteWindow) {
         scare(state, fish);
@@ -616,7 +665,7 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
       break;
     }
     case 'show': {
-      if (state.timer >= FISHING.show || (state.timer >= FISHING.showFirst && (pressed || jumped))) {
+      if (state.timer >= FISHING.show || (state.timer >= FISHING.showFirst && pressed)) {
         state.phase = 'off';
         state.timer = 0;
         state.shown = null;

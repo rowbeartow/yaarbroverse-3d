@@ -72,7 +72,8 @@ const ROPE_REACH_SHOWN = 2.8;
 const fishingPose = (state: FishingState | null): Pose['fishing'] => {
   if (!state || state.phase === 'off') return null;
   // A bite is still waiting, as far as his arms go; so is the moment after a fish gets away.
-  const phase = state.phase === 'bite' || state.phase === 'lost' ? 'wait' : state.phase;
+  // Winding an empty line in is reeling, as far as his arms go.
+  const phase = state.phase === 'wait' && state.reeling ? 'hooked' : state.phase === 'bite' || state.phase === 'lost' ? 'wait' : state.phase;
   return { phase, timer: state.timer, reeling: state.reeling };
 };
 

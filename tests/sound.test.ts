@@ -622,7 +622,7 @@ describe('collecting', () => {
 });
 
 describe('fishing', () => {
-  it('plays the cast, a quiet splash as the lure lands, the bite, a splash for the thrash, and the catch', () => {
+  it('plays the cast, a quiet splash as the lure lands, the bite, a splash to warn of a thrash and a lower one for the thrash, and the catch', () => {
     const game = new Game(buildLake('normal'), 'normal', 'Yaarbro');
     const { speaker, sounds } = listening(game);
     const heard = (event: object): Array<{ name: string; volume?: number }> => {
@@ -636,15 +636,19 @@ describe('fishing', () => {
     expect(plop.map((each) => each.name)).toEqual(['fishSplash']);
     expect(plop[0].volume).toBeLessThan(0.5);
     expect(heard({ what: 'bite', species: 'bass' }).map((each) => each.name)).toEqual(['fishBite']);
+    // The warning is the loud one: it is the moment to let go.
+    const tell = heard({ what: 'tell', species: 'bass' });
+    expect(tell.map((each) => each.name)).toEqual(['fishSplash']);
+    expect(tell[0].volume ?? 1).toBe(1);
     const thrash = heard({ what: 'thrash', species: 'bass' });
     expect(thrash.map((each) => each.name)).toEqual(['fishSplash']);
-    expect(thrash[0].volume ?? 1).toBe(1);
+    expect(thrash[0].volume).toBeLessThan(1);
     expect(heard({ what: 'landed', species: 'bass', size: 40 }).map((each) => each.name)).toEqual(['fishLanded']);
     // Nothing for the moments that have no sound of their own.
-    for (const what of ['start', 'stop', 'nibble', 'hooked', 'tell', 'calm', 'missed', 'scared', 'snapped', 'away']) expect(heard({ what, species: 'bass' }), what).toEqual([]);
+    for (const what of ['start', 'stop', 'nibble', 'hooked', 'calm', 'missed', 'scared', 'snapped', 'away', 'wound']) expect(heard({ what, species: 'bass' }), what).toEqual([]);
   });
 
-  it('the reel winds only while the button reels a hooked fish, louder through a thrash', () => {
+  it('the reel winds while the button reels a hooked fish, louder through a thrash, and quietly while it winds an empty line in', () => {
     const game = new Game(buildLake('normal'), 'normal', 'Yaarbro');
     const { speaker, sounds } = listening(game);
     sounds.step(game);
@@ -660,6 +664,9 @@ describe('fishing', () => {
     sounds.step(game);
     expect(speaker.loops.get('fishReel')).toBe(0);
     Object.assign(game.fishing!, { phase: 'wait', reeling: true });
+    sounds.step(game);
+    expect(speaker.loops.get('fishReel')).toBe(0.5);
+    Object.assign(game.fishing!, { phase: 'aim', reeling: false });
     sounds.step(game);
     expect(speaker.loops.get('fishReel')).toBe(0);
   });

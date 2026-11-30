@@ -5,32 +5,45 @@ import type { FishingEvent, FishingPhase, Species } from '../game/fishing';
 
 export const SPECIES_NAME: Record<Species, string> = { perch: 'Perch', bass: 'Bass', trout: 'Trout', pike: 'Pike' };
 
+/** What else the button's name depends on: a fish at the lure nibbling, and a thrash coming or on that the line must be let run through. */
+export interface ButtonMoment {
+  nibbling?: boolean;
+  letGo?: boolean;
+}
+
 /** What the round button does now: its label, or null when it is the hero's own move. */
-export const fishingButton = (onSpot: boolean, phase: FishingPhase): string | null => {
+export const fishingButton = (onSpot: boolean, phase: FishingPhase, moment: ButtonMoment = {}): string | null => {
   if (phase === 'aim') return 'Cast';
-  if (phase === 'cast' || phase === 'wait') return 'Wait';
+  if (phase === 'cast') return 'Wait';
+  if (phase === 'wait') return moment.nibbling ? 'Wait' : 'Wind in';
   if (phase === 'bite') return 'Hook!';
-  if (phase === 'hooked') return 'Reel';
+  if (phase === 'hooked') return moment.letGo ? 'Let go!' : 'Reel';
   if (phase === 'show' || phase === 'lost') return 'Fish';
   return onSpot ? 'Fish' : null;
 };
 
 /** The hint on stepping onto the spot. */
-export const fishingHint = (touch: boolean): string =>
-  touch ? 'Hold the round button to fish. Let go to cast.' : 'Hold X to fish. Let go to cast.';
+export const fishingHint = (touch: boolean): string => (touch ? 'Press the round button to fish.' : 'Press X to fish.');
 
 /** `easy` is true where a fish hooks itself and the line cannot snap; `biggest`, when a landed fish is the player's biggest of its kind. Returns the words and how long they show, or null. */
 export const fishingNews = (event: FishingEvent, touch: boolean, easy: boolean, biggest = false): { text: string; seconds: number } | null => {
   const button = touch ? 'the round button' : 'X';
+  const stick = touch ? 'your left thumb' : 'the arrow keys';
   switch (event.what) {
     case 'start':
-      return { text: `Let go to cast where the gold ring is. ${touch ? 'Your left thumb' : 'The arrow keys'} move it.`, seconds: 4 };
+      return { text: `Move the gold ring with ${stick}. Press ${button} again to cast.`, seconds: 5 };
     case 'plop':
-      return { text: 'Wait for a bite. Jump winds the line in.', seconds: 3 };
+      return { text: `Wait for a bite. Hold ${button} to wind the line in.`, seconds: 3.5 };
+    case 'wound':
+      return { text: `Move the ring and press ${button} to cast again. Jump to stop fishing.`, seconds: 4 };
+    case 'nibble':
+      return easy ? null : { text: 'A nibble. Wait for the bobber to go under…', seconds: 1.5 };
     case 'bite':
       return { text: easy ? `A bite! Hold ${button} to reel it in.` : `A bite! Press ${button} now!`, seconds: 2.5 };
     case 'hooked':
       return { text: easy ? `Hooked! Hold ${button} to reel.` : `Hooked! Hold ${button} to reel. Let go when it thrashes.`, seconds: 3.5 };
+    case 'tell':
+      return easy ? null : { text: `Let go of ${button}! It is about to thrash.`, seconds: 1.5 };
     case 'thrash':
       return easy ? null : { text: 'It is thrashing! Let the line run.', seconds: 1.5 };
     case 'calm':

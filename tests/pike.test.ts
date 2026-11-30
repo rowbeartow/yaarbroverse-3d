@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { DIFFICULTIES, type Difficulty } from '../src/game/difficulty';
-import { MONSTER_ID, monsterOf, newFishing, setMonster, stepFishing, type FishingEvent, type FishingInput, type FishingSpot, type FishingState, type MonsterNumbers } from '../src/game/fishing';
+import { MONSTER_ID, monsterOf, newFishing, setMonster, stepFishing, type FishingEvent, type FishingInput, type FishingSpot, type FishingState, type MonsterNumbers, MONSTER_HELP } from '../src/game/fishing';
 import { Game, IDLE, type GameEvent, type Input } from '../src/game/game';
 import { HEROES, MOVE, STEP, type HeroName } from '../src/game/hero';
 import { PIKE, linePips, newPike, pikeOpen, stepPike, strikePike, type Pike, type PikeHero } from '../src/game/pike';
@@ -100,7 +100,7 @@ describe('the monster pike on the lake', () => {
 });
 
 describe('the tug of war', () => {
-  const NOTHING: FishingInput = { button: false, jump: false, across: 0 };
+  const NOTHING: FishingInput = { button: false, out: 0, across: 0 };
   const BUTTON: FishingInput = { ...NOTHING, button: true };
   const numbersOn = (difficulty: Difficulty): MonsterNumbers => {
     const n = LAKE_DIFFICULTY[difficulty].pike;
@@ -175,6 +175,14 @@ describe('the tug of war', () => {
     expect(events.filter((event) => event.what === 'pip')).toHaveLength(numbersOn('easy').pips);
   });
 
+  it.each(DIFFICULTIES)('on %s a player who sees each thrash 0.35 s late still wins the tug of war, with the line whole', (difficulty) => {
+    const { state, spot } = hooked(difficulty);
+    const late = Math.round(0.35 / STEP);
+    const seen: Array<FishingState['fight']> = [];
+    const events = pull(state, spot, () => (seen.push(state.fight), seen[Math.max(0, seen.length - 1 - late)] !== 'thrash'), ['dragged', 'snapped', 'away']);
+    expect(events[events.length - 1]).toEqual({ what: 'dragged' });
+  });
+
   it.each(DIFFICULTIES)('on %s it lasts a good few seconds, and takes exactly half the pips', (difficulty) => {
     const { state, spot } = hooked(difficulty);
     let steps = 0;
@@ -186,6 +194,20 @@ describe('the tug of war', () => {
 });
 
 describe('hooked from the jetty', () => {
+  it('the ring first shows clear of the pike: a first cast, made without moving it, is never a cast at the monster, even with help', () => {
+    for (const difficulty of DIFFICULTIES) {
+      const level = buildLake(difficulty);
+      const spot = level.fishing!;
+      const state = newFishing(spot);
+      const home = level.pike!.home;
+      const out = (home.x - spot.x) * spot.ahead.x + (home.z - spot.z) * spot.ahead.z;
+      const across = (home.x - spot.x) * -spot.ahead.z + (home.z - spot.z) * spot.ahead.x;
+      const nearest = Math.hypot(out - state.aimOut, across - state.aimAcross) - level.pike!.circle;
+      expect(nearest).toBeGreaterThan(MONSTER_HELP);
+      expect(nearest).toBeGreaterThan(spot.numbers.notice);
+    }
+  });
+
   it('a cast at its shadow hooks it, and the dock\'s scouts run off', () => {
     const { game, bot } = atPier('hard');
     expect(game.enemies.filter((enemy) => enemy.spot.id.startsWith('scout-dock')).length).toBe(2);

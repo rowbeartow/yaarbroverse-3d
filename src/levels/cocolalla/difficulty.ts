@@ -171,6 +171,9 @@ export interface LakeNumbers {
   /**
    * FISHING, from the jetty off the fishing dock (see src/game/fishing.ts for what each number does).
    * Easy needs no timing: the cast lands beside the nearest fish, a fish hooks itself, and the line cannot snap.
+   * Normal is for a child to land a fish within three casts: 2.5 s to press on a bite, 1.2 s of warning before a thrash,
+   * and 1.6 s more before the line snaps. Hard is shorter in each (1.2, 0.8 and 1 s), wants the lure nearer the fish, and
+   * is the only one where a press on a nibble scares the fish; but every window is still twice a child's reaction time.
    */
   fishing: FishingNumbers;
   /**
@@ -180,7 +183,7 @@ export interface LakeNumbers {
    *   calm, thrash  seconds it tires for (reel), and seconds it thrashes for (let the line run). How long a line holds
    *                 through a thrash, and how long the warning before one is, are the fishing's own `snap` and `tell`.
    *   run           how fast it takes line while it thrashes.
-   *   heavy         how much of the usual reeling speed its weight leaves.
+   *   heavy         how much of the usual reeling speed its weight leaves (the fish come in fast; it does not).
    *   wait          seconds it circles between attacks in the water.
    *   chargeTell, chargeSpeed   its charge at a swimmer: the warning, and how fast it comes (a swimmer makes 3.6).
    *   snapTell, snapReach       beside the floating log: seconds its jaws stand open, and how far from where the hero
@@ -255,8 +258,8 @@ const FISH: Record<Species, SpeciesNumbers> = {
 
 export const LAKE_DIFFICULTY: Record<Difficulty, LakeNumbers> = {
   easy: {
-    pike: { health: 4, pull: 5, calm: 2.6, thrash: 1.2, run: 0, heavy: 0.45, wait: 4.5, chargeTell: 1.8, chargeSpeed: 4.5, snapTell: 2, snapReach: 1, rest: 5, guarded: false, aimLine: true },
-    fishing: { castHelp: true, sweep: 5, notice: 3, spook: 0, biteWindow: Infinity, moreNibbles: 0, nibbleScares: false, snap: Infinity, tell: 1, drift: 0, reel: 3.2, species: FISH },
+    pike: { health: 4, pull: 5, calm: 2.6, thrash: 1.2, run: 0, heavy: 0.29, wait: 4.5, chargeTell: 1.8, chargeSpeed: 4.5, snapTell: 2, snapReach: 1, rest: 5, guarded: false, aimLine: true },
+    fishing: { castHelp: true, notice: 3, spook: 0, biteWindow: Infinity, moreNibbles: 0, nibbleScares: false, snap: Infinity, tell: 1.2, drift: 0, reel: 5, species: FISH },
     boulderCount: 5, boulderRadius: 1.6, boulderGap: 0.9,
     crossing: 34,
     stoneGap: 1.3, stoneStagger: 0.3, stoneUp: 4, stoneTell: 0, stoneWait: false,
@@ -272,8 +275,8 @@ export const LAKE_DIFFICULTY: Record<Difficulty, LakeNumbers> = {
     jumpAssist: { reach: 1.6, angle: 35 },
   },
   normal: {
-    pike: { health: 6, pull: 4, calm: 2.4, thrash: 1.9, run: 1, heavy: 0.45, wait: 3.6, chargeTell: 1, chargeSpeed: 7.5, snapTell: 1, snapReach: 1.4, rest: 3, guarded: false, aimLine: false },
-    fishing: { castHelp: false, sweep: 7, notice: 2.5, spook: 0, biteWindow: 1.5, moreNibbles: 0, nibbleScares: false, snap: 1.5, tell: 0.7, drift: 0.3, reel: 3, species: FISH },
+    pike: { health: 6, pull: 4, calm: 2.4, thrash: 1.9, run: 1, heavy: 0.3, wait: 3.6, chargeTell: 1, chargeSpeed: 7.5, snapTell: 1, snapReach: 1.4, rest: 3, guarded: false, aimLine: false },
+    fishing: { castHelp: false, notice: 3, spook: 0, biteWindow: 2.5, moreNibbles: 0, nibbleScares: false, snap: 1.6, tell: 1.2, drift: 0.3, reel: 4.5, species: FISH },
     boulderCount: 6, boulderRadius: 1.2, boulderGap: 1.8,
     crossing: 48,
     stoneGap: 1.9, stoneStagger: 1.4, stoneUp: 4, stonePeriod: 8, stoneTell: 0.8, stoneWait: true,
@@ -290,8 +293,8 @@ export const LAKE_DIFFICULTY: Record<Difficulty, LakeNumbers> = {
     jumpAssist: { reach: 1, angle: 25 },
   },
   hard: {
-    pike: { health: 8, pull: 3.5, calm: 2.4, thrash: 1.4, run: 1.2, heavy: 0.45, wait: 3, chargeTell: 0.65, chargeSpeed: 10, snapTell: 0.6, snapReach: 1.8, rest: 1.9, guarded: true, aimLine: false },
-    fishing: { castHelp: false, sweep: 10, notice: 1.2, spook: 0.5, biteWindow: 0.7, moreNibbles: 1, nibbleScares: true, snap: 0.8, tell: 0.4, drift: 0.8, reel: 2.8, species: FISH },
+    pike: { health: 8, pull: 3.5, calm: 2.4, thrash: 1.4, run: 1.2, heavy: 0.315, wait: 3, chargeTell: 0.65, chargeSpeed: 10, snapTell: 0.6, snapReach: 1.8, rest: 1.9, guarded: true, aimLine: false },
+    fishing: { castHelp: false, notice: 1.8, spook: 0.5, biteWindow: 1.2, moreNibbles: 1, nibbleScares: true, snap: 1, tell: 0.8, drift: 0.8, reel: 4, species: FISH },
     boulderCount: 7, boulderRadius: 0.85, boulderGap: 2.6,
     crossing: 54,
     stoneGap: 2.2, stoneStagger: 0.95, stoneUp: 2.1, stonePeriod: 5, stoneTell: 0.5, stoneSnap: 0.8, stoneWait: false,

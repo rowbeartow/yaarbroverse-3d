@@ -1,6 +1,17 @@
 # Session handoff
 
-Last updated: 2026-11-26. Milestone eleven, part two is under way. **The monster pike fight and Walblum's rescue are built** (rules, drawing, bot, tests): the fight merged as pull request 96 and the rescue as pull request 97, and both are live. **Walblum's kick, Caputo's Claw Slash and the new sounds are not in the game**: each waits for the owner's OK on its preview page. Everything under "The record" is as earlier sessions wrote it.
+Last updated: 2026-11-30. **The fishing controls rework has the owner's OK** (the kids played the practice page; `docs/decisions.md`, 2026-11-30, third entry) and goes in with the pull request that carries this line. Milestone eleven, part two is under way: the monster pike fight and Walblum's rescue are built and live; Walblum's kick, Caputo's Claw Slash and the new sounds wait for the owner's OK on their preview pages. Everything under "The record" is as earlier sessions wrote it.
+
+## First: the fishing controls (2026-11-30)
+
+The owner and the kids could not catch a fish on the Mac; the controls were reworked, they played the practice page (https://claude.ai/artifact/P7pkftvVCtbE7569X8aWDp), and he said OK: the difficulty is about right, aiming and the "Let go!" warning are great.
+
+- **The controls**: press the button for a ring (it stays where it is put), move it with the stick or the arrows, press again to cast; press on the bite; hold to reel, let go through a thrash; with nothing at the lure, hold to wind in, and wound in the ring is out again ready to cast. Jump is not a fishing button: a hero who jumps, or walks off while the lure waits, has stopped fishing. Touch is the same, on the round button.
+- **What a player is shown**: a shaft of light stands on the ring; a "!" beats over the bobber on a bite; "Let go! It is about to thrash" stands in big letters over the line bar and the button says "Let go!"; the splash sound plays at the warning.
+- **The numbers** are `fishing` in the lake's `difficulty.ts` and `FISHING` in `src/game/fishing.ts`, and are written out in the second decisions entry of 2026-11-30.
+- **The pike's attacks on the log stay as they are** (the owner: a little easy and predictable, still fun). Do not retune them unless he asks.
+- **Next, the owner's ask: the hooked pike leaps.** When it thrashes on the line it leaps clear of the water and crashes back in with a splash, at least on the longer thrashes, without changing the fight's timing or the "Let go!" warning. He sees a short preview from the game's camera before it merges, and gets the dock's numbers after it.
+- **Still his to measure**: the lowest frames a second at the jetty and through the fight on Hard in Safari, with `?fps`.
 
 ## Start here
 
@@ -67,7 +78,7 @@ Nobody has heard them: they were chosen by name, length and loudness. "Squeaky R
 
 ### What exists now from part one
 
-- **Fishing** from a jetty off the lake's fishing dock: bass, perch, trout and pike. Rules `src/game/fishing.ts`; every number is `fishing` and `FISH` in the lake's `difficulty.ts`; drawn by `src/view/fishing.ts`; words `src/ui/fishing-words.ts`; recipe `docs/adding-a-level.md`, "Fishing". `tests/fishing.test.ts` covers it and the fishing bot (`tests/helpers/fisher.ts`) catches every kind on every difficulty as each hero.
+- **Fishing** from a jetty off the lake's fishing dock: bass, perch, trout and pike (its controls as they are live are the old ones: see the top of this page). Rules `src/game/fishing.ts`; every number is `fishing` and `FISH` in the lake's `difficulty.ts`; drawn by `src/view/fishing.ts`; words `src/ui/fishing-words.ts`; recipe `docs/adding-a-level.md`, "Fishing". `tests/fishing.test.ts` covers it and the fishing bot (`tests/helpers/fisher.ts`) catches every kind on every difficulty as each hero.
 - **The fish book**: each player's catch (how many of each kind, and the biggest), on the end card and the lake's card. `fish` on the player in `src/save/players.ts`; `tests/fish-book.test.ts`.
 - **The fishing sounds** are in (the owner's picks, choice A of each).
 - **Yaarbro's fishing clips** (the owner's OK, 2026-11-20): made by `tools/prepare-rigged.py` from keys in `tools/yaarbro.guide.json`. He has no finger bones, so the rod, its reel and a landed fish are held at a grip point in the middle of each palm.
