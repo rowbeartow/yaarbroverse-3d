@@ -379,6 +379,8 @@ export class Screens {
     const hit = boss !== null && before.length === 4 && before[0] === boss.name && boss.health < Number(before[1]);
     this.bossShown = key;
     this.boss.hidden = boss === null;
+    // The fishing line's bar and its warning stand above a boss's bar, not under it (the monster pike's tug of war).
+    el('#line').classList.toggle('over-boss', boss !== null);
     if (!boss) return;
     this.bossName.textContent = boss.name;
     this.bossHealth.innerHTML = Array.from({ length: boss.of }, (_, i) => `<span class="${i < boss.health ? 'full' : ''}"></span>`).join('');

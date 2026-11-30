@@ -198,6 +198,11 @@ body {
   background: var(--shade);
 }
 
+/* With a boss's bar up (the monster pike on the line), the line's bar stands clear above it. */
+#line.over-boss {
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 96px);
+}
+
 #line b {
   position: absolute;
   left: 14px;

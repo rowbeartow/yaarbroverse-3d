@@ -106,6 +106,10 @@ test.describe('on the keyboard', () => {
     await expect(page.locator('#boss')).toBeVisible();
     await expect(page.locator('#boss-name')).toHaveText('The Monster Pike');
     await expect(page.locator('#message')).toContainText('on the line');
+    // The line's bar stands clear above the pike's health bar, so the "Let go!" warning over it is never covered.
+    const lineBox = (await page.locator('#line').boundingBox())!;
+    const bossBox = (await page.locator('#boss').boundingBox())!;
+    expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(bossBox.y);
     expect((await pike(page)).clip).toBe('thrash');
     await expect.poll(async () => (await pike(page)).health, { timeout: 120_000 }).toBe(2);
     // Half its pips gone: off the jetty and into the water.
