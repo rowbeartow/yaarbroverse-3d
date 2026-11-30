@@ -1,6 +1,6 @@
 # Session handoff
 
-Last updated: 2026-11-30. **The fishing controls rework has the owner's OK** (the kids played the practice page; `docs/decisions.md`, 2026-11-30, third entry) and goes in with the pull request that carries this line. Milestone eleven, part two is under way: the monster pike fight and Walblum's rescue are built and live; Walblum's kick, Caputo's Claw Slash and the new sounds wait for the owner's OK on their preview pages. Everything under "The record" is as earlier sessions wrote it.
+Last updated: 2026-11-30. **The fishing controls rework has the owner's OK** (the kids played the practice page; `docs/decisions.md`, 2026-11-30, third entry) and is merged (pull request 101). **The hooked pike's leap is built on the branch `claude/pike-leap` and waits for the owner's OK on its film** (https://claude.ai/artifact/XhQSi3uV74HCbxd8D3ZmPB); until this line is on `main`, it is not merged. Milestone eleven, part two is under way: the monster pike fight and Walblum's rescue are built and live; Walblum's kick, Caputo's Claw Slash and the new sounds wait for the owner's OK on their preview pages. Everything under "The record" is as earlier sessions wrote it.
 
 ## First: the fishing controls (2026-11-30)
 
@@ -10,6 +10,7 @@ The owner and the kids could not catch a fish on the Mac; the controls were rewo
 - **What a player is shown**: a shaft of light stands on the ring; a "!" beats over the bobber on a bite; "Let go! It is about to thrash" stands in big letters over the line bar and the button says "Let go!"; the splash sound plays at the warning.
 - **The numbers** are `fishing` in the lake's `difficulty.ts` and `FISHING` in `src/game/fishing.ts`, and are written out in the second decisions entry of 2026-11-30.
 - **The pike's attacks on the log stay as they are** (the owner: a little easy and predictable, still fun). Do not retune them unless he asks.
+- **During the pike's tug of war the line's bar and the "Let go!" warning stand above its health bar** (they were half hidden under it; fixed in pull request 101). On-screen messages still sit under a boss's bar: not fixed.
 - **The hooked pike leaps through a thrash** (`src/view/pike-leap.ts`, `tests/pike-leap.test.ts`; `docs/decisions.md`, "The hooked pike leaps"): looks and sound only, nothing in the rules changed. `node tools/preview/pike-film.mjs` films it from the game's camera.
 - **Still his to measure**: the lowest frames a second at the jetty and through the fight on Hard in Safari, with `?fps`.
 
