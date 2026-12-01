@@ -24,7 +24,7 @@ const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
 page.on('pageerror', (error) => console.log(`error: ${error.message}`));
 await page.goto(`http://localhost:4180/?quality=${quality}#place=pike&difficulty=${difficulty}&hero=${hero}&mode=watch`);
 await page.waitForFunction(() => window.__grove?.ready && window.__grove.mode === 'playing', null, { timeout: 300_000 });
-await page.addStyleTag({ content: '#preview-panel{display:none}' });
+await page.addStyleTag({ content: '#preview-panel{display:none !important}' });
 // A moment is a phase of the pike (or a thrash on the line) and how many seconds into it.
 // MOMENTS (a list of names, with commas) picks some of them; left out, all are taken in turn. A moment the bot's fight
 // never reaches (a charge, when it is never in the water long enough) is skipped once the fight has passed it.

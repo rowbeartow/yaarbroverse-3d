@@ -110,6 +110,15 @@ test.describe('on the keyboard', () => {
     const lineBox = (await page.locator('#line').boundingBox())!;
     const bossBox = (await page.locator('#boss').boundingBox())!;
     expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(bossBox.y);
+    // Nor is what the game says: with the pike's bar up a message shows at the top, clear of the bar, the line and its warning.
+    const messageBox = (await page.locator('#message').boundingBox())!;
+    expect(messageBox.y + messageBox.height).toBeLessThanOrEqual(lineBox.y);
+    expect(messageBox.y + messageBox.height).toBeLessThanOrEqual(bossBox.y);
+    for (const id of ['#mute', '#pause', '#hearts', '#place']) {
+      const box = (await page.locator(id).boundingBox())!;
+      const apart = messageBox.x + messageBox.width <= box.x || box.x + box.width <= messageBox.x || messageBox.y + messageBox.height <= box.y || box.y + box.height <= messageBox.y;
+      expect(apart, `the message and ${id}`).toBe(true);
+    }
     expect((await pike(page)).clip).toBe('thrash');
     await expect.poll(async () => (await pike(page)).health, { timeout: 120_000 }).toBe(2);
     // Half its pips gone: off the jetty and into the water.

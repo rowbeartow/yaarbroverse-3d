@@ -45,6 +45,10 @@ test('the fight begins when the hero steps into the arena: the boss is drawn, it
   await expect(page.locator('#boss-name')).toHaveText('Practice boss');
   await expect(page.locator('#boss-health span.full')).toHaveCount(4);
   await expect(page.locator('#message')).toContainText('Practice boss!');
+  // With a boss's bar up, what the game says shows at the top, never under the bar.
+  const messageBox = (await page.locator('#message').boundingBox())!;
+  const bossBox = (await page.locator('#boss').boundingBox())!;
+  expect(messageBox.y + messageBox.height).toBeLessThanOrEqual(bossBox.y);
   expect(await music(page)).toBe('bossMusic');
   expect((await boss(page)).visible).toBe(true);
   expect(problems).toEqual([]);

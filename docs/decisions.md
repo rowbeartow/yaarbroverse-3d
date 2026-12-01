@@ -892,3 +892,12 @@ The owner's word, after the kids played the practice page: "Catching fish now ha
 - **The fishing controls merge as built** ("How the fishing controls are built now", above), numbers unchanged. The three calls Claude put to him with the practice page are all OK.
 - **The pike's attacks on a hero on the floating log are left as they are**: a little easy and predictable, still fun. Do not retune the snap, its tell or the time it lies spent unless he asks.
 - **Next, his ask:** when the hooked pike thrashes it leaps clear of the water and crashes back in with a splash, at least on the longer thrashes. The leap must not change the fight's timing or the "Let go!" warning. He sees a short preview from the game's camera before it merges, and is given the dock's numbers after it.
+
+## 2026-12-01: With a boss's bar up, messages show at the top
+
+Claude's call, shown to the owner as before-and-after pictures; it merges at his OK.
+
+- **The fault.** The boss's bar and the game's messages both sat at the bottom middle, and the bar was drawn over the message: during the monster pike's tug of war "It is thrashing! Let the line run." could not be read (the marmot chief's fight had the same fault).
+- **The fix.** While a boss's bar is up, messages show at the top middle, under the row of buttons, between the hearts and Sound and Pause (`Screens.setBoss` puts `over-boss` on `#message`, as it does on `#line`). With no bar up they are where they were.
+- **Why the top.** In the tug of war the bar, the line's bar and its "Let go!" warning already reach the hero's feet at Mac size (960 by 600) and at iPad size; a message stacked over them would cover the hero. The boss's bar stays at the bottom, between the thumbs.
+- **Checked.** `tests/browser/pike.spec.ts` and `tests/browser/boss.spec.ts` hold the message's box clear of the boss's bar (and, for the pike, of the line's bar, the hearts and the buttons).

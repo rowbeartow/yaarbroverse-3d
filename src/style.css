@@ -397,6 +397,15 @@ body {
   opacity: 1;
 }
 
+/* With a boss's bar up, the foot of the screen is taken (the bar, and over it the fishing line's bar and its warning,
+   which reach the hero's feet), so messages move to the top middle, under the row of buttons. */
+#message.over-boss {
+  bottom: auto;
+  top: calc(max(12px, env(safe-area-inset-top)) + 60px);
+  /* The hearts are on this row at the left: Easy's five end 233px in, so the message keeps 244px clear each side. */
+  max-width: min(52vw, 640px, calc(100vw - 488px));
+}
+
 /* ---------- Touch controls ---------- */
 
 #touch {
