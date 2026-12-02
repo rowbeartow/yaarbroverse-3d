@@ -396,13 +396,12 @@ body {
 /* Underwater: a gold arrow at the edge of the screen, pointing to the beacon a swimmer is making for. */
 #swim-arrow {
   position: absolute;
-  width: clamp(34px, 5vw, 54px);
-  height: clamp(34px, 5vw, 54px);
+  width: clamp(40px, 6vw, 64px);
+  height: clamp(40px, 6vw, 64px);
   margin: 0;
   transform: translate(-50%, -50%) rotate(var(--turn, 0rad));
   background: #ffd65a;
   clip-path: polygon(100% 50%, 18% 4%, 36% 50%, 18% 96%);
-  filter: drop-shadow(0 0 6px rgba(255, 214, 90, 0.9));
   pointer-events: none;
   animation: swim-arrow 0.8s ease-in-out infinite;
 }

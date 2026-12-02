@@ -787,8 +787,10 @@ export class GroveView {
       // Nose to a rock, the eyes stay back over the swimmer's middle, outside it.
       const eyeY = at.y + SWIM_CAMERA.eye;
       const reach = insideSolid(level.solids, at.x + heading.x * (SWIM_CAMERA.ahead + 0.2), eyeY, at.z + heading.z * (SWIM_CAMERA.ahead + 0.2), 0.1) ? 0 : SWIM_CAMERA.ahead;
-      const eyeX = at.x + heading.x * reach;
-      const eyeZ = at.z + heading.z * reach;
+      // And never outside the pool, where the picture would lose the underwater look.
+      const hold = (value: number, low: number, high: number): number => Math.max(low + 0.3, Math.min(high - 0.3, value));
+      const eyeX = hold(at.x + heading.x * reach, pool.minX, pool.maxX);
+      const eyeZ = hold(at.z + heading.z * reach, pool.minZ, pool.maxZ);
       const eye = new Vector3(eyeX, Math.min(eyeY, underwaterCeiling(pool, level.solids, eyeX, eyeZ, UNDERWATER.below)), eyeZ);
       // On the way in or out, the camera never looks at the swimmer through rock (an arch over the water):
       // where the spot between the two views cannot see them, it cuts to whichever end can, the nearer first.

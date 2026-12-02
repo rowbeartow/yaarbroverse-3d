@@ -132,6 +132,25 @@ const shaftPicture = (): CanvasTexture => {
   return new CanvasTexture(canvas);
 };
 
+/** A mote: a soft round dot. */
+const motePicture = (): CanvasTexture => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 16;
+  canvas.height = 16;
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  const image = context.createImageData(16, 16);
+  for (let y = 0; y < 16; y += 1) {
+    for (let x = 0; x < 16; x += 1) {
+      const far = Math.min(1, Math.hypot(x - 7.5, y - 7.5) / 7.5);
+      const at = (y * 16 + x) * 4;
+      image.data[at] = image.data[at + 1] = image.data[at + 2] = 255;
+      image.data[at + 3] = Math.round(255 * Math.pow(1 - far, 1.5));
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return new CanvasTexture(canvas);
+};
+
 /** A bubble: a bright rim with a clear middle and a glint. */
 const bubblePicture = (): CanvasTexture => {
   const canvas = document.createElement('canvas');
@@ -200,7 +219,8 @@ export class UnderwaterView {
     for (let i = 0; i < count * 3; i += 1) this.speckHome[i] = random() * UNDERWATER_LOOK.speckBox;
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(count * 3), 3));
-    this.speckLook = new PointsMaterial({ color: 0xe6f7ef, size: 0.075, sizeAttenuation: true, transparent: true, opacity: 0.8, depthWrite: false, fog: false });
+    // Soft round motes, not squares.
+    this.speckLook = new PointsMaterial({ map: motePicture(), color: 0xe6f7ef, size: 0.09, sizeAttenuation: true, transparent: true, opacity: 0.8, depthWrite: false });
     this.materials.push(this.speckLook);
     this.specks = new Points(geometry, this.speckLook);
     this.specks.frustumCulled = false;
@@ -300,6 +320,7 @@ export class UnderwaterView {
     this.specks.geometry.dispose();
     this.bubbles.geometry.dispose();
     this.bubbleLook.map?.dispose();
+    this.speckLook.map?.dispose();
     this.shaftLook.map?.dispose();
     for (const material of this.materials) material.dispose();
   }
