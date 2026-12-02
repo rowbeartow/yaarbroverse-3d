@@ -266,7 +266,8 @@ export class GroveView {
     renderer.shadowMap.type = PCFShadowMap;
 
     this.automatic = automatic;
-    this.chooser = new TierChooser(start, frameRateGoal(touch).floor, automatic);
+    const goal = frameRateGoal(touch);
+    this.chooser = new TierChooser(start, goal.floor, automatic, 2, 2.5, goal.target);
     this.tier = TIERS[start];
 
     this.materials = new Materials(assets, this.tier.simple);
@@ -485,9 +486,9 @@ export class GroveView {
       const rate = 1 / real;
       this.smoothedRate = this.smoothedRate && rate > 8 ? this.smoothedRate + (rate - this.smoothedRate) * 0.08 : rate;
     }
-    const dropTo = this.chooser.frame(real);
-    if (dropTo) {
-      this.tier = TIERS[dropTo];
+    const changeTo = this.chooser.frame(real);
+    if (changeTo) {
+      this.tier = TIERS[changeTo];
       this.applyTier();
     }
     WIND.time.value += Math.min(real, 0.1);

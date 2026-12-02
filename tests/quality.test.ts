@@ -49,16 +49,60 @@ describe('quality tiers', () => {
     expect(run(new TierChooser('medium', 34), 40, 30)).toEqual([]);
   });
 
-  it('drops one tier at a time when the frame rate is a little short', () => {
-    const chooser = new TierChooser('high', 50);
-    expect(run(chooser, 40, 6)).toEqual(['medium']);
-    expect(run(chooser, 40, 6)).toEqual(['low']);
-    expect(chooser.tier).toBe('low');
+  it('does not drop for a stutter: one or two slow windows cost nothing', () => {
+    const chooser = new TierChooser('high', 50, true, 2, 2.5, 60);
+    run(chooser, 60, 10);
+    // Four seconds of hitching (a level arriving, something first drawn), then smooth again.
+    expect(run(chooser, 25, 4)).toEqual([]);
+    expect(run(chooser, 60, 20)).toEqual([]);
+    expect(chooser.tier).toBe('high');
+  });
+
+  it('drops one tier when the frame rate stays short, and keeps it when that helped', () => {
+    const chooser = new TierChooser('high', 50, true, 2, 2.5, 60);
+    expect(run(chooser, 40, 11)).toEqual(['medium']);
+    // Faster on medium, though still short of the goal: it stays, and does not climb.
+    expect(run(chooser, 52, 30)).toEqual([]);
+    expect(chooser.tier).toBe('medium');
+  });
+
+  it('goes back up, and stays, when a drop does not make the frames come faster', () => {
+    // A browser holding the rate at 30 to save power: no tier would change that.
+    const chooser = new TierChooser('high', 50, true, 2, 2.5, 60);
+    expect(run(chooser, 30, 60)).toEqual(['medium', 'high']);
+    expect(run(chooser, 30, 120)).toEqual([]);
+    expect(chooser.tier).toBe('high');
+  });
+
+  it('climbs back once the rate has held the goal for a while', () => {
+    const chooser = new TierChooser('high', 50, true, 2, 2.5, 60);
+    expect(run(chooser, 40, 11)).toEqual(['medium']);
+    expect(run(chooser, 60, 8)).toEqual([]);
+    expect(run(chooser, 60, 8)).toEqual(['high']);
+    expect(run(chooser, 60, 60)).toEqual([]);
+    expect(chooser.tier).toBe('high');
+  });
+
+  it('gives a tier one more go and no third: the picture cannot keep changing its mind', () => {
+    const chooser = new TierChooser('high', 50, true, 2, 2.5, 60);
+    const changes: string[] = [];
+    // A machine that holds 60 on medium and only 40 on high.
+    for (let i = 0; i < 60 * 600; i += 1) {
+      const next = chooser.frame(chooser.tier === 'high' ? 1 / 40 : 1 / 60);
+      if (next) changes.push(next);
+    }
+    expect(changes).toEqual(['medium', 'high', 'medium']);
+  });
+
+  it('never climbs above the tier it started on', () => {
+    const chooser = new TierChooser('medium', 34, true, 2, 2.5, 30);
+    expect(run(chooser, 60, 120)).toEqual([]);
   });
 
   it('goes straight to the lowest tier when the frame rate is far short', () => {
     const chooser = new TierChooser('high', 50);
-    expect(run(chooser, 5, 8)).toEqual(['minimal']);
+    expect(run(chooser, 5, 4)).toEqual([]);
+    expect(run(chooser, 5, 4)).toEqual(['minimal']);
   });
 
   it('copes with frames that take more than a second each', () => {
@@ -79,12 +123,18 @@ describe('quality tiers', () => {
     expect(chooser.tier).toBe('high');
   });
 
-  it('never rises again, and never drops below the lowest tier', () => {
-    const chooser = new TierChooser('low', 50);
-    expect(run(chooser, 30, 6)).toEqual(['minimal']);
-    expect(run(chooser, 10, 20)).toEqual([]);
-    expect(run(chooser, 120, 20)).toEqual([]);
-    expect(chooser.tier).toBe('minimal');
+  it('keeps the blurry lowest tier for a machine well short on the one above', () => {
+    const short = new TierChooser('low', 50);
+    expect(run(short, 40, 60)).toEqual([]);
+    expect(short.tier).toBe('low');
+    const wellShort = new TierChooser('low', 50);
+    // Half the floor on low: down it goes, and it stays, because the frames come faster there.
+    const changes: string[] = [];
+    for (let i = 0; i < 4000; i += 1) {
+      const next = wellShort.frame(wellShort.tier === 'low' ? 1 / 20 : 1 / 45);
+      if (next) changes.push(next);
+    }
+    expect(changes).toEqual(['minimal']);
   });
 
   it('stays put when the tier is fixed in the address bar', () => {

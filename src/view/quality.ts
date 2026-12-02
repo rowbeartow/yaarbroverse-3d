@@ -71,9 +71,40 @@ export const lowerTier = (tier: TierName): TierName | null => {
   return index < ORDER.length - 1 ? ORDER[index + 1] : null;
 };
 
+/** The next tier up, or null at the top. */
+export const higherTier = (tier: TierName): TierName | null => {
+  const index = ORDER.indexOf(tier);
+  return index > 0 ? ORDER[index - 1] : null;
+};
+
+/** How the chooser makes up its mind. Times are in windows (two seconds each). */
+export const CHOOSING = {
+  /** Slow windows in a row before a drop: a hitch (a level arriving, a new thing first drawn) is not a slow machine. */
+  slowWindows: 4,
+  /** Slow windows in a row before going straight to the bottom, when the rate is under a quarter of the floor. */
+  farShortWindows: 2,
+  /** A drop that does not lift the rate by this share was not the cure: the tier goes back. */
+  helped: 1.15,
+  /** Windows in a row at the goal before trying the tier above again. */
+  steadyWindows: 5,
+  /** At the goal means this share of the target rate or better. */
+  atGoal: 0.97,
+} as const;
+
 /**
- * Watches the frame rate and says when to drop a tier. It only ever goes down:
- * a picture that keeps changing its mind is worse than a plainer steady one.
+ * Watches the frame rate and chooses the tier. It is slow to give detail up
+ * and gives it back:
+ *
+ * - It drops a tier only after several slow windows in a row, so a moment's
+ *   stutter never costs the picture.
+ * - A drop that does not make the frames come faster was not the cure (the
+ *   browser is holding the rate down, as Safari does to save power): it goes
+ *   back to the tier it left and stays there.
+ * - Below where it started, once the rate has held the goal for a while it
+ *   tries the tier above again. If that tier proves too much a second time it
+ *   is not tried again, so the picture cannot keep changing its mind.
+ * - The lowest tier (blurry, plain shading) is for machines that cannot hold
+ *   half the floor on the one above. A machine a little short stays on low.
  */
 export class TierChooser {
   tier: TierName;
@@ -83,6 +114,17 @@ export class TierChooser {
   private time = 0;
   private settle: number;
   private lastWasSlow = false;
+  /** Slow windows in a row, and windows at the goal in a row. */
+  private slow = 0;
+  private steady = 0;
+  /** The tier it began on: it never climbs above it. */
+  private readonly start: TierName;
+  /** Tiers it has climbed back to once already. None gets a third go. */
+  private readonly retried = new Set<TierName>();
+  /** After a drop: the tier it left and the rate there, until the first window says whether the drop helped. */
+  private dropped: { from: TierName; rate: number } | null = null;
+  /** True once it has settled for good (a drop that did not help). */
+  private held = false;
 
   constructor(
     start: TierName,
@@ -92,14 +134,17 @@ export class TierChooser {
     private readonly window = 2,
     /** Seconds ignored after a change, while shaders compile and textures upload. */
     private readonly settleTime = 2.5,
+    /** The rate the device should hold. Climbing back waits for it. */
+    private readonly target = floor * 1.2,
   ) {
     this.tier = start;
+    this.start = start;
     this.settle = settleTime;
   }
 
   /**
    * Call once per drawn frame with the seconds since the last one. Returns the
-   * new tier when it is time to drop, otherwise null.
+   * new tier when it is time to change, otherwise null.
    */
   frame(dt: number): TierName | null {
     if (dt <= 0) return null;
@@ -118,12 +163,48 @@ export class TierChooser {
     this.rate = this.frames / this.time;
     this.frames = 0;
     this.time = 0;
-    if (!this.automatic || this.rate >= this.floor) return null;
-    // Far below the goal: go straight to the bottom instead of a step at a time.
-    const next = this.rate < this.floor / 4 ? 'minimal' : lowerTier(this.tier);
-    if (!next || next === this.tier) return null;
-    this.tier = next;
+    if (!this.automatic || this.held) return null;
+    return this.choose(this.rate);
+  }
+
+  /** One window's verdict. */
+  private choose(rate: number): TierName | null {
+    // The first window after a drop: did it help?
+    const dropped = this.dropped;
+    this.dropped = null;
+    if (dropped && rate < this.floor && rate < dropped.rate * CHOOSING.helped) {
+      this.held = true;
+      return this.change(dropped.from);
+    }
+
+    if (rate < this.floor) {
+      this.steady = 0;
+      this.slow += 1;
+      const farShort = rate < this.floor / 4;
+      if (this.slow < (farShort ? CHOOSING.farShortWindows : CHOOSING.slowWindows)) return null;
+      const next = farShort ? 'minimal' : lowerTier(this.tier);
+      if (!next || next === this.tier) return null;
+      // The blurry bottom tier only for a machine well short on the one above.
+      if (next === 'minimal' && rate >= this.floor / 2) return null;
+      this.dropped = { from: this.tier, rate };
+      return this.change(next);
+    }
+
+    this.slow = 0;
+    const goal = Math.max(this.target * CHOOSING.atGoal, this.floor * 1.1);
+    this.steady = rate >= goal ? this.steady + 1 : 0;
+    if (this.steady < CHOOSING.steadyWindows) return null;
+    const up = higherTier(this.tier);
+    if (!up || ORDER.indexOf(up) < ORDER.indexOf(this.start) || this.retried.has(up)) return null;
+    this.retried.add(up);
+    return this.change(up);
+  }
+
+  private change(to: TierName): TierName {
+    this.tier = to;
+    this.slow = 0;
+    this.steady = 0;
     this.settle = this.settleTime;
-    return next;
+    return to;
   }
 }

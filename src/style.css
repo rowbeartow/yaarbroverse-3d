@@ -1288,10 +1288,18 @@ dl div.is-new .best {
 /* ---------- Controls: on the picked level card, and on the pause screen ---------- */
 
 /* What to press, in a key-like badge, beside what it does. Only the picked
-   card shows its controls, as with the ghost switch. */
+   card shows its controls, as with the ghost switch.
+
+   The badge's column is as wide as its longest badge and never more than
+   half the box, so what a row does always has room to read on one or two
+   lines. In a box too narrow for both, each badge stands over its words. */
+.controls {
+  container-type: inline-size;
+}
+
 .controls dl {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: 6px 12px;
   align-items: center;
   margin: 0;
@@ -1314,9 +1322,33 @@ dl div.is-new .best {
 }
 
 .controls dd {
+  min-width: 0;
   margin: 0;
   color: var(--ink);
   font-size: 15px;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+
+.controls-at {
+  margin: 10px 0 6px;
+  color: var(--moss-deep);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+@container (max-width: 300px) {
+  .controls dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .controls dd {
+    margin-bottom: 6px;
+  }
 }
 
 .area-controls {
@@ -1329,13 +1361,6 @@ dl div.is-new .best {
 
 .area.picked .area-controls {
   display: block;
-}
-
-/* On a wide screen the card's controls sit in two columns, so the start screen stays short. */
-@media (min-width: 720px) {
-  .area-controls dl {
-    grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
-  }
 }
 
 .area-controls dt {
