@@ -148,6 +148,10 @@ test('beside the log its jaws open, a landing on it while it lies spent takes a 
   await drop();
   await expect.poll(async () => (await pike(page)).health, { timeout: 30_000 }).toBe(1);
   await expect(page.locator('#message')).toContainText('1 more to go');
+  // What the game says stands clear above the pike's health bar.
+  const said = (await page.locator('#message').boundingBox())!;
+  const bar = (await page.locator('#boss').boundingBox())!;
+  expect(said.y + said.height).toBeLessThanOrEqual(bar.y);
   expect(await leafShown(page)).toBe(false);
   await drop();
   await expect.poll(async () => (await pike(page)).phase, { timeout: 30_000 }).toBe('beaten');
