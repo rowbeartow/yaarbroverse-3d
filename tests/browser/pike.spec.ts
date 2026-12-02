@@ -14,6 +14,8 @@ interface PikeInfo {
   shade: boolean;
   flashing: boolean;
   aim: boolean;
+  open: boolean;
+  shrugging: boolean;
   long: number;
   phase: string;
   health: number;
@@ -164,5 +166,53 @@ test('beside the log its jaws open, a landing on it while it lies spent takes a 
   await page.keyboard.up('ArrowRight');
   await expect(page.locator('#end-rescue-box')).toBeVisible();
   await expect(page.locator('#end-rescue')).toHaveText('Walblum');
+  expect(problems).toEqual([]);
+});
+
+test('it shows and sounds when a hit would count, and a hit at any other moment visibly bounces off', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await open(page, 'level=cocolalla');
+  // A key press first, so sound may play.
+  await page.keyboard.press('ArrowLeft');
+  await play(page, 'Yaarbro', 'hard');
+  const played = (): Promise<string[]> => page.evaluate(() => (window as unknown as { __grove: { sound: { played: string[] } } }).__grove.sound.played);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as Grove).__grove;
+    for (const enemy of game.enemies) Object.assign(enemy, { phase: 'defeated', timer: 99 });
+    Object.assign(game.pike, { phase: 'circling', timer: 0, waited: 0, health: 3 });
+  });
+  await standOn(page, 'pike-log');
+  // Jaws open. On Hard no hit counts yet, and nothing says one would.
+  await expect.poll(async () => (await pike(page)).phase, { timeout: 120_000 }).toBe('gape');
+  expect((await pike(page)).open).toBe(false);
+  await expect(page.locator('#boss-name')).toHaveText('The Monster Pike');
+  await expect(page.locator('#boss')).not.toHaveClass(/calling/);
+  // A landing on it now bounces off: it is shown, said and heard, and takes nothing.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as Grove).__grove;
+    Object.assign(game.pike, { phase: 'gape', timer: 0 });
+    Object.assign(game, { x: game.pike.x, z: game.pike.z, y: game.pike.y + 1.6, vx: 0, vy: -3, vz: 0, grounded: false, groundId: null, swimming: false, protectedFor: 99 });
+  });
+  await expect.poll(async () => (await pike(page)).shrugging, { timeout: 30_000 }).toBe(true);
+  await expect(page.locator('#message')).toContainText('shrugs that off');
+  expect((await pike(page)).health).toBe(3);
+  await expect.poll(played).toContain('pikeShrug');
+  expect(await played()).not.toContain('pikeOpen');
+  // Back on the log, out of its way.
+  await standOn(page, 'pike-log');
+  // It lies spent: the opening. It glows with an arrow over it, its bar says so, and the chime plays.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as Grove).__grove;
+    Object.assign(game.pike, { phase: 'snap', timer: 0 });
+  });
+  await expect.poll(async () => (await pike(page)).phase, { timeout: 30_000 }).toBe('rest');
+  await expect.poll(async () => (await pike(page)).open).toBe(true);
+  await expect(page.locator('#boss-name')).toHaveText('The Monster Pike: Hit it now!');
+  await expect(page.locator('#boss')).toHaveClass(/calling/);
+  await expect.poll(played).toContain('pikeOpen');
+  // The opening over, the signs go.
+  await expect.poll(async () => (await pike(page)).phase, { timeout: 60_000 }).not.toBe('rest');
+  await expect.poll(async () => (await pike(page)).open).toBe(false);
+  await expect(page.locator('#boss-name')).toHaveText('The Monster Pike');
   expect(problems).toEqual([]);
 });
