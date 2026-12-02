@@ -461,6 +461,30 @@ describe('in the grove', () => {
     expect(heard({ type: 'boss', id, what: 'phase', phase: 'idle', attack: null })).toEqual([]);
   });
 
+  it('the monster pike: a chime the moment a hit would count, and a clonk for every hit that does not', () => {
+    for (const difficulty of ['easy', 'normal', 'hard'] as const) {
+      const game = new Game(buildLake(difficulty), difficulty, 'Yaarbro');
+      const { speaker, sounds } = listening(game);
+      const heard = (event: (typeof game.events)[number]): string[] => {
+        const before = speaker.names().length;
+        game.events = [event];
+        sounds.step(game);
+        return speaker.names().slice(before);
+      };
+      const id = game.level.pike!.id;
+      const guarded = game.level.pike!.numbers.guarded;
+      expect(guarded).toBe(difficulty === 'hard');
+      // The chime comes once an attack: with the jaws where a hit counts from then, and on Hard only when it lies spent.
+      expect(heard({ type: 'pike', id, what: 'phase', phase: 'gape' }).includes('pikeOpen')).toBe(!guarded);
+      expect(heard({ type: 'pike', id, what: 'phase', phase: 'rest' }).includes('pikeOpen')).toBe(guarded);
+      expect(heard({ type: 'pike', id, what: 'phase', phase: 'circling' })).toEqual([]);
+      // A landing that bounces off and a roll that does nothing sound the same, and neither sounds like a hit.
+      expect(heard({ type: 'pike', id, what: 'blocked' })).toEqual(['pikeShrug']);
+      expect(heard({ type: 'pike', id, what: 'glanced' })).toEqual(['pikeShrug']);
+      expect(heard({ type: 'pike', id, what: 'hit', how: 'stomp', left: 2 })).toEqual(['crocHit']);
+    }
+  });
+
   it("a boss's warnings, throws and hits are the scout's sounds played lower, and nothing else is", () => {
     const game = grove();
     const { speaker, sounds } = listening(game);

@@ -2,6 +2,7 @@
 // jetty as a tug of war, then fought in the water from a floating log. The
 // level cannot end until it is beaten, and the regen rule applies.
 
+import { pikeNews } from '../src/ui/pike-words';
 import { describe, expect, it } from 'vitest';
 import { DIFFICULTIES, type Difficulty } from '../src/game/difficulty';
 import { MONSTER_ID, monsterOf, newFishing, setMonster, stepFishing, type FishingEvent, type FishingInput, type FishingSpot, type FishingState, type MonsterNumbers, MONSTER_HELP } from '../src/game/fishing';
@@ -382,6 +383,48 @@ describe('the water half', () => {
     const outcome = stepPike(pike, hero, 'away', log, MOVE.bodyRadius, pike.y + PIKE.halfHeight + 0.2, false, STEP);
     expect(outcome.blocked).toBe(true);
     expect(pike.health).toBe(before);
+  });
+
+  it('a roll or a pounce into it while no hit counts does nothing, and says so once a touch', () => {
+    const { pike, log, hero } = alone('hard');
+    const idle = () => stepPike(pike, hero, 'log', log, MOVE.bodyRadius, hero.y, false, STEP);
+    // Its jaws are open: on Hard no hit counts yet.
+    stepUntil(pike, idle, 'gape');
+    const before = { health: pike.health, phase: pike.phase, x: pike.x, z: pike.z };
+    Object.assign(hero, { x: pike.x - PIKE.radius, z: pike.z, y: pike.y, vx: 9, striking: true });
+    const into = () => stepPike(pike, hero, 'away', log, MOVE.bodyRadius, hero.y, false, STEP);
+    const first = into();
+    expect(first.glanced).toBe(true);
+    expect(first.struck).toBeUndefined();
+    expect(first.blocked).toBeUndefined();
+    // Nothing happened to it, and the same touch is not reported again.
+    expect(pike).toMatchObject(before);
+    expect(into().glanced).toBeUndefined();
+    expect(into().glanced).toBeUndefined();
+    // Off it and into it again: a new touch.
+    hero.x = pike.x - 20;
+    expect(into().glanced).toBeUndefined();
+    hero.x = pike.x - PIKE.radius;
+    expect(into().glanced).toBe(true);
+  });
+
+  it('the same roll counts once it lies spent: the report never stands in for a hit', () => {
+    const { pike, log, hero } = alone('hard');
+    stepUntil(pike, () => stepPike(pike, hero, 'log', log, MOVE.bodyRadius, hero.y, false, STEP), 'rest');
+    Object.assign(hero, { x: pike.x - PIKE.radius, z: pike.z, y: pike.y, vx: 9, striking: true });
+    const outcome = stepPike(pike, hero, 'away', log, MOVE.bodyRadius, hero.y, false, STEP);
+    expect(outcome.struck).toBe('roll');
+    expect(outcome.glanced).toBeUndefined();
+  });
+
+  it('what the game says: when to hit it, and that a hit did not count', () => {
+    const id = 'monster';
+    for (const guarded of [false, true]) {
+      expect(pikeNews({ type: 'pike', id, what: 'phase', phase: 'rest' }, 'The Monster Pike', guarded)).toMatch(/Now!.*hit it/i);
+      const blocked = pikeNews({ type: 'pike', id, what: 'blocked' }, 'The Monster Pike', guarded);
+      expect(blocked).toMatch(/shrugs that off/);
+      expect(pikeNews({ type: 'pike', id, what: 'glanced' }, 'The Monster Pike', guarded)).toBe(blocked);
+    }
   });
 
   it('it leaves alone a hero who has climbed out somewhere else, or is far from its log', () => {

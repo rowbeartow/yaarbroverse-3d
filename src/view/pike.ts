@@ -11,7 +11,11 @@
 //   beside the   its head up out of the water with its jaws open (the tell),
 //   log          the snap, then lying still at the surface: the opening. On
 //                Easy a ring shows where the jaws are aimed.
+//   the opening  while a hit would count it glows gold, pulsing, with a gold
+//                ring on the water round it and an arrow bobbing over it.
 //   a hit        it flashes and thrashes.
+//   a hit that   it flashes a cold steel blue and a pale ring bursts off it:
+//   bounces off  nothing got through.
 //   beaten       it rolls belly up and sinks.
 
 import {
@@ -20,6 +24,7 @@ import {
   BufferGeometry,
   CircleGeometry,
   Color,
+  ConeGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -38,13 +43,18 @@ import {
 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRigged } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { PIKE, pikeUp, type Pike, type PikePhase, type PikeSpot } from '../game/pike';
+import { PIKE, pikeOpen, pikeUp, type Pike, type PikePhase, type PikeSpot } from '../game/pike';
 import type { WaterView } from './water';
 
 /** How much of its own colour the monster keeps: it is the lake's pike, darker. */
 const DARK = new Color(0.42, 0.5, 0.46);
 /** The colour it flashes when it is hit. */
 const FLASH = new Color(1, 0.86, 0.6);
+/** The gold it glows while a hit would count, and the cold blue of a hit that bounces off. */
+const OPEN = new Color(1, 0.74, 0.16);
+const SHRUG = new Color(0.5, 0.74, 1);
+/** Seconds a bounce-off shows. */
+const SHRUG_TIME = 0.4;
 /** It is neither moved nor drawn when the hero is further than this from its log. */
 const NEAR = 60;
 
@@ -79,6 +89,13 @@ export class PikeView {
   private readonly shade: Mesh;
   private readonly lane: Line;
   private readonly ring: Mesh;
+  /** The opening: a gold ring on the water round it and an arrow over it. A hit that bounces off: a pale ring bursting off it. */
+  private readonly halo: Mesh;
+  private readonly arrow: Mesh;
+  private readonly clang: Mesh;
+  /** How far into the opening's look it is (0 to 1), and seconds of a bounce-off left to show. */
+  private opened = 0;
+  private shrug = 0;
   private flash = 0;
   private clock = 0;
   private lastPhase: PikePhase = 'lurking';
@@ -135,9 +152,20 @@ export class PikeView {
     this.ring = new Mesh(new RingGeometry(0.86, 1, 40), look(new MeshBasicMaterial({ color: 0xff8a5c, transparent: true, opacity: 0.9, side: DoubleSide, depthWrite: false, fog: false })));
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.renderOrder = 4;
-    this.group.add(this.shade, this.lane, this.ring);
-    this.lane.visible = false;
-    this.ring.visible = false;
+    this.halo = new Mesh(new RingGeometry(0.8, 1, 48), look(new MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.95, side: DoubleSide, depthWrite: false, fog: false })));
+    this.halo.rotation.x = -Math.PI / 2;
+    this.halo.renderOrder = 4;
+    // Point down: an arrow at what to land on.
+    this.arrow = new Mesh(new ConeGeometry(0.42, 0.95, 4), look(new MeshBasicMaterial({ color: 0xffd23f, fog: false })));
+    this.arrow.rotation.x = Math.PI;
+    this.clang = new Mesh(new RingGeometry(0.72, 1, 10), look(new MeshBasicMaterial({ color: 0xdff0ff, transparent: true, opacity: 1, side: DoubleSide, depthWrite: false, fog: false })));
+    this.clang.rotation.x = -Math.PI / 2;
+    this.clang.renderOrder = 5;
+    this.group.add(this.shade, this.lane, this.ring, this.halo, this.arrow, this.clang);
+    for (const each of [this.lane, this.ring, this.halo, this.arrow, this.clang]) {
+      each.visible = false;
+      each.frustumCulled = false;
+    }
   }
 
   private play(clip: Clip, dt: number): void {
@@ -161,6 +189,11 @@ export class PikeView {
   strike(): void {
     this.flash = 0.4;
     this.water?.splash(this.body.position.x, this.body.position.z, 0.8);
+  }
+
+  /** Something touched it that did not count (a landing in the wrong moment, a roll, a pounce): a cold flash and a ring bursting off it. */
+  shrugOff(): void {
+    this.shrug = SHRUG_TIME;
   }
 
   /** Puts it where the rules have it. `hero` is where the hero is, for leaving it alone when far off. */
@@ -198,7 +231,34 @@ export class PikeView {
     // Hit: a flash of pale gold over its dark skin.
     this.flash = Math.max(0, this.flash - dt);
     const lit = this.flash > 0 && Math.floor(this.flash * 20) % 2 === 0;
-    for (const skin of this.skins) skin.emissive.copy(lit ? FLASH : BLACK).multiplyScalar(lit ? 0.6 : 0);
+    // The opening: it glows gold, beating, for as long as a hit would count. A hit that bounces off: cold blue, fading.
+    const open = pikeOpen(pike);
+    this.opened += ((open ? 1 : 0) - this.opened) * (1 - Math.exp(-14 * dt));
+    this.shrug = Math.max(0, this.shrug - dt);
+    const beat = 0.5 + 0.5 * Math.sin(this.clock * 9);
+    for (const skin of this.skins) {
+      if (lit) skin.emissive.copy(FLASH).multiplyScalar(0.6);
+      else if (this.shrug > 0) skin.emissive.copy(SHRUG).multiplyScalar(0.55 * (this.shrug / SHRUG_TIME));
+      else skin.emissive.copy(OPEN).multiplyScalar(this.opened * (0.22 + 0.3 * beat));
+    }
+    this.halo.visible = this.opened > 0.02;
+    this.arrow.visible = this.halo.visible;
+    if (this.halo.visible) {
+      this.halo.position.set(pike.x, spot.surface + 0.07, pike.z);
+      this.halo.scale.setScalar((PIKE.radius + 0.5) * (1 + 0.08 * beat) * this.opened);
+      (this.halo.material as MeshBasicMaterial).opacity = 0.55 + 0.4 * beat;
+      this.arrow.position.set(pike.x, spot.surface + 2.5 + 0.28 * Math.sin(this.clock * 6), pike.z);
+      this.arrow.rotation.y = this.clock * 2.2;
+      this.arrow.scale.setScalar(this.opened);
+    }
+    this.clang.visible = this.shrug > 0;
+    if (this.clang.visible) {
+      const gone = 1 - this.shrug / SHRUG_TIME;
+      this.clang.position.set(pike.x, Math.max(pike.y + PIKE.halfHeight, spot.surface) + 0.12, pike.z);
+      this.clang.scale.setScalar(PIKE.radius * (0.7 + 1.5 * gone));
+      this.clang.rotation.z = gone * 0.6;
+      (this.clang.material as MeshBasicMaterial).opacity = 1 - gone * gone;
+    }
 
     // Its dark shape on the water while it is under: what a player casts at, and what circles the log.
     const depth = spot.surface - pike.y;
@@ -234,7 +294,7 @@ export class PikeView {
   }
 
   /** What is on screen, for the browser checks. */
-  info(): { visible: boolean; clip: string; shade: boolean; flashing: boolean; aim: boolean; x: number; y: number; z: number; long: number } {
+  info(): { visible: boolean; clip: string; shade: boolean; flashing: boolean; aim: boolean; open: boolean; shrugging: boolean; x: number; y: number; z: number; long: number } {
     const size = new Box3().setFromObject(this.body).getSize(new Vector3());
     return {
       visible: this.group.visible,
@@ -242,6 +302,8 @@ export class PikeView {
       shade: this.shade.visible,
       flashing: this.flash > 0,
       aim: this.lane.visible || this.ring.visible,
+      open: this.halo.visible && this.arrow.visible,
+      shrugging: this.clang.visible,
       x: this.body.position.x,
       y: this.body.position.y,
       z: this.body.position.z,
@@ -256,8 +318,10 @@ export class PikeView {
     this.shade.geometry.dispose();
     this.lane.geometry.dispose();
     this.ring.geometry.dispose();
+    this.halo.geometry.dispose();
+    this.arrow.geometry.dispose();
+    this.clang.geometry.dispose();
   }
 }
 
-const BLACK = new Color(0, 0, 0);
 const pikeUpBefore = (phase: PikePhase): boolean => phase === 'rest' || phase === 'snap' || phase === 'gape';

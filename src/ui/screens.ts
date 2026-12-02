@@ -372,7 +372,7 @@ export class Screens {
    * A boss's health bar: its name over one pip for each hit it takes. Null
    * hides it. `open` lights the pips while a hit would count.
    */
-  setBoss(boss: { name: string; health: number; of: number; open: boolean } | null): void {
+  setBoss(boss: { name: string; health: number; of: number; open: boolean; call?: string } | null): void {
     const key = boss ? `${boss.name}/${boss.health}/${boss.of}/${boss.open}` : '';
     if (key === this.bossShown) return;
     const before = this.bossShown.split('/');
@@ -382,12 +382,14 @@ export class Screens {
     // The fishing line's bar and its warning stand above a boss's bar, not under it (the monster pike's tug of war).
     el('#line').classList.toggle('over-boss', boss !== null);
     if (!boss) return;
-    this.bossName.textContent = boss.name;
+    // While a hit would count, a boss with a call says so beside its name (the monster pike: "Hit it now!").
+    this.bossName.textContent = boss.open && boss.call ? `${boss.name}: ${boss.call}` : boss.name;
     this.bossHealth.innerHTML = Array.from({ length: boss.of }, (_, i) => `<span class="${i < boss.health ? 'full' : ''}"></span>`).join('');
     this.bossHealth.setAttribute('aria-label', `${boss.name}: ${boss.health} of ${boss.of} health`);
     this.boss.dataset.health = String(boss.health);
     this.boss.dataset.of = String(boss.of);
     this.boss.classList.toggle('open', boss.open);
+    this.boss.classList.toggle('calling', boss.open && Boolean(boss.call));
     if (hit) {
       this.boss.classList.remove('hit');
       void this.boss.offsetWidth;

@@ -156,13 +156,16 @@ export class GameSounds {
         // the owner picked for a big thing in the water: the growl as a warning, the chomp, the heavy splash, the thump.
         if (event.what === 'dragged') sound.play('crocSplash');
         else if (event.what === 'hit') sound.play('crocHit', event.how === 'line' ? { volume: 0.6 } : undefined);
-        else if (event.what === 'blocked') sound.play('bounce');
+        // A hit that does not count clonks off it, whether it was a landing (which bounces the hero) or a roll or pounce (which does nothing).
+        else if (event.what === 'blocked' || event.what === 'glanced') sound.play('pikeShrug');
         else if (event.what === 'beaten') sound.play('bossBeaten');
         else if (event.what === 'phase' && event.phase === 'charge-tell') sound.play('crocTell');
         else if (event.what === 'phase' && event.phase === 'gape') {
           sound.play('crocSplash', { volume: 0.7 });
           sound.play('crocTell');
         } else if (event.what === 'phase' && event.phase === 'snap') sound.play('crocBite');
+        // The chime of the opening: the first moment a hit would count.
+        if (event.what === 'phase' && event.phase === (game.level.pike?.numbers.guarded ? 'rest' : 'gape')) sound.play('pikeOpen');
       }
       else if (event.type === 'goal') sound.playTune('leafTune');
       else if (event.type === 'boss') {

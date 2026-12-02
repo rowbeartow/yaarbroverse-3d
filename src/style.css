@@ -308,8 +308,31 @@ body {
   box-shadow: 0 0 10px #f2c14e;
 }
 
+/* Open to a hit, on a boss that calls it out (the monster pike): the whole bar beats gold, so it reads from the corner of an eye. */
+#boss.calling {
+  animation: boss-open 0.7s ease-in-out infinite;
+}
+
+#boss.calling #boss-name {
+  color: #ffe9a8;
+}
+
+@keyframes boss-open {
+  50% {
+    box-shadow: 0 0 0 3px #f2c14e, 0 0 18px #f2c14e;
+  }
+}
+
+#boss.calling.hit,
 #boss.hit {
   animation: boss-hit 0.45s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #boss.calling {
+    animation: none;
+    box-shadow: 0 0 0 3px #f2c14e;
+  }
 }
 
 @keyframes boss-hit {
