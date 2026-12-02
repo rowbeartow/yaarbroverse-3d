@@ -395,6 +395,18 @@ export class Screens {
     }
   }
 
+  private readonly swimArrow = el('#swim-arrow');
+
+  /** The arrow to a swimmer's beacon: where it sits (-1 to 1 each way, up positive) and which way it points, or null for none. */
+  setSwimArrow(arrow: { x: number; y: number; angle: number } | null): void {
+    this.swimArrow.hidden = arrow === null;
+    if (!arrow) return;
+    this.swimArrow.style.left = `${50 + arrow.x * 50}%`;
+    this.swimArrow.style.top = `${50 - arrow.y * 50}%`;
+    // The shape points right; the screen's y runs down.
+    this.swimArrow.style.setProperty('--turn', `${-arrow.angle}rad`);
+  }
+
   /** Shows a short line near the top for a few seconds. */
   say(text: string, seconds = 3.5): void {
     this.message.textContent = text;

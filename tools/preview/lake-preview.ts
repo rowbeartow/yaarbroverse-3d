@@ -36,6 +36,8 @@ const PLACES: Place[] = [
   { id: 'dive', label: 'Swimming underwater (the Open Water)', at: 'gravel-bar', until: 'reed-bar', hands: true },
   // The second half of the pike fight, with the fishing skipped: it is circling the floating log, half its health gone.
   { id: 'pike-water', label: 'The monster pike in the water (fishing skipped)', at: 'pike-log', until: 'none', hands: true },
+  // The tug of war from the moment the pike is about to thrash: the test bot hooks it in an instant, then the rod is yours.
+  { id: 'thrash', label: 'The pike on the line, about to thrash', at: 'landing', until: 'none', hands: true },
   { id: 'fishing', label: 'Fishing practice on the jetty', at: 'jetty', until: 'none', hands: true },
   // It starts on the pier's landing, the fight's checkpoint.
   { id: 'pike', label: 'The monster pike', at: 'landing', until: 'none' },
@@ -88,6 +90,14 @@ const fish = (game: Game) => {
   return fisher.input(game);
 };
 let playing: Game | null = null;
+/** The pike on the line: the game the bot has already played up to the warning before a thrash, and handed over. */
+let handed: Game | null = null;
+const onLine = (game: Game): boolean => game.pike?.phase === 'hooked' && game.fishing?.phase === 'hooked';
+/** Plays the game on with the test bot, at once, until the hooked pike gives its warning. */
+const toThrash = (game: Game): void => {
+  const hooker = new Bot();
+  for (let step = 0; step < 60 * 120 && !(onLine(game) && game.fishing?.fight === 'tell'); step += 1) game.step(hooker.input(game));
+};
 /** The game time at which the bot came to stand where the place ends, or null. */
 let stoodSince: number | null = null;
 /** Set by tools/preview/lake-stills.mjs to hold the game still while it takes a picture. */
@@ -97,7 +107,16 @@ const page = window as unknown as { __previewHold?: boolean };
   at: place.at,
   difficulty,
   hero,
-  pilot: watching
+  pilot: !watching && place.id === 'thrash'
+    ? (game: Game) => {
+        if (game !== handed) {
+          handed = game;
+          toThrash(game);
+        }
+        // From here the rod is the player's.
+        return null;
+      }
+    : watching
     ? (game: Game) => {
         // A fresh run gets a fresh bot.
         if (game !== playing) {
@@ -113,6 +132,8 @@ const page = window as unknown as { __previewHold?: boolean };
       }
     : undefined,
   again: (game: Game) => {
+    // The pike on the line: once it is off the line (snapped, or dragged in and the fight moved on), the place starts over at the next warning.
+    if (!watching && place.id === 'thrash') return game === handed && !onLine(game) && game.pike?.phase === 'lurking';
     // The pike in the water: the tug of war is taken as won. Whenever it is back circling its log to be fished for, it is put
     // in the water half of its fight instead, with the health the line would have left it.
     if (place.id === 'pike-water' && game.pike && game.pike.phase === 'lurking') {
@@ -173,8 +194,10 @@ const note = document.createElement('div');
 note.className = 'note';
 note.textContent = watching
   ? 'The test bot is playing, over and over. Tap the picture once to hear it.'
+  : place.id === 'thrash'
+    ? 'The test bot has hooked the monster pike for you and it is about to thrash. Let go of X (or the round button) while it thrashes, then hold X to reel while it is calm. Every thrash it leaps. If the line snaps, the place starts again at the next warning. On Easy the line cannot snap.'
   : place.id === 'dive'
-    ? 'Swim out and hold X (or the round button) to dive. Underwater you see through the swimmer\'s eyes: push up on the arrows (or the stick) to swim the way you are looking, left and right to turn. Space swims up. Let go of X and you float back up, and the picture pulls back out.'
+    ? 'Swim out and hold X (or the round button) to dive. Underwater you see through the swimmer\'s eyes: push up on the arrows (or the stick) to swim the way you are looking, left and right to turn. A gold beacon marks where to go, and a gold arrow at the edge of the screen points to it when it is out of view. Space swims up. For the tunnel, pick "The Rock Tunnel" and "Play it yourself".'
     : place.id === 'pike-water'
       ? 'You are on the floating log and the pike is circling. When it glows gold with an arrow over it, a hit counts: jump on it, roll into it or pounce. Try hitting it at the wrong moment too, to see and hear a hit bounce off. On Hard it only opens once it lies still.'
       : place.id === 'fishing'

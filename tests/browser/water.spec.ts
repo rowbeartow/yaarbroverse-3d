@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { frames, open, play } from './helpers';
+import { frames, open, play, standOn } from './helpers';
 
 // How water looks, in the Sandbox's pool: it is drawn, a hero dropping in
 // throws up droplets and rings, and underwater the picture takes on the
@@ -83,6 +83,50 @@ test('underwater the picture is the swimmer\'s own view, looking where they head
   const up = await swimView(page);
   expect(up.heroDrawn).toBe(true);
   expect(up.away).toBeGreaterThan(5);
+  expect(problems).toEqual([]);
+});
+
+test('underwater a beacon stands at the next place to make for, and an arrow points to it only while it is off the screen', async ({ page }) => {
+  test.setTimeout(180_000);
+  const problems = await open(page, 'level=cocolalla');
+  await play(page, 'Yaarbro', 'easy');
+  type Guide = { target: { x: number; y: number; z: number; kind: string; to: string }; arrow: { x: number; y: number; angle: number } | null; beacon: boolean } | null;
+  const guide = (): Promise<Guide> => page.evaluate(() => (window as unknown as { __grove: { swimGuide: Guide } }).__grove.swimGuide);
+  // Nothing while the hero is on land.
+  expect(await guide()).toBeNull();
+  await expect(page.locator('#swim-arrow')).toBeHidden();
+  // Off the reed bar and under, held there, facing the rock tunnel or away from it as asked.
+  const under = (toward: boolean): Promise<void> =>
+    page.evaluate((ahead) => {
+      const grove = (window as unknown as { __grove: { game: any; swimGuide: Guide } }).__grove;
+      const { game } = grove;
+      const find = (id: string) => game.level.solids.find((s: { id: string }) => s.id === id);
+      const bar = find('reed-bar');
+      const rock = find('rock-tunnel');
+      const pool = game.level.water.find((w: { id: string }) => w.id === 'tunnel-water');
+      const side = Math.sign(rock.x - bar.x);
+      const x = bar.x + side * (bar.halfX + 1.5);
+      const heading = Math.atan2(side, 0) + (ahead ? 0 : Math.PI);
+      const hold = (): void => {
+        Object.assign(game, { x, z: bar.z + 2, y: pool.floor + 1, vx: 0, vy: 0, vz: 0, facing: heading, grounded: false, groundId: null, breath: 99 });
+      };
+      hold();
+      (window as unknown as { __held?: number }).__held && clearInterval((window as unknown as { __held?: number }).__held);
+      (window as unknown as { __held?: number }).__held = window.setInterval(hold, 16);
+    }, toward);
+  await standOn(page, 'reed-bar');
+  await frames(page, 3);
+  await under(true);
+  // Facing the tunnel: the beacon is at its mouth, in view, and there is no arrow.
+  await expect.poll(async () => (await guide())?.beacon, { timeout: 60_000 }).toBe(true);
+  expect((await guide())!.target).toMatchObject({ kind: 'through', to: 'cove-beach' });
+  await expect.poll(async () => (await guide())?.arrow ?? null, { timeout: 60_000 }).toBeNull();
+  await expect(page.locator('#swim-arrow')).toBeHidden();
+  // Facing away from it: the arrow shows, at the side of the screen.
+  await under(false);
+  await expect.poll(async () => ((await guide())?.arrow ? 'arrow' : 'none'), { timeout: 60_000 }).toBe('arrow');
+  await expect(page.locator('#swim-arrow')).toBeVisible();
+  expect(Math.abs((await guide())!.arrow!.x)).toBeGreaterThan(0.5);
   expect(problems).toEqual([]);
 });
 

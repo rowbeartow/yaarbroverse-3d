@@ -915,3 +915,16 @@ Claude's calls, building it (`src/view/swim-camera.ts`, `aimUnderwater` in `src/
 - **Nothing in the rules changed**: swimming, diving, breath and every number are as they were.
 - **What it replaced**: the view from 4.6 m behind the swimmer along the route camera's facing, which is in front of a hero swimming back toward the camera.
 - **The preview page** (`tools/preview/lake-preview.ts`) opens on "Swimming underwater (the Open Water)", hands on, and has "The monster pike in the water (fishing skipped)" second.
+
+## 2026-12-02: Underwater direction cues
+
+The owner's words, after trying the swimmer's view on the Mac: better, but still hard to navigate because nothing shows which way to swim. Keep it on hold and add, on the same branch: a glowing beacon at the next place he should go (tunnel exit, croc stones, the way up); a small on-screen arrow pointing to that beacon when it is out of view; light shafts from the surface so up is always obvious; bubbles and particles drifting past so movement is visible. Update the preview page, then he retests.
+
+Claude's calls, building them:
+
+- **Where the beacon stands** (`src/view/swim-guide.ts`, `tests/swim-guide.test.ts`): at the next solid on the level's route after the one the hero last stood on, at its nearest edge, just under the surface: the way up. Where a rock with water under it stands in between (the Rock Tunnel), it stands first at the tunnel's mouth, under the roof, then at its far end, then at the way up. A dead-end pocket off a tunnel and a floating boom are never taken for a tunnel. It needs nothing from a level: any level with a route and water gets it.
+- **How it looks** (`src/view/swim-beacon.ts`): a gold light with a halo, beating, and a gold shaft through it from the bed to the surface. It is drawn through murk and rock, so it is never lost, and only while the picture is the swimmer's own view.
+- **The arrow** (`#swim-arrow`): gold, at the edge of the screen toward the beacon, only while the beacon is off the screen or behind. Behind, it points to the side to turn to.
+- **Light shafts** were there but faint: more than twice as strong now (`shaftStrength` 0.13 to 0.3 in `src/view/underwater.ts`). **Specks** are bigger, brighter and more (520), and **bubbles** (70, with a bright rim) rise past the camera. All stay fixed in the water, so they stream past a swimmer who moves.
+- **What it costs to draw**: four small draws more underwater (the beacon's three, the bubbles' one).
+- **The preview page** has "The pike on the line, about to thrash": the test bot hooks the pike in an instant and hands the rod over at the first warning (`pilot` may now return null to hand a step to the player).

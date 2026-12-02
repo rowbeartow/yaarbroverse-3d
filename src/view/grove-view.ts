@@ -57,7 +57,9 @@ import { buildLake } from './lake';
 import { Materials, WIND, installMist } from './materials';
 import { seeded } from './noise';
 import { MIST_COLOR } from './pictures';
+import { SwimBeacon } from './swim-beacon';
 import { SWIM_CAMERA, SwimView, mixFacing } from './swim-camera';
+import { guideArrow, swimTarget, type SwimTarget } from './swim-guide';
 import { UnderwaterView } from './underwater';
 import { UNDERWATER_FOG, WaterView, insideSolid, sightBlocked, underwaterCeiling, underwaterDepth } from './water';
 import { MIST_FAR, MIST_NEAR, inDetail, inView } from './route';
@@ -204,6 +206,11 @@ export class GroveView {
   private readonly swim = new SwimView();
   /** Where the swimmer is drawn this frame: the underwater view is from their eyes. */
   private swimmer = { x: 0, y: 0, z: 0, heading: 0 };
+  /** The beacon a swimmer underwater makes for, the solid on the route the hero last stood on, and where the beacon and its arrow are this frame. */
+  private readonly beacon = new SwimBeacon();
+  private routeStood: string | null = null;
+  private beaconDt = 0;
+  private guide: { target: SwimTarget; arrow: ReturnType<typeof guideArrow> } | null = null;
   /** Seconds until the next ring behind a swimmer at the surface, and the next bubbles from one underwater. */
   private nextWake = 0;
   private nextBubbles = 0;
@@ -393,6 +400,9 @@ export class GroveView {
     this.levelView = { ...solids, root, forest, scatter, water, ropes, stones, under, pickups, weeds, fishing, pike, rescue };
     this.swimEvents = [];
     this.under = 0;
+    this.routeStood = null;
+    this.guide = null;
+    this.scene.add(this.beacon.group);
     this.hero = buildHero(heroName, this.assets, this.tier.simple);
     this.scene.add(root, this.hero.root);
     this.lowestGround = Math.min(...level.solids.map((s) => s.top));
@@ -654,8 +664,10 @@ export class GroveView {
     // Going under, the swimmer's view starts from the way the camera faces now, so nothing jumps.
     if (headUnder && this.under === 0) this.swim.begin(this.yaw);
     if (headUnder) this.swim.step(game.facing, Math.hypot(game.vx, game.vz), game.vy, dt);
+    this.beaconDt = dt;
     this.under = Math.max(0, Math.min(1, this.under + (headUnder ? dt * SWIM_CAMERA.in : -dt * SWIM_CAMERA.out)));
     this.swimmer = { x, y, z, heading: game.facing };
+    if (game.groundId && level.route.includes(game.groundId)) this.routeStood = game.groundId;
     const followY = this.under > 0 ? y : Math.max(y, this.lowestGround - 0.5);
     // While a boss fight is on, the camera follows a point between the hero and the middle of the arena.
     const fighting = game.boss !== null && bossFighting(game.boss);
@@ -726,6 +738,14 @@ export class GroveView {
     };
   }
 
+  /**
+   * The swimmer's guide this frame: where the beacon stands and what it leads to, and the arrow to it when it is off
+   * the screen (where it sits, -1 to 1 each way, and which way it points). Null when the picture is not the swimmer's view.
+   */
+  swimGuide(): { target: SwimTarget; arrow: { x: number; y: number; angle: number } | null; beacon: boolean } | null {
+    return this.guide ? { ...this.guide, beacon: this.beacon.info().shown } : null;
+  }
+
   /** How far the picture is into the swimmer's view, 0 to 1, eased at both ends. */
   private viewShare(): number {
     return this.under * this.under * (3 - 2 * this.under);
@@ -792,6 +812,16 @@ export class GroveView {
       // From inside their head the swimmer is not drawn.
       if (this.hero && spot >= SWIM_CAMERA.hideHero) this.hero.root.visible = false;
     }
+    // The beacon at the next place to make for, and the arrow to it when it is off the screen.
+    const target = share > 0 && pool && game.swimming ? swimTarget(level, this.routeStood, pool, at) : null;
+    this.guide = null;
+    if (target && share > 0.5) {
+      this.camera.updateMatrixWorld();
+      const seen = new Vector3(target.x, target.y, target.z).applyMatrix4(this.camera.matrixWorldInverse);
+      const screen = new Vector3(target.x, target.y, target.z).project(this.camera);
+      this.guide = { target, arrow: guideArrow({ x: seen.x, y: seen.y, ahead: -seen.z }, screen) };
+    }
+    this.beacon.update(target, this.camera.position, pool?.floor ?? 0, pool?.surface ?? 0, share, WIND.time.value, this.beaconDt);
     const p = this.camera.position;
     const depth = underwaterDepth(level.water, p.x, p.y, p.z);
     const below = Math.min(1, depth / 0.15);
