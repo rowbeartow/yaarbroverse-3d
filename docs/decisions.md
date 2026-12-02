@@ -913,3 +913,7 @@ Claude's calls, building it:
 - **One addition to the rules, which changes nothing in the fight.** Before, only a landing in the wrong moment was reported (`blocked`, which bounces the hero off). A roll or a pounce into the pike while no hit counts did nothing and said nothing, which is the "sometimes does nothing" the owner met. The rules now report such a touch, once a touch (`glanced` in `stepPike`, `brushed` on the pike). It moves nothing, hurts nothing and takes no health: it exists to be shown and heard. Every number in the lake's `difficulty.ts` and in `PIKE` is unchanged, and the bot's fights are the same step for step.
 - **The two sounds are new recordings the owner has not heard**: `pike-open.wav` (Kenney's `confirmation_002`) and `pike-shrug.wav` (the first 0.6 s of Kenney's `metalPot2`), both CC0 from OpenGameArt, chosen by name, length and brightness. They play on the preview page. If he wants others, they are `pikeOpen` and `pikeShrug` in `src/audio/sounds.ts`. The lake's own sounds stand at 1.90 MB of 2.5 MB with them.
 - **What it costs to draw**: three small shapes (a ring, a four-sided cone, a ring), each drawn only while it shows.
+
+## 2026-12-02: The owner's OK on the pike's signals
+
+The owner's words, after playing the preview page on the Mac in Safari: "Pike signals: looks fine. Sounds: OK." The look, the two recordings (`pike-open.wav`, `pike-shrug.wav`) and the words merge as built.
