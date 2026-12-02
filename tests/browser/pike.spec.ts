@@ -15,12 +15,15 @@ interface PikeInfo {
   flashing: boolean;
   aim: boolean;
   leaping: boolean;
+  mouth: { x: number; y: number; z: number };
+  x: number;
   y: number;
+  z: number;
   long: number;
   phase: string;
   health: number;
 }
-type Grove = { __grove: { pike: PikeInfo; leafShown: boolean; game: any } };
+type Grove = { __grove: { pike: PikeInfo; fishing: { lineEnd: { x: number; y: number; z: number } | null }; leafShown: boolean; game: any } };
 const pike = (page: Page): Promise<PikeInfo> => page.evaluate(() => (window as unknown as Grove).__grove.pike);
 const rescue = (page: Page): Promise<{ visible: boolean; clip: string; phase: string }> => page.evaluate(() => (window as unknown as { __grove: { rescue: { visible: boolean; clip: string; phase: string } } }).__grove.rescue);
 const leafShown = (page: Page): Promise<boolean> => page.evaluate(() => (window as unknown as Grove).__grove.leafShown);
@@ -117,12 +120,21 @@ test.describe('on the keyboard', () => {
     const leap = await page.waitForFunction(
       () => {
         const grove = (window as unknown as Grove).__grove;
-        return grove.pike.leaping && grove.pike.y > 1 ? { fight: grove.game.fishing.fight, phase: grove.game.pike.phase } : null;
+        if (!(grove.pike.leaping && grove.pike.y > 1)) return null;
+        // The line runs to its mouth: the far end of the line is at the front of its lips, which are up in the air with it, out at the nose end.
+        const { mouth, x, z } = grove.pike;
+        const end = grove.fishing.lineEnd;
+        return {
+          fight: grove.game.fishing.fight,
+          phase: grove.game.pike.phase,
+          lineAtMouth: end !== null && Math.hypot(end.x - mouth.x, end.y - mouth.y, end.z - mouth.z) < 0.05,
+          mouthFromMiddle: Math.hypot(mouth.x - x, mouth.z - z) > 0.8 || Math.abs(mouth.y - grove.pike.y) > 0.8,
+        };
       },
       null,
       { polling: 'raf', timeout: 120_000 },
     );
-    expect(await leap.jsonValue()).toEqual({ fight: 'thrash', phase: 'hooked' });
+    expect(await leap.jsonValue()).toEqual({ fight: 'thrash', phase: 'hooked', lineAtMouth: true, mouthFromMiddle: true });
     await expect.poll(async () => (await pike(page)).health, { timeout: 120_000 }).toBe(2);
     // Half its pips gone: off the jetty and into the water.
     await expect(page.locator('#message')).toContainText('floating log');

@@ -32,6 +32,7 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   MeshStandardMaterial,
+  Object3D,
   RingGeometry,
   Vector3,
   type AnimationAction,
@@ -73,6 +74,9 @@ export class PikeView {
   readonly group = new Group();
   private readonly body = new Group();
   private readonly mixer: AnimationMixer;
+  /** Its mouth: the bone its head hangs on, and where the front of its lips is from that bone. The line ends there while it is hooked. */
+  private readonly head: Object3D;
+  private readonly lips = new Vector3();
   private readonly actions: Partial<Record<Clip, AnimationAction>> = {};
   private showing: Clip = 'swim';
   private readonly skins: Array<MeshStandardMaterial | MeshLambertMaterial> = [];
@@ -111,6 +115,13 @@ export class PikeView {
     const middle = box.getCenter(new Vector3());
     model.position.set(-middle.x, -middle.y, -middle.z);
     this.body.add(model);
+    // The front of its lips, as its head bone sees it: at the nose end of its length, on its middle line. It then
+    // goes wherever a thrash, an open jaw or a leap takes the head.
+    this.body.updateWorldMatrix(true, true);
+    this.head = model.getObjectByName('head') ?? model;
+    const joint = this.head.getWorldPosition(new Vector3());
+    const noseEnd = joint.z >= 0 ? size.z / 2 : -size.z / 2;
+    this.lips.copy(this.head.worldToLocal(new Vector3(joint.x, joint.y, noseEnd * 0.97)));
     this.body.scale.setScalar(PIKE.length / Math.max(size.z, 0.001));
     this.body.rotation.order = 'YXZ';
     this.group.add(this.body);
@@ -166,6 +177,12 @@ export class PikeView {
   strike(): void {
     this.flash = 0.4;
     this.water?.splash(this.body.position.x, this.body.position.z, 0.8);
+  }
+
+  /** Where the front of its lips is now, in the level. Ask after `update`. */
+  mouth(): Vector3 {
+    this.body.updateWorldMatrix(true, true);
+    return this.head.localToWorld(this.lips.clone());
   }
 
   /** Puts it where the rules have it. `hero` is where the hero is, for leaving it alone when far off; `leap` lifts it out of the water on the line. */
@@ -262,7 +279,7 @@ export class PikeView {
   }
 
   /** What is on screen, for the browser checks. */
-  info(): { visible: boolean; clip: string; shade: boolean; flashing: boolean; aim: boolean; leaping: boolean; x: number; y: number; z: number; long: number } {
+  info(): { visible: boolean; clip: string; shade: boolean; flashing: boolean; aim: boolean; leaping: boolean; mouth: { x: number; y: number; z: number }; x: number; y: number; z: number; long: number } {
     const size = new Box3().setFromObject(this.body).getSize(new Vector3());
     return {
       visible: this.group.visible,
@@ -271,6 +288,7 @@ export class PikeView {
       flashing: this.flash > 0,
       aim: this.lane.visible || this.ring.visible,
       leaping: this.airborne,
+      mouth: (({ x, y, z }) => ({ x, y, z }))(this.mouth()),
       x: this.body.position.x,
       y: this.body.position.y,
       z: this.body.position.z,

@@ -321,8 +321,8 @@ export class FishingView {
     return this.fish.find((view) => view.fishId === fish.id) ?? null;
   }
 
-  /** Matches the picture to the rules. `hero` is where the hero's feet are; `lift` is how far over the water the thing on the line is (the monster pike, leaping). */
-  update(state: FishingState, hero: { x: number; y: number; z: number }, heroName: HeroName, dt: number, holder: HeroView | null = null, lift = 0): void {
+  /** Matches the picture to the rules. `hero` is where the hero's feet are; `hook` is where the line ends when the thing on it is not an ordinary fish (the monster pike's mouth, wherever its thrash or its leap has it). */
+  update(state: FishingState, hero: { x: number; y: number; z: number }, heroName: HeroName, dt: number, holder: HeroView | null = null, hook: Vector3 | null = null): void {
     const { spot } = this;
     const near = Math.hypot(hero.x - spot.x, hero.z - spot.z) < NEAR;
     this.group.visible = near;
@@ -445,7 +445,7 @@ export class FishingView {
       lure.y += 3 * 4 * share * (1 - share);
     } else if (state.phase === 'wait' || state.phase === 'bite') {
       lure = new Vector3(at.x, spot.surface + 0.05 - this.sunk + (this.twitch > 0 ? 0.07 * Math.sin(this.twitch * 60) : 0.02 * Math.sin(this.clock * 3)), at.z);
-    } else if (state.phase === 'hooked') lure = new Vector3(at.x, spot.surface - 0.1 + lift, at.z);
+    } else if (state.phase === 'hooked') lure = hook ? hook.clone() : new Vector3(at.x, spot.surface - 0.1, at.z);
     else if (flying) lure = flying;
     this.bobber.visible = state.phase === 'cast' || state.phase === 'wait' || state.phase === 'bite';
     if (lure && this.bobber.visible) this.bobber.position.copy(lure);
@@ -456,6 +456,7 @@ export class FishingView {
       this.alarm.scale.setScalar(1.5 + 0.25 * Math.sin(this.clock * 14));
     }
     this.line.visible = lure !== null;
+    this.lineEnd = lure ? { x: lure.x, y: lure.y, z: lure.z } : null;
     if (lure) {
       // Slack hangs in a curve; a strained line is straight.
       const sag = state.phase === 'hooked' ? 0.4 * (1 - strain) : flying ? 0.15 : 1.1;
@@ -549,8 +550,12 @@ export class FishingView {
   }
 
   /** What is drawn, for the browser checks. `rodInPalm` is the rod held by a hero with fishing clips: in a palm, or in the jaws. */
-  info(): { fish: number; ring: boolean; bobber: boolean; biteMark: boolean; line: boolean; mark: boolean; thrashing: boolean; rodInPalm: boolean; fishOnPalms: boolean; fishOnBoards: boolean } {
+  /** Where the far end of the line is drawn, or null with no line out. */
+  private lineEnd: { x: number; y: number; z: number } | null = null;
+
+  info(): { lineEnd: { x: number; y: number; z: number } | null; fish: number; ring: boolean; bobber: boolean; biteMark: boolean; line: boolean; mark: boolean; thrashing: boolean; rodInPalm: boolean; fishOnPalms: boolean; fishOnBoards: boolean } {
     return {
+      lineEnd: this.lineEnd,
       rodInPalm: this.heldRod.visible,
       fishOnPalms: this.onPalms,
       fishOnBoards: this.onBoards,
