@@ -174,6 +174,8 @@ export interface Pike {
   fights: number;
   /** True while the fishing moves it: a lure has its eye, or it is on the line (see game.ts). */
   led: boolean;
+  /** True while a hero's roll or pounce is touching it and not counting: such a touch is reported once (`glanced`). */
+  brushed: boolean;
 }
 
 /** What one step of the pike did. */
@@ -184,6 +186,8 @@ export interface PikeOutcome {
   struck?: 'roll' | 'pounce' | 'stomp';
   /** A landing on it did not count, and bounced off. */
   blocked?: boolean;
+  /** A roll or a pounce touched it while no hit counts. Nothing happens to either: it is reported so it can be shown and heard. */
+  glanced?: boolean;
   /** It hurt the hero, from here. */
   hurt?: { x: number; z: number };
 }
@@ -213,7 +217,7 @@ export const newPike = (spot: PikeSpot): Pike => {
   const at = circlePoint(spot, 0);
   return {
     spot, x: at.x, y: spot.surface - PIKE.cruiseDepth, z: at.z, facing: Math.PI / 2, phase: 'lurking', timer: 0, health: spot.numbers.health,
-    angle: 0, waited: 0, from: { x: at.x, y: 0, z: at.z }, target: { x: at.x, y: 0, z: at.z }, shove: { x: 0, z: 0, left: 0 }, sulk: 0, fights: 0, led: false,
+    angle: 0, waited: 0, from: { x: at.x, y: 0, z: at.z }, target: { x: at.x, y: 0, z: at.z }, shove: { x: 0, z: 0, left: 0 }, sulk: 0, fights: 0, led: false, brushed: false,
   };
 };
 
@@ -232,6 +236,7 @@ export const resetPike = (pike: Pike): boolean => {
   pike.shove = { x: 0, z: 0, left: 0 };
   pike.sulk = PIKE.sulk;
   pike.led = false;
+  pike.brushed = false;
   return damaged;
 };
 
@@ -454,6 +459,10 @@ export const stepPike = (
     outcome.blocked = true;
     return outcome;
   }
+  // A roll or a pounce into it while no hit counts does nothing, as ever. It is reported, once a touch, so the player is shown why.
+  const brushing = touching && hero.striking && pike.phase !== 'dragging';
+  if (brushing && !pike.brushed) outcome.glanced = true;
+  pike.brushed = brushing;
   // The snap lands where it was aimed, on its first step. A charge hurts whoever it touches.
   const snapped = outcome.entered.includes('snap');
   if (snapped && canBeHurt && Math.hypot(hero.x - pike.target.x, hero.z - pike.target.z) <= n.snapReach && hero.y < spot.surface + PIKE.snapHigh) {

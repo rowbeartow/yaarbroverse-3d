@@ -66,7 +66,7 @@ export type GameEvent =
    * in (`dragged`), began something (`phase`), lost a pip (`hit`: on the line, or to a strike), shrugged a landing off (`blocked`), was beaten
    * (`beaten`), or the hero was sent back and the fight starts over (`reset`; `healed` when it had been damaged).
    */
-  | { type: 'pike'; id: string; what: 'hooked' | 'away' | 'dragged' | 'blocked' | 'beaten' }
+  | { type: 'pike'; id: string; what: 'hooked' | 'away' | 'dragged' | 'blocked' | 'glanced' | 'beaten' }
   | { type: 'pike'; id: string; what: 'phase'; phase: PikePhase }
   | { type: 'pike'; id: string; what: 'hit'; how: Strike | 'line'; left: number }
   | { type: 'pike'; id: string; what: 'reset'; healed: boolean }
@@ -997,7 +997,7 @@ export class Game {
     } else if (outcome.hurt && this.hurt(outcome.hurt.x, outcome.hurt.z)) {
       this.events.push(...this.pending);
       this.pending = [];
-    }
+    } else if (outcome.glanced) this.events.push({ type: 'pike', id, what: 'glanced' });
   }
 
   private pikeBeaten(): void {

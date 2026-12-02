@@ -460,6 +460,7 @@ export class GroveView {
       } else if (event.type === 'boss' && event.what === 'hit') this.boss?.strike();
       else if (event.type === 'boss' && event.what === 'beaten') this.sinceOpen = 0;
       else if (event.type === 'pike' && event.what === 'hit') this.levelView?.pike?.strike();
+      else if (event.type === 'pike' && (event.what === 'blocked' || event.what === 'glanced')) this.levelView?.pike?.shrugOff();
       else if (event.type === 'pike' && event.what === 'beaten') this.sinceOpen = 0;
       else if (event.type === 'goal') this.sinceGoal = 0;
       if (event.type === 'splash' || event.type === 'dive' || event.type === 'surface' || event.type === 'climb') this.swimEvents.push(event);

@@ -188,6 +188,18 @@ export const SOUNDS = {
     what: 'A dull thump when a hero lands on a crocodile or strikes it. The owner picked choice A.',
     source: { files: ['croc-hit.wav'] },
   },
+  pikeOpen: {
+    home: LAKE,
+    group: 'Enemies', label: 'The monster pike is open to a hit', mix: 'cue', level: 0,
+    what: 'A bright two-note chime the moment a hit on the monster pike would count: when it lies spent, and on Easy and Normal from when its jaws open.',
+    source: { files: ['pike-open.wav'] },
+  },
+  pikeShrug: {
+    home: LAKE,
+    group: 'Enemies', label: 'A hit bounces off the monster pike', mix: 'cue', level: -2,
+    what: 'A metal clonk when a landing, a roll or a pounce touches the monster pike while no hit counts.',
+    source: { files: ['pike-shrug.wav'] },
+  },
   marmotTell: {
     home: SCOUTS,
     group: 'Enemies', label: "Marmot scout's warning", mix: 'cue', level: -4,
