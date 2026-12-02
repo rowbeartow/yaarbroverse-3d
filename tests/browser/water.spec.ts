@@ -49,6 +49,43 @@ test('the pool is drawn, a hero dropping in splashes, and underwater the picture
   expect(problems).toEqual([]);
 });
 
+interface SwimView {
+  share: number;
+  away: number;
+  ahead: number;
+  heroDrawn: boolean;
+}
+
+const swimView = (page: Page): Promise<SwimView> => page.evaluate(() => (window as unknown as { __grove: { swimView: SwimView } }).__grove.swimView);
+
+test('underwater the picture is the swimmer\'s own view, looking where they head, and it pulls back out when they come up', async ({ page }) => {
+  const problems = await open(page, 'level=sandbox');
+  await play(page, 'Yaarbro', 'easy');
+  // From above: the camera is well back from the hero, who is drawn.
+  expect(await swimView(page)).toMatchObject({ share: 0, heroDrawn: true });
+  expect((await swimView(page)).away).toBeGreaterThan(5);
+  // Under, and heading back toward where the camera was: the worst case for the old view, which then showed the swimmer's face.
+  await overPool(page, 0.5, 2);
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { __grove: { game: any } }).__grove;
+    const pool = game.level.water[0];
+    Object.assign(game, { y: pool.floor + 0.3, vy: 0, facing: 0 });
+  });
+  await expect.poll(async () => (await swimView(page)).share).toBeGreaterThan(0.99);
+  // The camera is at their eyes, looks the way they head, and they are not drawn in front of it.
+  await expect.poll(async () => (await swimView(page)).ahead).toBeGreaterThan(0.95);
+  const under = await swimView(page);
+  expect(under.away).toBeLessThan(1.2);
+  expect(under.heroDrawn).toBe(false);
+  // Back up (the swimmer drifts up on its own): the picture is the route's view again, with the hero in it.
+  await expect.poll(async () => (await swimView(page)).share, { timeout: 60_000 }).toBe(0);
+  await frames(page, 2);
+  const up = await swimView(page);
+  expect(up.heroDrawn).toBe(true);
+  expect(up.away).toBeGreaterThan(5);
+  expect(problems).toEqual([]);
+});
+
 test('a level with no water draws none', async ({ page }) => {
   const problems = await open(page);
   await play(page, 'Caputo', 'easy');

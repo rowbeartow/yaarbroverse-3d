@@ -16,6 +16,7 @@ import type { Game } from '../../src/game/game';
 import type { HeroName } from '../../src/game/hero';
 import { SPECIES } from '../../src/game/fishing';
 import { IDLE } from '../../src/game/game';
+import { linePips } from '../../src/game/pike';
 import { Bot } from '../../tests/helpers/bot';
 import { Fisher } from '../../tests/helpers/fisher';
 
@@ -26,11 +27,16 @@ interface Place {
   at: string;
   /** Watching, the place starts over after the bot has stood here a moment. */
   until: string;
+  /** True for a place that is for trying by hand: it opens with the controls in your hands unless Watch is picked. */
+  hands?: boolean;
 }
 
 const PLACES: Place[] = [
-  // First, so the page opens on it: the newest thing to try. Fishing practice opens with the controls in your hands.
-  { id: 'fishing', label: 'Fishing practice on the jetty', at: 'jetty', until: 'none' },
+  // First, so the page opens on it: the newest thing to try, with the controls in your hands.
+  { id: 'dive', label: 'Swimming underwater (the Open Water)', at: 'gravel-bar', until: 'reed-bar', hands: true },
+  // The second half of the pike fight, with the fishing skipped: it is circling the floating log, half its health gone.
+  { id: 'pike-water', label: 'The monster pike in the water (fishing skipped)', at: 'pike-log', until: 'none', hands: true },
+  { id: 'fishing', label: 'Fishing practice on the jetty', at: 'jetty', until: 'none', hands: true },
   // It starts on the pier's landing, the fight's checkpoint.
   { id: 'pike', label: 'The monster pike', at: 'landing', until: 'none' },
   { id: 'logs', label: 'Sinking logs', at: 'headland', until: 'gravel-bar' },
@@ -61,8 +67,8 @@ const asked = new URLSearchParams(window.location.hash.includes('=') ? window.lo
 const place = PLACES.find((each) => each.id === asked.get('place')) ?? PLACES[0];
 const difficulty = (DIFFICULTIES.find(([id]) => id === asked.get('difficulty'))?.[0] ?? 'normal') as Difficulty;
 const hero = HEROES.find((each) => each === asked.get('hero')) ?? 'Yaarbro';
-// Fishing practice is for trying the controls: it opens hands-on unless Watch is picked. Every other place opens with the bot playing.
-const watching = place.id === 'fishing' ? asked.get('mode') === 'watch' : asked.get('mode') !== 'play';
+// A place for trying by hand opens hands-on unless Watch is picked. Every other place opens with the bot playing.
+const watching = place.hands ? asked.get('mode') === 'watch' : asked.get('mode') !== 'play';
 
 let bot = new Bot();
 /** Watching the fishing: the rule tests' fishing bot, after each kind of fish in turn. */
@@ -107,6 +113,13 @@ const page = window as unknown as { __previewHold?: boolean };
       }
     : undefined,
   again: (game: Game) => {
+    // The pike in the water: the tug of war is taken as won. Whenever it is back circling its log to be fished for, it is put
+    // in the water half of its fight instead, with the health the line would have left it.
+    if (place.id === 'pike-water' && game.pike && game.pike.phase === 'lurking') {
+      const n = game.pike.spot.numbers;
+      Object.assign(game.pike, { phase: 'circling', timer: 0, waited: 0, health: n.health - linePips(n), fights: game.pike.fights + 1 });
+      for (const enemy of game.enemies) if (enemy.phase !== 'defeated') Object.assign(enemy, { phase: 'defeated', timer: 99 });
+    }
     // Practising the fishing, nothing from the dock comes onto the jetty.
     if (!watching && place.id === 'fishing') for (const enemy of game.enemies) if (enemy.phase !== 'defeated') Object.assign(enemy, { phase: 'defeated', timer: 99 });
     if (!watching) return false;
@@ -160,7 +173,11 @@ const note = document.createElement('div');
 note.className = 'note';
 note.textContent = watching
   ? 'The test bot is playing, over and over. Tap the picture once to hear it.'
-  : place.id === 'fishing'
+  : place.id === 'dive'
+    ? 'Swim out and hold X (or the round button) to dive. Underwater you see through the swimmer\'s eyes: push up on the arrows (or the stick) to swim the way you are looking, left and right to turn. Space swims up. Let go of X and you float back up, and the picture pulls back out.'
+    : place.id === 'pike-water'
+      ? 'You are on the floating log and the pike is circling. When it glows gold with an arrow over it, a hit counts: jump on it, roll into it or pounce. Try hitting it at the wrong moment too, to see and hear a hit bounce off. On Hard it only opens once it lies still.'
+      : place.id === 'fishing'
     ? 'Fishing: press X (or the round button) for the gold ring. Move the ring with the arrow keys (or your left thumb). Press X again to cast. Press X when the bobber goes under. Hold X to reel; let go when it says so. With nothing biting, hold X to wind the line in. Space jumps, and stops fishing. The long dark shadow is the monster pike.'
     : 'Arrow keys or WASD to move, Space to jump. On the iPad, thumbs as in the game.';
 panel.append(note);
