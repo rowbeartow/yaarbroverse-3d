@@ -1,6 +1,23 @@
 # Session handoff
 
-Last updated: 2026-11-30. **The fishing controls rework has the owner's OK** (the kids played the practice page; `docs/decisions.md`, 2026-11-30, third entry) and is merged (pull request 101). **The hooked pike's leap is built on the branch `claude/pike-leap` and waits for the owner's OK on its film** (https://claude.ai/artifact/XhQSi3uV74HCbxd8D3ZmPB); until this line is on `main`, it is not merged. Milestone eleven, part two is under way: the monster pike fight and Walblum's rescue are built and live; Walblum's kick, Caputo's Claw Slash and the new sounds wait for the owner's OK on their preview pages. Everything under "The record" is as earlier sessions wrote it.
+Last updated: 2026-12-02. **The owner played the live site on the Mac and sent fixes** (`docs/decisions.md`, the entries of 2026-12-02). Two are merged and live; three wait for his OK on a preview. Milestone eleven, part two is otherwise where it was: the pike fight and the rescue are live; Walblum's kick, Claw Slash and the new sounds wait for his OK on their pages. Everything under "The record" is as earlier sessions wrote it.
+
+## First: the owner's playtest of 2026-12-02
+
+**Merged and live (pull request 102):**
+
+- **The blurry picture.** It was the automatic quality drop: with `?quality=high&fps` his Mac held 60 to 61 the whole run. The game is now slow to drop a tier and climbs back (`TierChooser` and `CHOOSING` in `src/view/quality.ts`). **Still his to check:** play with `?fps` and no `quality=` and see that it stays on high.
+- **The controls list** on the level card and the pause screen reads on one or two lines a row, and `tests/browser/controls.spec.ts` measures it so it cannot break again.
+
+**Waiting for his OK, each on its own pull request, both drafts. Merge neither before he says so.** One preview page shows both (the game itself, opening hands on): https://claude.ai/artifact/E1YES8egryVkuzKfwPPPnB . It is built from the branch `claude/backup-both`, which holds the two together: build the page from that branch if it has to be made again (`node tools/preview/lake.mjs <folder>`).
+
+- **Pull request 103, branch `claude/backup-underwater-view`: underwater, the camera is the swimmer's own point of view** (`src/view/swim-camera.ts`). A held stick keeps its direction while the view turns; a new push follows the picture.
+- **The monster pike shows and sounds when a hit counts, and when one bounces off: merged (pull request 104), with the owner's OK on the look and both sounds** (`docs/decisions.md`, 2026-12-02). The rules report a roll or pounce that touched it and did not count (`glanced`); nothing in the fight changed.
+- The two touch `docs/decisions.md` and `CLAUDE.md` at the same places: whichever merges second needs `main` merged into it first, keeping both entries.
+
+**The hooked pike's leap stays on hold** (branch `claude/pike-leap`, not a pull request). The owner's word: it is not to merge until the line runs to the pike's mouth. That is now built on the branch (`mouth` in `src/view/pike.ts`; `docs/decisions.md` on that branch, "The line runs to the pike's mouth"), `main` is merged into it, and he has been sent a new film of it. It still waits for his OK. The film is made with `node tools/preview/pike-film.mjs`.
+
+**Something this session did not have:** the owner's first playtest message of the same day (he wrote "more from my playtest", "fix that as I asked", and of the leap "until the line runs to the pike's mouth"). It reached no session that can be found. What it asked beyond these two things is not known: ask him if anything from it is still open.
 
 ## First: the fishing controls (2026-11-30)
 

@@ -401,7 +401,7 @@ const boot = (): void => {
     // The monster pike has the same bar: up from the moment it is hooked.
     const pike = game.pike;
     if (pike && (pikeFighting(pike) || (pike.phase === 'beaten' && pike.timer < PIKE.fade))) {
-      screens.setBoss({ name: pike.spot.name, health: pike.health, of: pike.spot.numbers.health, open: pikeOpen(pike) });
+      screens.setBoss({ name: pike.spot.name, health: pike.health, of: pike.spot.numbers.health, open: pikeOpen(pike), call: 'Hit it now!' });
       return;
     }
     screens.setBoss(boss && shown ? { name: boss.spot.name, health: boss.health, of: boss.spot.numbers.health, open: bossOpen(boss) && boss.phase !== 'intro' } : null);
