@@ -893,6 +893,18 @@ The owner's word, after the kids played the practice page: "Catching fish now ha
 - **The pike's attacks on a hero on the floating log are left as they are**: a little easy and predictable, still fun. Do not retune the snap, its tell or the time it lies spent unless he asks.
 - **Next, his ask:** when the hooked pike thrashes it leaps clear of the water and crashes back in with a splash, at least on the longer thrashes. The leap must not change the fight's timing or the "Let go!" warning. He sees a short preview from the game's camera before it merges, and is given the dock's numbers after it.
 
+## 2026-11-30: The hooked pike leaps
+
+Claude's calls, building the owner's ask (the entry above). The leap is `src/view/pike-leap.ts`; `tests/pike-leap.test.ts` holds it to its timing.
+
+- **Looks and sound only.** Nothing in `src/game` changed: the tug of war, the warning and every number are as they were. The leap is worked out from the thrash the rules already run.
+- **When.** Any thrash of the monster's that lasts a second or more has a leap in it, which is every one today (1.2, 1.9 and 1.4 s on Easy, Normal and Hard). Ordinary fish do not leap.
+- **The "Let go!" warning is untouched.** Through the whole warning the pike stays in the water, the water boiling over it as before. It leaves the water on the first step of the thrash itself.
+- **The leap.** 1.1 seconds from leaving the water to crashing back: out nose up, its middle 2.4 m over the water at the top and rolled a little onto its side, back in nose down. It turns side on to the hero so the whole fish is seen, and the line goes up with it. What is left of a longer thrash it churns at the surface as it always did.
+- **The splashes.** Water thrown up and a ring as it bursts out; a bigger crash along its whole length as it comes down, with a wide ring and bubbles.
+- **The sound.** The splash that already plays as a thrash begins is the burst out. The crash is the crocodile's heavy splash, which the pike already borrows for the drag and for coming up beside the log. No new recording.
+- **What it costs to draw**: nothing more. It is the same model moved, and a few more droplets for a moment.
+
 ## 2026-12-02: The owner's playtest on the live site: the blurry picture and the controls list
 
 The owner's words (Safari on the Mac): with `?quality=high&fps` the game held 60 to 61 the whole run, the screen's own limit, so the blurry picture was the automatic quality drop: fix it. And the controls list on the menu is broken: the descriptions squeeze to one word a line and spill out of the box; every row must read on one or two lines, with a check so it cannot recur.
@@ -902,6 +914,16 @@ Claude's calls, building both:
 - **The game is slow to give detail up, and gives it back** (`TierChooser` and `CHOOSING` in `src/view/quality.ts`). Before, one two-second window under 50 frames a second dropped a tier for the rest of the visit, so a stutter while a level arrived cost the picture for good. Now: a drop takes four slow windows in a row (eight seconds); a drop that does not make the frames come faster by 15% is undone and the tier is left alone from then on (a browser holding the rate down to save power is not cured by a plainer picture); below where it started, ten seconds at the goal and it tries the tier above again, once for each tier, so it cannot flicker between two. The lowest tier, the blurry one meant for machines with no graphics card, is only stepped down to from a machine under half the floor on low. The targets (60 on a computer, a steady 30 on touch) and the four tiers are unchanged.
 - **The controls list** (`src/ui/controls-help.ts`, `.controls` in `src/style.css`). The cause: the badge column was as wide as its longest badge ("X or Shift on a fishing spot"), which on the lake's card left the words beside it no width at all. Now a badge says only what to press, where it applies is in the words ("Dive, when in water") or in a heading over its rows ("At a fishing spot"), the badge column can never take more than half the box, and in a box too narrow for both each badge stands over its words. The list is one column on a card.
 - **The checks**: `tests/controls-help.test.ts` holds every badge to 18 letters and every row's words to 44; `tests/browser/controls.spec.ts` measures the list on every level card and the pause screen, for both heroes, at Mac size, iPad size and a narrow screen: the words of every row have room, take one or two lines, every badge is on one line and nothing reaches past the box.
+
+## 2026-12-02: The line runs to the pike's mouth
+
+The owner's word: the leap is not to merge until the line runs to the pike's mouth. Before, the line ended at the pike's middle (lifted with it through a leap), so it ran into its flank.
+
+- The pike's drawing says where the front of its lips is (`mouth` in `src/view/pike.ts`): a point fixed on its head bone at the nose end of its length, so it goes wherever a thrash, an open jaw or a leap takes the head. While the pike is hooked the line ends there (`hook` in `FishingView.update`), in the water and in the air. Ordinary fish are as they were.
+- The pike is now placed before the line is drawn each frame, so the two never differ by a frame.
+- `tests/browser/pike.spec.ts` holds the far end of the line to the mouth at the top of a leap.
+- Looks only: nothing in the rules changed. The leap still waits for the owner's OK on its film.
+
 ## 2026-12-02: The monster pike shows when a hit counts, and when one bounces off
 
 The owner's words, from his playtest: in the water the pike only takes a hit while it lies spent after a snap (and on Easy and Normal while its jaws are open), but nothing shows when that window is open, so the same move sometimes works and sometimes does nothing. Make the opening obvious: a clear look and sound when it is open to a hit, and a clear bounce-off look and sound when a hit does not count. Do not change the fight's numbers. He sees a preview before it merges.
@@ -921,3 +943,7 @@ The owner's words, after playing the preview page on the Mac in Safari: "Pike si
 ## 2026-12-02: Messages stand above a boss's health bar
 
 The owner's ask: fix the game messages that draw under a boss's health bar, with a preview before merge. Both stood at the bottom middle of the screen. While a boss's bar is up, a message now stands clear above it, measured from the bar as it is on that screen (`liftMessage` in `src/ui/screens.ts`); with no bar it is where it always was. It covers the marmot chief, the practice boss and the monster pike. While the fishing line's bar is up no message shows, as before. `tests/browser/boss.spec.ts` and `tests/browser/pike.spec.ts` hold the message clear of the bar.
+
+## 2026-12-04: The owner's OK on the leap and on the message fix
+
+The owner's words, after trying both: "Pike leap: great. Open a PR, merge it once checks pass." and "Message above the boss health bar: great. Merge it." The leap, with the line at the pike's mouth, merges as built. The message fix is merged (pull request 106).

@@ -46,6 +46,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SPECIES, fishingPoint, type FishingEvent, type FishingState, type Species } from '../game/fishing';
 import { FISH_MODELS, FishingView } from './fishing';
 import { PikeView } from './pike';
+import { leapOf } from './pike-leap';
 import { RescueView, WALBLUM_MODEL } from './rescue';
 import { PickupsView } from './pickups';
 import { WeedBeds } from './weed-beds';
@@ -611,12 +612,16 @@ export class GroveView {
     for (const piece of levelView.moving) placeMoving(piece, this.clock, dt);
     levelView.stones?.update(level.solids, game.grounded ? game.groundId : null, dt);
     levelView.pickups?.update(game.collected, game, this.clock, dt);
+    // The hooked pike's leap through a long thrash: looks only, and the line goes up with it.
+    const leap = leapOf(game.pike, game.fishing);
+    // The pike first: while it is on the line, the line runs to its mouth, wherever this frame has it.
+    if (levelView.pike && game.pike) levelView.pike.update(game.pike, { x, z }, dt, leap);
     if (levelView.fishing && game.fishing) {
       for (const event of this.fishingEvents) levelView.fishing.event(event, game.fishing);
-      levelView.fishing.update(game.fishing, { x, y, z }, game.hero, dt, hero);
+      const hook = game.pike?.phase === 'hooked' ? (levelView.pike?.mouth() ?? null) : null;
+      levelView.fishing.update(game.fishing, { x, y, z }, game.hero, dt, hero, hook);
     }
     this.fishingEvents = [];
-    if (levelView.pike && game.pike) levelView.pike.update(game.pike, { x, z }, dt);
     if (levelView.rescue && game.rescue) levelView.rescue.update(game.rescue, { x, z }, dt);
 
     // Mushrooms and the golden leaf.

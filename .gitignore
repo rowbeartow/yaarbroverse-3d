@@ -10,3 +10,7 @@ playwright-report/
 
 public/media/
 __pycache__/
+
+# Links a second checkout makes to the first one's packages and built media: never committed.
+/node_modules
+/public/media
