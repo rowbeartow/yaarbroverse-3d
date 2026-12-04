@@ -120,6 +120,9 @@ test('in the Rock Tunnel the chase camera stays under the roof and out of the ro
     expect(view.inRock, `in the rock at ${along}`).toBe(false);
     expect(view.inWater, `out of the water at ${along}`).toBe(true);
     expect(view.ahead, `looking ahead at ${along}`).toBeGreaterThan(0.9);
+    // Under the roof there is still room behind them: the camera has not been squeezed up against the swimmer, who is in the picture.
+    expect(view.away, `room behind at ${along}`).toBeGreaterThan(2);
+    expect(view.heroDrawn, `drawn at ${along}`).toBe(true);
   }
   expect(problems).toEqual([]);
 });
