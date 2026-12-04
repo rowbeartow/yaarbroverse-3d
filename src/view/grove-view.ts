@@ -819,6 +819,8 @@ export class GroveView {
         roof = Math.min(roof, underwaterCeiling(pool, level.solids, pivot.x + (wanted.x - pivot.x) * t, pivot.z + (wanted.z - pivot.z) * t, UNDERWATER.below));
       }
       wanted.y = Math.max(pool.floor + SWIM_CAMERA.clear + 0.05, Math.min(wanted.y, roof - 0.05));
+      // Coming out from under a roof, the way starts no higher than the roof behind allows: the camera stays back in the tunnel and looks out at them.
+      pivot.y = Math.min(pivot.y, roof - 0.05);
       this.chaseOut = easeOut(this.chaseOut, pullIn(pivot, wanted, blocked), this.beaconDt);
       const chase = new Vector3(pivot.x + (wanted.x - pivot.x) * this.chaseOut, pivot.y + (wanted.y - pivot.y) * this.chaseOut, pivot.z + (wanted.z - pivot.z) * this.chaseOut);
       const tilt = Math.tan((this.swim.tilt * Math.PI) / 180);
