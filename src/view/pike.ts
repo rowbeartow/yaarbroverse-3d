@@ -5,7 +5,8 @@
 //
 // What shows what the rules are doing:
 //   circling     a long dark shape under the water, going round its log.
-//   on the line  thrashing at the surface at the end of the line.
+//   on the line  thrashing at the surface at the end of the line, and through a
+//                long thrash leaping clear of the water (pike-leap.ts).
 //   a charge     its back and fin out of the water, a wake ahead of it, and
 //                on Easy a line along the way it will come.
 //   beside the   its head up out of the water with its jaws open (the tell),
@@ -36,6 +37,7 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   MeshStandardMaterial,
+  Object3D,
   RingGeometry,
   Vector3,
   type AnimationAction,
@@ -44,6 +46,7 @@ import {
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRigged } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { PIKE, pikeOpen, pikeUp, type Pike, type PikePhase, type PikeSpot } from '../game/pike';
+import type { Leap } from './pike-leap';
 import type { WaterView } from './water';
 
 /** How much of its own colour the monster keeps: it is the lake's pike, darker. */
@@ -81,6 +84,9 @@ export class PikeView {
   readonly group = new Group();
   private readonly body = new Group();
   private readonly mixer: AnimationMixer;
+  /** Its mouth: the bone its head hangs on, and where the front of its lips is from that bone. The line ends there while it is hooked. */
+  private readonly head: Object3D;
+  private readonly lips = new Vector3();
   private readonly actions: Partial<Record<Clip, AnimationAction>> = {};
   private showing: Clip = 'swim';
   private readonly skins: Array<MeshStandardMaterial | MeshLambertMaterial> = [];
@@ -102,6 +108,9 @@ export class PikeView {
   /** How far it has rolled over, beaten, and how far its head is lifted out of the water. */
   private roll = 0;
   private lift = 0;
+  /** In the air on the line: which way it faces through the leap, or null when it is in the water. */
+  private leapFacing: number | null = null;
+  private airborne = false;
 
   constructor(private readonly spot: PikeSpot, source: GLTF, simple: boolean, private readonly water: WaterView | null) {
     const model = cloneRigged(source.scene);
@@ -123,6 +132,13 @@ export class PikeView {
     const middle = box.getCenter(new Vector3());
     model.position.set(-middle.x, -middle.y, -middle.z);
     this.body.add(model);
+    // The front of its lips, as its head bone sees it: at the nose end of its length, on its middle line. It then
+    // goes wherever a thrash, an open jaw or a leap takes the head.
+    this.body.updateWorldMatrix(true, true);
+    this.head = model.getObjectByName('head') ?? model;
+    const joint = this.head.getWorldPosition(new Vector3());
+    const noseEnd = joint.z >= 0 ? size.z / 2 : -size.z / 2;
+    this.lips.copy(this.head.worldToLocal(new Vector3(joint.x, joint.y, noseEnd * 0.97)));
     this.body.scale.setScalar(PIKE.length / Math.max(size.z, 0.001));
     this.body.rotation.order = 'YXZ';
     this.group.add(this.body);
@@ -191,13 +207,19 @@ export class PikeView {
     this.water?.splash(this.body.position.x, this.body.position.z, 0.8);
   }
 
+  /** Where the front of its lips is now, in the level. Ask after `update`. */
+  mouth(): Vector3 {
+    this.body.updateWorldMatrix(true, true);
+    return this.head.localToWorld(this.lips.clone());
+  }
+
   /** Something touched it that did not count (a landing in the wrong moment, a roll, a pounce): a cold flash and a ring bursting off it. */
   shrugOff(): void {
     this.shrug = SHRUG_TIME;
   }
 
-  /** Puts it where the rules have it. `hero` is where the hero is, for leaving it alone when far off. */
-  update(pike: Pike, hero: { x: number; z: number }, dt: number): void {
+  /** Puts it where the rules have it. `hero` is where the hero is, for leaving it alone when far off; `leap` lifts it out of the water on the line. */
+  update(pike: Pike, hero: { x: number; z: number }, dt: number, leap: Leap | null = null): void {
     const { spot } = this;
     const n = spot.numbers;
     this.clock += dt;
@@ -227,6 +249,29 @@ export class PikeView {
     const wobble = thrashing ? Math.sin(this.clock * 22) * 0.25 : 0;
     this.body.position.set(pike.x, pike.y + this.lift * 0.35, pike.z);
     this.body.rotation.set(-this.lift * 0.42, pike.facing + wobble, this.roll * Math.PI);
+    // A leap on the line: out with a burst, over on its side, and back in with a crash.
+    if (leap && this.leapFacing === null) {
+      // Side on to the hero, whichever way is nearer the way it already faces, so the whole fish is seen.
+      const across = Math.atan2(hero.x - pike.x, hero.z - pike.z) + Math.PI / 2;
+      this.leapFacing = Math.cos(pike.facing - across) >= 0 ? across : across + Math.PI;
+      this.water?.splash(pike.x, pike.z, 1);
+      this.water?.ring(pike.x, pike.z, 5, 1.4);
+    }
+    if (leap && this.leapFacing !== null) {
+      this.body.position.y += leap.height;
+      this.body.rotation.set(-leap.pitch, this.leapFacing + wobble * 0.5, leap.roll);
+    } else if (this.leapFacing !== null) {
+      this.body.rotation.y = this.leapFacing;
+      this.leapFacing = null;
+      if (this.water && pike.phase === 'hooked') {
+        // The crash: water thrown up all along its length, and a wide ring.
+        const facing = this.body.rotation.y;
+        for (const along of [-1.4, -0.5, 0.5, 1.4]) this.water.splash(pike.x + Math.sin(facing) * along, pike.z + Math.cos(facing) * along, 1);
+        this.water.ring(pike.x, pike.z, 8, 1.8);
+        this.water.bubbles(pike.x, pike.y, pike.z, 6);
+      }
+    }
+    this.airborne = leap !== null;
 
     // Hit: a flash of pale gold over its dark skin.
     this.flash = Math.max(0, this.flash - dt);
@@ -271,7 +316,7 @@ export class PikeView {
     }
     if (this.water) {
       // On the line it churns the water; charging, it pushes a wake.
-      if (thrashing && Math.random() < dt * 7) this.water.ring(pike.x, pike.z, 2.6, 0.9);
+      if (thrashing && !leap && Math.random() < dt * 7) this.water.ring(pike.x, pike.z, 2.6, 0.9);
       if (pike.phase === 'charge' && Math.random() < dt * 14) this.water.ring(pike.x, pike.z, 1.8, 0.7);
       if (pike.phase === 'charge-tell' && Math.random() < dt * 5) this.water.ring(pike.x, pike.z, 2.2, 0.9);
       if (pike.phase === 'beaten' && pike.timer < PIKE.fade && Math.random() < dt * 6) this.water.bubbles(pike.x, pike.y, pike.z, 2);
@@ -294,7 +339,7 @@ export class PikeView {
   }
 
   /** What is on screen, for the browser checks. */
-  info(): { visible: boolean; clip: string; shade: boolean; flashing: boolean; aim: boolean; open: boolean; shrugging: boolean; x: number; y: number; z: number; long: number } {
+  info(): { visible: boolean; clip: string; shade: boolean; flashing: boolean; aim: boolean; leaping: boolean; mouth: { x: number; y: number; z: number }; open: boolean; shrugging: boolean; x: number; y: number; z: number; long: number } {
     const size = new Box3().setFromObject(this.body).getSize(new Vector3());
     return {
       visible: this.group.visible,
@@ -302,6 +347,8 @@ export class PikeView {
       shade: this.shade.visible,
       flashing: this.flash > 0,
       aim: this.lane.visible || this.ring.visible,
+      leaping: this.airborne,
+      mouth: (({ x, y, z }) => ({ x, y, z }))(this.mouth()),
       open: this.halo.visible && this.arrow.visible,
       shrugging: this.clang.visible,
       x: this.body.position.x,
