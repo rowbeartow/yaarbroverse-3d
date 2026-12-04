@@ -795,7 +795,7 @@ export class GroveView {
     if (share > 0 && pool) {
       // Behind the swimmer and a little above, the way the view has come round to, looking past them the way they head.
       const ahead = forwardOf(this.swim.yaw);
-      const pivot = { x: at.x, y: Math.min(at.y + SWIM_CAMERA.pivot, pool.surface - UNDERWATER.below), z: at.z };
+      const pivot = { x: at.x, y: Math.min(at.y + SWIM_CAMERA.pivot, underwaterCeiling(pool, level.solids, at.x, at.z, UNDERWATER.below) - 0.1), z: at.z };
       const wanted = { x: pivot.x - ahead.x * SWIM_CAMERA.back, y: pivot.y + SWIM_CAMERA.up, z: pivot.z - ahead.z * SWIM_CAMERA.back };
       // Never in rock, under the bed, over the surface (or an arch's underside) or outside the pool: it pulls in toward the swimmer instead.
       const blocked = (p: { x: number; y: number; z: number }): boolean =>
@@ -807,7 +807,13 @@ export class GroveView {
         p.z > pool.maxZ - SWIM_CAMERA.clear ||
         insideSolid(level.solids, p.x, p.y, p.z, SWIM_CAMERA.clear);
       // The surface is the commonest thing in the way: first the camera comes down under it, then pulls in for what is left.
-      wanted.y = Math.max(pool.floor + SWIM_CAMERA.clear + 0.05, Math.min(wanted.y, underwaterCeiling(pool, level.solids, wanted.x, wanted.z, UNDERWATER.below) - 0.05));
+      // It comes down under the lowest roof anywhere along its way (the surface, or a tunnel's underside part of the way back).
+      let roof = Infinity;
+      for (let i = 1; i <= SWIM_CAMERA.tries; i += 1) {
+        const t = i / SWIM_CAMERA.tries;
+        roof = Math.min(roof, underwaterCeiling(pool, level.solids, pivot.x + (wanted.x - pivot.x) * t, pivot.z + (wanted.z - pivot.z) * t, UNDERWATER.below));
+      }
+      wanted.y = Math.max(pool.floor + SWIM_CAMERA.clear + 0.05, Math.min(wanted.y, roof - 0.05));
       this.chaseOut = easeOut(this.chaseOut, pullIn(pivot, wanted, blocked), this.beaconDt);
       const chase = new Vector3(pivot.x + (wanted.x - pivot.x) * this.chaseOut, pivot.y + (wanted.y - pivot.y) * this.chaseOut, pivot.z + (wanted.z - pivot.z) * this.chaseOut);
       const tilt = Math.tan((this.swim.tilt * Math.PI) / 180);
