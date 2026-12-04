@@ -703,6 +703,32 @@ describe('fishing', () => {
   });
 });
 
+describe("the hooked pike's leap", () => {
+  it('plays the heavy splash once as it crashes back in, and nothing for a pike that is off the line by then', () => {
+    const game = new Game(buildLake('normal'), 'normal', 'Yaarbro');
+    const { speaker, sounds } = listening(game);
+    const pike = game.pike!;
+    const fishing = game.fishing!;
+    const thrash = 1.9;
+    const at = (into: number): string[] => {
+      speaker.played.length = 0;
+      game.events = [];
+      Object.assign(fishing, { phase: 'hooked', fight: 'thrash', fightFor: thrash - into, monster: { pips: 3, pull: 4, calm: 2.4, thrash, run: 1, heavy: 0.3 } });
+      sounds.step(game);
+      return speaker.names();
+    };
+    pike.phase = 'hooked';
+    expect(at(0.1)).not.toContain('crocSplash');
+    expect(at(0.6)).not.toContain('crocSplash');
+    expect(at(1.2)).toContain('crocSplash');
+    expect(at(1.3)).not.toContain('crocSplash');
+    // Dragged in mid-leap: the drag has its own splash, and the leap adds none.
+    expect(at(0.5)).not.toContain('crocSplash');
+    pike.phase = 'dragging';
+    expect(at(0.6)).not.toContain('crocSplash');
+  });
+});
+
 describe('a crocodile stepping stone', () => {
   it('growls as its hold runs out, bites if it snaps, and splashes quietly as it comes up or goes under', () => {
     const game = new Game(buildLake('hard'), 'hard', 'Yaarbro');
