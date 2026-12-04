@@ -947,3 +947,42 @@ The owner's ask: fix the game messages that draw under a boss's health bar, with
 ## 2026-12-04: The owner's OK on the leap and on the message fix
 
 The owner's words, after trying both: "Pike leap: great. Open a PR, merge it once checks pass." and "Message above the boss health bar: great. Merge it." The leap, with the line at the pike's mouth, merges as built. The message fix is merged (pull request 106).
+
+## 2026-12-02: Underwater, the camera is the swimmer's own point of view
+
+The owner's words, from his playtest: when Yaarbro swims underwater, switch the camera to his point of view, looking where he is swimming. In the crocodile swim the camera ended up in front of him: he saw his face and swam toward the camera with no sense of where to go. It must switch back smoothly when he surfaces. He sees a preview before it merges.
+
+Claude's calls, building it (`src/view/swim-camera.ts`, `aimUnderwater` in `src/view/grove-view.ts`, `tests/swim-camera.test.ts`):
+
+- **Both heroes, every pool.** While a swimmer's head is under, the picture is from their eyes (0.55 m up, 0.45 m ahead of their middle), looking the way they head, and they are not drawn. It tilts down into a dive and up on the way to the surface, 32 degrees at most.
+- **In and out.** Going under, the view moves in over about 0.4 seconds and comes round to the heading the short way, starting from the way the route's camera faces; coming up, it pulls back out over about 0.6 seconds. Where a rock stands between the two views it cuts, as the old underwater view did.
+- **The stick.** The stick follows the picture, as everywhere. But a direction that is held keeps meaning what it meant when it was first pushed, while the swimmer's view is up: without that, a hero swimming toward the camera would have the view come round behind them, the held direction would then point back the way they came, and they would turn round and round. Let go, or push another way, and the stick follows the picture as it is at that moment: up is the way the swimmer looks. On land nothing changed.
+- **Nothing in the rules changed**: swimming, diving, breath and every number are as they were.
+- **What it replaced**: the view from 4.6 m behind the swimmer along the route camera's facing, which is in front of a hero swimming back toward the camera.
+- **The preview page** (`tools/preview/lake-preview.ts`) opens on "Swimming underwater (the Open Water)", hands on, and has "The monster pike in the water (fishing skipped)" second.
+
+## 2026-12-02: Underwater direction cues
+
+The owner's words, after trying the swimmer's view on the Mac: better, but still hard to navigate because nothing shows which way to swim. Keep it on hold and add, on the same branch: a glowing beacon at the next place he should go (tunnel exit, croc stones, the way up); a small on-screen arrow pointing to that beacon when it is out of view; light shafts from the surface so up is always obvious; bubbles and particles drifting past so movement is visible. Update the preview page, then he retests.
+
+Claude's calls, building them:
+
+- **Where the beacon stands** (`src/view/swim-guide.ts`, `tests/swim-guide.test.ts`): at the next solid on the level's route after the one the hero last stood on, at its nearest edge, just under the surface: the way up. Where a rock with water under it stands in between (the Rock Tunnel), it stands first at the tunnel's mouth, under the roof, then at its far end, then at the way up. A dead-end pocket off a tunnel and a floating boom are never taken for a tunnel. It needs nothing from a level: any level with a route and water gets it.
+- **How it looks** (`src/view/swim-beacon.ts`): a gold light with a halo, beating, and a gold shaft through it from the bed to the surface. It is drawn through murk and rock, so it is never lost, and only while the picture is the swimmer's own view.
+- **The arrow** (`#swim-arrow`): gold, at the edge of the screen toward the beacon, only while the beacon is off the screen or behind. Behind, it points to the side to turn to.
+- **Light shafts** were there but faint: more than twice as strong now (`shaftStrength` 0.13 to 0.3 in `src/view/underwater.ts`). **Specks** are bigger, brighter and more (520), and **bubbles** (70, with a bright rim) rise past the camera. All stay fixed in the water, so they stream past a swimmer who moves.
+- **What it costs to draw**: four small draws more underwater (the beacon's three, the bubbles' one).
+- **The preview page** has "The pike on the line, about to thrash": the test bot hooks the pike in an instant and hands the rod over at the first warning (`pilot` may now return null to hand a step to the player).
+
+## 2026-12-04: Underwater, a chase camera in place of the swimmer's own eyes
+
+The owner's words, after trying the swimmer's-eye view with its cues: do not merge. First person still makes it almost impossible to tell where to swim. Rework it: a third-person chase camera behind and slightly above Yaarbro, so his body and which way he is facing can be seen; the camera follows his heading smoothly, with no clipping into walls, rocks or the surface (pull in when blocked); keep the gold beacon at the next goal and the edge arrow when it is off screen, and make the beacon visible from anywhere in the area; keep light shafts and bubbles, but nothing that blurs the view of Yaarbro or the beacon; hold 60 frames a second on Hard in Safari on the Mac. He tests the new camera on the preview page before it merges.
+
+Claude's calls, building it. The first-person view is gone; this replaces "Underwater, the camera is the swimmer's own point of view" above.
+
+- **Where the camera sits** (`SWIM_CAMERA` in `src/view/swim-camera.ts`): 4.4 m behind the swimmer along the way the view faces and 1.5 m above their middle, looking at a point 2.4 m ahead of them. Both heroes, every pool. The view comes round to their heading a little slower than before (3.2 a second), so a turn reads as a turn.
+- **Blocked** (`pullIn`, `easeOut`): the way from the swimmer to the camera is tried at 16 places for rock, the bed, the surface, an arch's underside and the pool's edge. Where one is in the way the camera stops short of it, at once, and moves back out gently when the way clears. It comes no nearer than half a metre; nearer than three quarters the swimmer is not drawn.
+- **The beacon and the arrow** show whenever a hero is in the water, at the surface too. The beacon's shaft stands seven metres out of the water and its light grows with distance, so it is seen from the far side of a pool; it is still drawn through murk and rock.
+- **Light shafts, motes and bubbles** are kept and turned down (shafts 0.24, 44 bubbles, both fainter), and the beacon is drawn over them.
+- **The stick** is as it was built for the first view: a held direction keeps its meaning while the view turns.
+- **Frames**: nothing new is drawn against the first-person version, and the swimmer is drawn again, as at the surface. A cloud session cannot measure frames a second: the owner checks 60 on Hard with `?fps`.

@@ -54,10 +54,15 @@ export const UNDERWATER_LOOK = {
   /** Light shafts: how far apart, on a grid fixed in the water, and how strongly they show. */
   shaftSpacing: 7,
   shaftsAcross: 5,
-  shaftStrength: 0.13,
+  shaftStrength: 0.24,
   /** Specks: how many, in a box this size round the camera. */
-  specks: 420,
+  specks: 520,
   speckBox: 14,
+  /** Bubbles rising past: how many, in a box this size round the camera, how fast they rise and how big they are. */
+  bubbles: 44,
+  bubbleBox: 12,
+  bubbleRise: 0.7,
+  bubbleSize: 0.13,
 } as const;
 
 /** The surface seen from below: a window of sky overhead, a dim rippled mirror round it, all fading into the murk. */
@@ -127,6 +132,46 @@ const shaftPicture = (): CanvasTexture => {
   return new CanvasTexture(canvas);
 };
 
+/** A mote: a soft round dot. */
+const motePicture = (): CanvasTexture => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 16;
+  canvas.height = 16;
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  const image = context.createImageData(16, 16);
+  for (let y = 0; y < 16; y += 1) {
+    for (let x = 0; x < 16; x += 1) {
+      const far = Math.min(1, Math.hypot(x - 7.5, y - 7.5) / 7.5);
+      const at = (y * 16 + x) * 4;
+      image.data[at] = image.data[at + 1] = image.data[at + 2] = 255;
+      image.data[at + 3] = Math.round(255 * Math.pow(1 - far, 1.5));
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return new CanvasTexture(canvas);
+};
+
+/** A bubble: a bright rim with a clear middle and a glint. */
+const bubblePicture = (): CanvasTexture => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 32;
+  canvas.height = 32;
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  const image = context.createImageData(32, 32);
+  for (let y = 0; y < 32; y += 1) {
+    for (let x = 0; x < 32; x += 1) {
+      const far = Math.hypot(x - 15.5, y - 15.5) / 15.5;
+      const rim = Math.max(0, 1 - Math.abs(far - 0.8) / 0.2);
+      const glint = Math.max(0, 1 - Math.hypot(x - 10, y - 10) / 4);
+      const at = (y * 32 + x) * 4;
+      image.data[at] = image.data[at + 1] = image.data[at + 2] = 255;
+      image.data[at + 3] = far > 1 ? 0 : Math.round(255 * Math.min(1, rim * 0.9 + glint + 0.08));
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return new CanvasTexture(canvas);
+};
+
 /** A whole number from a grid cell, for placing things the same way every time the cell comes round. */
 const cellHash = (i: number, k: number): number => {
   const h = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
@@ -144,6 +189,9 @@ export class UnderwaterView {
   private readonly specks: Points;
   private readonly speckLook: PointsMaterial;
   private readonly speckHome: Float32Array;
+  private readonly bubbles: Points;
+  private readonly bubbleLook: PointsMaterial;
+  private readonly bubbleHome: Float32Array;
   private readonly materials: Material[] = [];
 
   constructor(private readonly waters: readonly Water[], simple: boolean) {
@@ -171,11 +219,24 @@ export class UnderwaterView {
     for (let i = 0; i < count * 3; i += 1) this.speckHome[i] = random() * UNDERWATER_LOOK.speckBox;
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(count * 3), 3));
-    this.speckLook = new PointsMaterial({ color: 0xd8f0e6, size: 0.05, sizeAttenuation: true, transparent: true, opacity: 0.55, depthWrite: false });
+    // Soft round motes, not squares.
+    this.speckLook = new PointsMaterial({ map: motePicture(), color: 0xe6f7ef, size: 0.09, sizeAttenuation: true, transparent: true, opacity: 0.8, depthWrite: false });
     this.materials.push(this.speckLook);
     this.specks = new Points(geometry, this.speckLook);
     this.specks.frustumCulled = false;
     this.group.add(this.specks);
+
+    // Bubbles: rings of light rising past, so up is up and a swimmer's own movement shows.
+    const bubbleCount = simple ? Math.round(UNDERWATER_LOOK.bubbles / 2) : UNDERWATER_LOOK.bubbles;
+    this.bubbleHome = new Float32Array(bubbleCount * 3);
+    for (let i = 0; i < bubbleCount * 3; i += 1) this.bubbleHome[i] = random() * UNDERWATER_LOOK.bubbleBox;
+    const bubbleShape = new BufferGeometry();
+    bubbleShape.setAttribute('position', new BufferAttribute(new Float32Array(bubbleCount * 3), 3));
+    this.bubbleLook = new PointsMaterial({ map: bubblePicture(), color: 0xeafff8, size: UNDERWATER_LOOK.bubbleSize, sizeAttenuation: true, transparent: true, opacity: 0.7, depthWrite: false, fog: false });
+    this.materials.push(this.bubbleLook);
+    this.bubbles = new Points(bubbleShape, this.bubbleLook);
+    this.bubbles.frustumCulled = false;
+    this.group.add(this.bubbles);
     this.group.visible = false;
   }
 
@@ -238,12 +299,28 @@ export class UnderwaterView {
     }
     positions.needsUpdate = true;
     this.speckLook.opacity = 0.55 * share;
+
+    // Bubbles rise through a box that moves with the camera, each wobbling a little, and never above the surface.
+    const tall = UNDERWATER_LOOK.bubbleBox;
+    const rising = this.bubbles.geometry.getAttribute('position') as BufferAttribute;
+    const spots = rising.array as Float32Array;
+    const round = (value: number, middle: number): number => middle - tall / 2 + ((((value - (middle - tall / 2)) % tall) + tall) % tall);
+    for (let i = 0; i < spots.length; i += 3) {
+      spots[i] = round(this.bubbleHome[i] + Math.sin(time * 1.7 + i) * 0.12, camera.x);
+      spots[i + 1] = Math.min(pool.surface - 0.12, round(this.bubbleHome[i + 1] + time * UNDERWATER_LOOK.bubbleRise * (0.7 + (i % 5) * 0.12), camera.y));
+      spots[i + 2] = round(this.bubbleHome[i + 2] + Math.cos(time * 1.3 + i) * 0.12, camera.z);
+    }
+    rising.needsUpdate = true;
+    this.bubbleLook.opacity = 0.45 * share;
   }
 
   dispose(): void {
     this.ceiling.geometry.dispose();
     this.shafts.geometry.dispose();
     this.specks.geometry.dispose();
+    this.bubbles.geometry.dispose();
+    this.bubbleLook.map?.dispose();
+    this.speckLook.map?.dispose();
     this.shaftLook.map?.dispose();
     for (const material of this.materials) material.dispose();
   }

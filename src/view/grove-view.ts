@@ -58,8 +58,11 @@ import { buildLake } from './lake';
 import { Materials, WIND, installMist } from './materials';
 import { seeded } from './noise';
 import { MIST_COLOR } from './pictures';
+import { SwimBeacon } from './swim-beacon';
+import { SWIM_CAMERA, SwimView, easeOut, mixFacing, pullIn } from './swim-camera';
+import { guideArrow, swimTarget, type SwimTarget } from './swim-guide';
 import { UnderwaterView } from './underwater';
-import { UNDERWATER_FOG, WaterView, sightBlocked, underwaterCeiling, underwaterDepth } from './water';
+import { UNDERWATER_FOG, WaterView, insideSolid, sightBlocked, underwaterCeiling, underwaterDepth } from './water';
 import { MIST_FAR, MIST_NEAR, inDetail, inView } from './route';
 import { TIERS, TierChooser, frameRateGoal, isTierName, startingTier, type Tier, type TierName } from './quality';
 import { MIST_BOTTOM, MIST_TOP, animateMushroom, blobShadow, buildSolids, placeMoving, type LevelSolids } from './scenery';
@@ -149,11 +152,12 @@ interface LevelView extends LevelSolids {
 }
 
 /**
- * Underwater: the camera comes in close behind the swimmer and just under the
- * surface, and the fog closes in and turns blue-green. How far back and up it
- * sits, how near and far the fog is, and how quickly the look comes and goes.
+ * Underwater: the camera moves in behind the swimmer and looks where they
+ * are swimming (swim-camera.ts), and the fog closes in and turns
+ * blue-green. How near and far the fog is, and how far under the surface the
+ * camera stays.
  */
-const UNDERWATER = { back: 4.6, up: 0.9, lookAhead: 3, fogNear: 1, fogFar: 19, below: 0.35, ease: 3.5 };
+const UNDERWATER = { fogNear: 1, fogFar: 19, below: 0.35 };
 
 export class GroveView {
   private readonly scene = new Scene();
@@ -199,6 +203,17 @@ export class GroveView {
   private readonly hanger = new Hanger();
   /** How far into the underwater look the picture is, 0 to 1. */
   private under = 0;
+  /** Which way the swimmer's own view looks while the picture is underwater. */
+  private readonly swim = new SwimView();
+  /** How far out along its way from the swimmer the chase camera is, 0 to 1: less than 1 while rock or the surface is in the way. */
+  private chaseOut = 1;
+  /** Where the swimmer is drawn this frame: the underwater view is from their eyes. */
+  private swimmer = { x: 0, y: 0, z: 0, heading: 0 };
+  /** The beacon a swimmer underwater makes for, the solid on the route the hero last stood on, and where the beacon and its arrow are this frame. */
+  private readonly beacon = new SwimBeacon();
+  private routeStood: string | null = null;
+  private beaconDt = 0;
+  private guide: { target: SwimTarget; arrow: ReturnType<typeof guideArrow> } | null = null;
   /** Seconds until the next ring behind a swimmer at the surface, and the next bubbles from one underwater. */
   private nextWake = 0;
   private nextBubbles = 0;
@@ -388,6 +403,9 @@ export class GroveView {
     this.levelView = { ...solids, root, forest, scatter, water, ropes, stones, under, pickups, weeds, fishing, pike, rescue };
     this.swimEvents = [];
     this.under = 0;
+    this.routeStood = null;
+    this.guide = null;
+    this.scene.add(this.beacon.group);
     this.hero = buildHero(heroName, this.assets, this.tier.simple);
     this.scene.add(root, this.hero.root);
     this.lowestGround = Math.min(...level.solids.map((s) => s.top));
@@ -650,7 +668,17 @@ export class GroveView {
     // Camera: follow smoothly, slower up and down so jumps do not shake the view,
     // and never chase a falling hero into the mist.
     // A swimmer underwater is followed down: the camera dips under the surface with it.
-    this.under = Math.max(0, Math.min(1, this.under + (game.swimming && game.under ? dt * UNDERWATER.ease : -dt * UNDERWATER.ease)));
+    const headUnder = game.swimming && game.under;
+    // Going under, the swimmer's view starts from the way the camera faces now, so nothing jumps.
+    if (headUnder && this.under === 0) {
+      this.swim.begin(this.yaw);
+      this.chaseOut = 1;
+    }
+    if (headUnder) this.swim.step(game.facing, Math.hypot(game.vx, game.vz), game.vy, dt);
+    this.beaconDt = dt;
+    this.under = Math.max(0, Math.min(1, this.under + (headUnder ? dt * SWIM_CAMERA.in : -dt * SWIM_CAMERA.out)));
+    this.swimmer = { x, y, z, heading: game.facing };
+    if (game.groundId && level.route.includes(game.groundId)) this.routeStood = game.groundId;
     const followY = this.under > 0 ? y : Math.max(y, this.lowestGround - 0.5);
     // While a boss fight is on, the camera follows a point between the hero and the middle of the arena.
     const fighting = game.boss !== null && bossFighting(game.boss);
@@ -696,7 +724,47 @@ export class GroveView {
 
   /** Which way the camera faces now, in degrees seen from above (0 looks along -z). The stick follows it. */
   get facing(): number {
-    return this.yaw;
+    return this.under > 0 ? mixFacing(this.yaw, this.swim.yaw, this.viewShare()) : this.yaw;
+  }
+
+  /** True while the picture is the chase view behind a swimmer, or on its way in or out (see `StickFrame` in swim-camera.ts). */
+  get swimView(): boolean {
+    return this.under > 0;
+  }
+
+  /**
+   * The chase view, for the browser checks: how far in the picture is (0 to 1), how far the camera is from the
+   * swimmer (metres), how nearly it looks the way they head (1 is dead ahead, -1 back at them), whether they are drawn,
+   * whether the camera is behind them, and whether it is under a pool's surface and clear of every solid.
+   */
+  swimInfo(): { share: number; away: number; ahead: number; heroDrawn: boolean; behind: boolean; inWater: boolean; inRock: boolean } {
+    const at = this.swimmer;
+    const p = this.camera.position;
+    const aim = this.camera.getWorldDirection(new Vector3());
+    const flat = Math.hypot(aim.x, aim.z) || 1;
+    const level = this.level;
+    return {
+      share: this.viewShare(),
+      away: Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z),
+      ahead: (aim.x * Math.sin(at.heading) + aim.z * Math.cos(at.heading)) / flat,
+      heroDrawn: this.hero?.root.visible ?? false,
+      behind: (p.x - at.x) * Math.sin(at.heading) + (p.z - at.z) * Math.cos(at.heading) < 0,
+      inWater: level ? underwaterDepth(level.water, p.x, p.y, p.z) > 0 : false,
+      inRock: level ? insideSolid(level.solids, p.x, p.y, p.z, 0) : false,
+    };
+  }
+
+  /**
+   * The swimmer's guide this frame: where the beacon stands and what it leads to, and the arrow to it when it is off
+   * the screen (where it sits, -1 to 1 each way, and which way it points). Null when the hero is not in the water.
+   */
+  swimGuide(): { target: SwimTarget; arrow: { x: number; y: number; angle: number } | null; beacon: boolean } | null {
+    return this.guide ? { ...this.guide, beacon: this.beacon.info().shown } : null;
+  }
+
+  /** How far the picture is into the swimmer's view, 0 to 1, eased at both ends. */
+  private viewShare(): number {
+    return this.under * this.under * (3 - 2 * this.under);
   }
 
   /** How far to the side of the route's own line the camera and its aim sit: a level whose camera never turns keeps the old lean toward the middle. */
@@ -717,40 +785,93 @@ export class GroveView {
 
   /**
    * The look underwater. While the swimmer's head is under, the camera eases
-   * in close behind it and just under the surface; and whenever the camera is
-   * under a pool's surface the fog closes in and turns blue-green, and shafts
-   * of light come down from above.
+   * in to their eyes and looks where they are swimming; when they come up it
+   * eases back out to the route's view. Whenever the camera is under a pool's
+   * surface the fog closes in and turns blue-green, and shafts of light come
+   * down from above.
    */
   private aimUnderwater(game: Game): void {
     const level = this.level;
     const water = this.levelView?.water;
     if (!level || !water) return;
-    const share = this.under * this.under * (3 - 2 * this.under);
-    const pool = game.water ?? level.water?.find((w) => this.follow.x >= w.minX && this.follow.x <= w.maxX && this.follow.z >= w.minZ && this.follow.z <= w.maxZ);
+    const share = this.viewShare();
+    const at = this.swimmer;
+    const pool = game.water ?? level.water?.find((w) => at.x >= w.minX && at.x <= w.maxX && at.z >= w.minZ && at.z <= w.maxZ);
     if (share > 0 && pool) {
-      const { x, y, z } = this.follow;
-      // Close behind the swimmer, the way the camera faces, and never outside the pool.
-      const ahead = forwardOf(this.yaw);
-      const hold = (value: number, low: number, high: number): number => Math.max(low + 0.3, Math.min(high - 0.3, value));
-      const behindX = hold(x - ahead.x * UNDERWATER.back, pool.minX, pool.maxX);
-      const behind = hold(z - ahead.z * UNDERWATER.back, pool.minZ, pool.maxZ);
-      const close = new Vector3(behindX, Math.min(y + UNDERWATER.up, underwaterCeiling(pool, level.solids, behindX, behind, UNDERWATER.below)), behind);
+      // Behind the swimmer and a little above, the way the view has come round to, looking past them the way they head.
+      const ahead = forwardOf(this.swim.yaw);
+      const pivot = { x: at.x, y: Math.min(at.y + SWIM_CAMERA.pivot, underwaterCeiling(pool, level.solids, at.x, at.z, UNDERWATER.below) - 0.1), z: at.z };
+      const wanted = { x: pivot.x - ahead.x * SWIM_CAMERA.back, y: pivot.y + SWIM_CAMERA.up, z: pivot.z - ahead.z * SWIM_CAMERA.back };
+      // Never in rock, under the bed, over the surface (or an arch's underside) or outside the pool: it pulls in toward the swimmer instead.
+      const blocked = (p: { x: number; y: number; z: number }): boolean =>
+        p.y < pool.floor + SWIM_CAMERA.clear ||
+        p.y > underwaterCeiling(pool, level.solids, p.x, p.z, UNDERWATER.below) ||
+        p.x < pool.minX + SWIM_CAMERA.clear ||
+        p.x > pool.maxX - SWIM_CAMERA.clear ||
+        p.z < pool.minZ + SWIM_CAMERA.clear ||
+        p.z > pool.maxZ - SWIM_CAMERA.clear ||
+        insideSolid(level.solids, p.x, p.y, p.z, SWIM_CAMERA.clear);
+      // The surface is the commonest thing in the way: first the camera comes down under it, then pulls in for what is left.
+      // It comes down under the lowest roof anywhere along its way (the surface, or a tunnel's underside part of the way back).
+      let roof = Infinity;
+      for (let i = 1; i <= SWIM_CAMERA.tries; i += 1) {
+        const t = i / SWIM_CAMERA.tries;
+        roof = Math.min(roof, underwaterCeiling(pool, level.solids, pivot.x + (wanted.x - pivot.x) * t, pivot.z + (wanted.z - pivot.z) * t, UNDERWATER.below));
+      }
+      wanted.y = Math.max(pool.floor + SWIM_CAMERA.clear + 0.05, Math.min(wanted.y, roof - 0.05));
+      // Coming out from under a roof, the way starts no higher than the roof behind allows: the camera stays back in the tunnel and looks out at them.
+      pivot.y = Math.min(pivot.y, roof - 0.05);
+      this.chaseOut = easeOut(this.chaseOut, pullIn(pivot, wanted, blocked), this.beaconDt);
+      const chase = new Vector3(pivot.x + (wanted.x - pivot.x) * this.chaseOut, pivot.y + (wanted.y - pivot.y) * this.chaseOut, pivot.z + (wanted.z - pivot.z) * this.chaseOut);
+      const tilt = Math.tan((this.swim.tilt * Math.PI) / 180);
+      const look = new Vector3(at.x + ahead.x * SWIM_CAMERA.lookAhead, at.y + SWIM_CAMERA.lookUp + tilt * SWIM_CAMERA.lookAhead, at.z + ahead.z * SWIM_CAMERA.lookAhead);
       // On the way in or out, the camera never looks at the swimmer through rock (an arch over the water):
-      // where the spot between the two views cannot see it, it cuts to whichever end can, the nearer first.
-      const swimmer = { x, y: y + 0.5, z };
+      // where the spot between the two views cannot see them, it cuts to whichever end can, the nearer first.
+      const swimmer = { x: at.x, y: at.y + 0.5, z: at.z };
       const above = this.camera.position.clone();
       let spot = share;
-      if (sightBlocked(level.solids, above.clone().lerp(close, share), swimmer)) {
+      if (share < 1 && sightBlocked(level.solids, above.clone().lerp(chase, share), swimmer)) {
         const order = share >= 0.5 ? [1, 0] : [0, 1];
-        spot = order.find((end) => !sightBlocked(level.solids, end === 1 ? close : above, swimmer)) ?? 1;
+        spot = order.find((end) => end === 1 || !sightBlocked(level.solids, above, swimmer)) ?? 1;
       }
-      this.camera.position.copy(above.lerp(close, spot));
-      const look = new Vector3(x * this.lean().look + ahead.x * CAMERA.lookAhead, y + CAMERA.lookUp, z + ahead.z * CAMERA.lookAhead).lerp(
-        new Vector3(x + ahead.x * UNDERWATER.lookAhead, y + 0.4, z + ahead.z * UNDERWATER.lookAhead),
-        spot,
-      );
-      this.camera.lookAt(look);
+      // Which way each view looks, as a facing and a tilt, so the turn between the two goes round the short way and never over the top.
+      const aim = this.camera.getWorldDirection(new Vector3());
+      const toLook = look.clone().sub(chase).normalize();
+      const degrees = (radians: number): number => (radians * 180) / Math.PI;
+      const yaw = mixFacing(degrees(Math.atan2(aim.x, -aim.z)), degrees(Math.atan2(toLook.x, -toLook.z)), spot);
+      const from = degrees(Math.asin(Math.max(-1, Math.min(1, aim.y))));
+      const to = degrees(Math.asin(Math.max(-1, Math.min(1, toLook.y))));
+      const pitch = ((from + (to - from) * spot) * Math.PI) / 180;
+      const way = forwardOf(yaw);
+      this.camera.position.copy(above.lerp(chase, spot));
+      const p = this.camera.position;
+      this.camera.lookAt(p.x + way.x * Math.cos(pitch), p.y + Math.sin(pitch), p.z + way.z * Math.cos(pitch));
+      // Pulled in so near that the picture would be inside the swimmer, they are not drawn.
+      if (this.hero && spot > 0.5 && Math.hypot(p.x - at.x, p.y - (at.y + 0.5), p.z - at.z) < SWIM_CAMERA.hideHero) this.hero.root.visible = false;
     }
+    // The beacon at the next place to make for, and the arrow to it when it is off the screen.
+    // They show whenever a hero is in the water, at the surface as well as under it.
+    const target = pool && game.swimming ? swimTarget(level, this.routeStood, pool, at) : null;
+    this.guide = null;
+    if (target) {
+      this.camera.updateMatrixWorld();
+      const seen = new Vector3(target.x, target.y, target.z).applyMatrix4(this.camera.matrixWorldInverse);
+      const screen = new Vector3(target.x, target.y, target.z).project(this.camera);
+      this.guide = { target, arrow: guideArrow({ x: seen.x, y: seen.y, ahead: -seen.z }, screen) };
+    }
+    // Where the swimmer is in front of the beacon on the screen, it goes faint: nothing covers them.
+    let behindHero = false;
+    if (target && this.hero?.root.visible) {
+      const body = new Vector3(at.x, at.y + 0.5, at.z);
+      const edge = body.clone().add(new Vector3(0, 0.9, 0)).project(this.camera);
+      const far = Math.hypot(target.x - this.camera.position.x, target.y - this.camera.position.y, target.z - this.camera.position.z);
+      const near = body.distanceTo(this.camera.position);
+      const on = body.project(this.camera);
+      const mark = new Vector3(target.x, target.y, target.z).project(this.camera);
+      const reach = Math.hypot(edge.x - on.x, edge.y - on.y);
+      behindHero = far > near && mark.z < 1 && Math.hypot(mark.x - on.x, mark.y - on.y) < reach;
+    }
+    this.beacon.update(target, this.camera.position, pool?.floor ?? 0, pool?.surface ?? 0, WIND.time.value, this.beaconDt, behindHero);
     const p = this.camera.position;
     const depth = underwaterDepth(level.water, p.x, p.y, p.z);
     const below = Math.min(1, depth / 0.15);
