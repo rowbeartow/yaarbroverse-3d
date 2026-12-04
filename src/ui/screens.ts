@@ -381,7 +381,10 @@ export class Screens {
     this.boss.hidden = boss === null;
     // The fishing line's bar and its warning stand above a boss's bar, not under it (the monster pike's tug of war).
     el('#line').classList.toggle('over-boss', boss !== null);
-    if (!boss) return;
+    if (!boss) {
+      this.liftMessage();
+      return;
+    }
     // While a hit would count, a boss with a call says so beside its name (the monster pike: "Hit it now!").
     this.bossName.textContent = boss.open && boss.call ? `${boss.name}: ${boss.call}` : boss.name;
     this.bossHealth.innerHTML = Array.from({ length: boss.of }, (_, i) => `<span class="${i < boss.health ? 'full' : ''}"></span>`).join('');
@@ -390,6 +393,8 @@ export class Screens {
     this.boss.dataset.of = String(boss.of);
     this.boss.classList.toggle('open', boss.open);
     this.boss.classList.toggle('calling', boss.open && Boolean(boss.call));
+    // The bar is as tall as it will be now: a message showing moves clear of it.
+    this.liftMessage();
     if (hit) {
       this.boss.classList.remove('hit');
       void this.boss.offsetWidth;
@@ -409,9 +414,25 @@ export class Screens {
     this.swimArrow.style.setProperty('--turn', `${-arrow.angle}rad`);
   }
 
+  /**
+   * A message never lies under a boss's health bar: both stand at the bottom
+   * middle of the screen, so while the bar is up the message stands clear
+   * above it, however tall the bar is on this screen.
+   */
+  private liftMessage(): void {
+    const holder = this.message.offsetParent;
+    if (this.boss.hidden || !holder) {
+      this.message.style.bottom = '';
+      return;
+    }
+    const clear = holder.getBoundingClientRect().bottom - this.boss.getBoundingClientRect().top;
+    this.message.style.bottom = `${Math.round(clear + 10)}px`;
+  }
+
   /** Shows a short line near the top for a few seconds. */
   say(text: string, seconds = 3.5): void {
     this.message.textContent = text;
+    this.liftMessage();
     this.message.classList.add('show');
     window.clearTimeout(this.messageTimer);
     this.messageTimer = window.setTimeout(() => this.message.classList.remove('show'), seconds * 1000);
