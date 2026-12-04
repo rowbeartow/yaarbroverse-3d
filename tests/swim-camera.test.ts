@@ -1,9 +1,9 @@
-// The swimmer's point of view underwater, and the stick that follows it
+// The chase camera behind a swimmer underwater, and the stick that follows it
 // (src/view/swim-camera.ts).
 
 import { describe, expect, it } from 'vitest';
 import { forwardOf, stickToLevel, wrapDegrees } from '../src/view/route-camera';
-import { SWIM_CAMERA, StickFrame, SwimView, headingToFacing, mixFacing, tiltFor } from '../src/view/swim-camera';
+import { SWIM_CAMERA, StickFrame, SwimView, easeOut, headingToFacing, mixFacing, pullIn, tiltFor } from '../src/view/swim-camera';
 
 const IDLE = { moveX: 0, moveZ: 0, jump: false, jumpPressed: false, move: false, movePressed: false };
 
@@ -54,6 +54,46 @@ describe('the swimmer\'s view underwater', () => {
     expect(mixFacing(0, 90, 1)).toBe(90);
     expect(mixFacing(170, -170, 0.5)).toBeCloseTo(-180, 6);
     expect(Math.abs(mixFacing(10, -10, 0.5))).toBeCloseTo(0, 6);
+  });
+});
+
+describe('the chase camera keeps out of rock', () => {
+  const from = { x: 0, y: 0, z: 0 };
+  const to = { x: 0, y: 1.5, z: 4.4 };
+  const long = Math.hypot(1.5, 4.4);
+
+  it('goes the whole way when nothing is in it', () => {
+    expect(pullIn(from, to, () => false)).toBe(1);
+  });
+
+  it('stops short of a wall behind the swimmer, with a cushion, and never inside it', () => {
+    // A wall across the way from z = 2.
+    const wall = (p: { z: number }): boolean => p.z >= 2;
+    const share = pullIn(from, to, wall);
+    expect(share).toBeLessThan(2 / 4.4);
+    expect(share).toBeGreaterThan(0.2);
+    expect(wall({ z: to.z * share })).toBe(false);
+  });
+
+  it('stops under a roof: the surface, or the underside of a tunnel', () => {
+    const roof = (p: { y: number }): boolean => p.y > 0.6;
+    const share = pullIn(from, to, roof);
+    expect(to.y * share).toBeLessThanOrEqual(0.6);
+  });
+
+  it('hard against rock, it still stands a little off the swimmer', () => {
+    const share = pullIn(from, to, () => true);
+    expect(share * long).toBeCloseTo(SWIM_CAMERA.closest, 6);
+  });
+
+  it('pulls in at once and moves back out gently', () => {
+    expect(easeOut(1, 0.3, 1 / 60)).toBe(0.3);
+    const back = easeOut(0.3, 1, 1 / 60);
+    expect(back).toBeGreaterThan(0.3);
+    expect(back).toBeLessThan(0.4);
+    let out = 0.3;
+    for (let i = 0; i < 180; i += 1) out = easeOut(out, 1, 1 / 60);
+    expect(out).toBeGreaterThan(0.99);
   });
 });
 

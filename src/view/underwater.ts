@@ -54,15 +54,15 @@ export const UNDERWATER_LOOK = {
   /** Light shafts: how far apart, on a grid fixed in the water, and how strongly they show. */
   shaftSpacing: 7,
   shaftsAcross: 5,
-  shaftStrength: 0.3,
+  shaftStrength: 0.24,
   /** Specks: how many, in a box this size round the camera. */
   specks: 520,
   speckBox: 14,
   /** Bubbles rising past: how many, in a box this size round the camera, how fast they rise and how big they are. */
-  bubbles: 70,
+  bubbles: 44,
   bubbleBox: 12,
   bubbleRise: 0.7,
-  bubbleSize: 0.16,
+  bubbleSize: 0.13,
 } as const;
 
 /** The surface seen from below: a window of sky overhead, a dim rippled mirror round it, all fading into the murk. */
@@ -298,7 +298,7 @@ export class UnderwaterView {
       array[i + 2] = z;
     }
     positions.needsUpdate = true;
-    this.speckLook.opacity = 0.8 * share;
+    this.speckLook.opacity = 0.55 * share;
 
     // Bubbles rise through a box that moves with the camera, each wobbling a little, and never above the surface.
     const tall = UNDERWATER_LOOK.bubbleBox;
@@ -311,7 +311,7 @@ export class UnderwaterView {
       spots[i + 2] = round(this.bubbleHome[i + 2] + Math.cos(time * 1.3 + i) * 0.12, camera.z);
     }
     rising.needsUpdate = true;
-    this.bubbleLook.opacity = 0.7 * share;
+    this.bubbleLook.opacity = 0.45 * share;
   }
 
   dispose(): void {

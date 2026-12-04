@@ -947,3 +947,16 @@ Claude's calls, building them:
 - **Light shafts** were there but faint: more than twice as strong now (`shaftStrength` 0.13 to 0.3 in `src/view/underwater.ts`). **Specks** are bigger, brighter and more (520), and **bubbles** (70, with a bright rim) rise past the camera. All stay fixed in the water, so they stream past a swimmer who moves.
 - **What it costs to draw**: four small draws more underwater (the beacon's three, the bubbles' one).
 - **The preview page** has "The pike on the line, about to thrash": the test bot hooks the pike in an instant and hands the rod over at the first warning (`pilot` may now return null to hand a step to the player).
+
+## 2026-12-04: Underwater, a chase camera in place of the swimmer's own eyes
+
+The owner's words, after trying the swimmer's-eye view with its cues: do not merge. First person still makes it almost impossible to tell where to swim. Rework it: a third-person chase camera behind and slightly above Yaarbro, so his body and which way he is facing can be seen; the camera follows his heading smoothly, with no clipping into walls, rocks or the surface (pull in when blocked); keep the gold beacon at the next goal and the edge arrow when it is off screen, and make the beacon visible from anywhere in the area; keep light shafts and bubbles, but nothing that blurs the view of Yaarbro or the beacon; hold 60 frames a second on Hard in Safari on the Mac. He tests the new camera on the preview page before it merges.
+
+Claude's calls, building it. The first-person view is gone; this replaces "Underwater, the camera is the swimmer's own point of view" above.
+
+- **Where the camera sits** (`SWIM_CAMERA` in `src/view/swim-camera.ts`): 4.4 m behind the swimmer along the way the view faces and 1.5 m above their middle, looking at a point 2.4 m ahead of them. Both heroes, every pool. The view comes round to their heading a little slower than before (3.2 a second), so a turn reads as a turn.
+- **Blocked** (`pullIn`, `easeOut`): the way from the swimmer to the camera is tried at 16 places for rock, the bed, the surface, an arch's underside and the pool's edge. Where one is in the way the camera stops short of it, at once, and moves back out gently when the way clears. It comes no nearer than half a metre; nearer than three quarters the swimmer is not drawn.
+- **The beacon and the arrow** show whenever a hero is in the water, at the surface too. The beacon's shaft stands seven metres out of the water and its light grows with distance, so it is seen from the far side of a pool; it is still drawn through murk and rock.
+- **Light shafts, motes and bubbles** are kept and turned down (shafts 0.24, 44 bubbles, both fainter), and the beacon is drawn over them.
+- **The stick** is as it was built for the first view: a held direction keeps its meaning while the view turns.
+- **Frames**: nothing new is drawn against the first-person version, and the swimmer is drawn again, as at the surface. A cloud session cannot measure frames a second: the owner checks 60 on Hard with `?fps`.

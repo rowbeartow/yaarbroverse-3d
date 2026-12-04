@@ -1,32 +1,71 @@
-// The camera underwater: the swimmer's own point of view. While a hero's head
-// is under, the picture moves in to their eyes and looks where they are
-// swimming, whichever way the route's camera faces; when they come up it eases
-// back out to the route's view. The stick follows the picture without ever
+// The camera underwater: a chase camera. While a hero's head is under, the
+// picture moves in behind and a little above them and looks the way they are
+// swimming, whichever way the route's camera faces, so their body and their
+// heading are always in view; when they come up it eases back out to the
+// route's view. Where rock, the bed or the surface stands in the way, it
+// pulls in toward the swimmer. The stick follows the picture without ever
 // turning a held direction round. No 3D code here, so it is tested.
 
 import type { Input } from '../game/game';
 import { wrapDegrees } from './route-camera';
 
 export const SWIM_CAMERA = {
-  /** The eyes: this far above the swimmer's place in the rules, and this far ahead of it, so their own head is behind the picture. */
-  eye: 0.55,
-  ahead: 0.45,
+  /** Where the camera sits: this far behind the swimmer, the way they head, and this far above the point it turns about. */
+  back: 4.4,
+  up: 1.5,
+  /** The point it turns about: this far above the swimmer's place in the rules (their middle). */
+  pivot: 0.55,
+  /** Where it looks: this far ahead of the swimmer, and this far above their place. */
+  lookAhead: 2.4,
+  lookUp: 0.7,
   /** How quickly the view comes in when the head goes under, and goes back out when it comes up (shares a second). */
   in: 2.4,
   out: 1.7,
   /** How quickly the view comes round to the way the swimmer heads: it closes this share of what is left each second, roughly. */
-  turn: 4.5,
+  turn: 3.2,
   /** Looking up or down with the swim: how much of the climb or dive shows, the most it tilts (degrees), and how quickly it gets there. */
-  tilt: 0.7,
-  maxTilt: 32,
+  tilt: 0.55,
+  maxTilt: 24,
   tiltEase: 4,
-  /** The swimmer is not drawn once the view is this far in: the picture is inside their head. */
-  hideHero: 0.55,
+  /** Blocked, it comes no nearer the swimmer than this; nearer than `hideHero` they are not drawn, as the picture would be inside them. */
+  closest: 0.5,
+  hideHero: 0.75,
+  /** It stays this far clear of rock, and keeps this share of the clear way as a cushion. */
+  clear: 0.3,
+  cushion: 0.9,
+  /** How many places along the way from the swimmer to the camera are tried for rock. */
+  tries: 16,
+  /** How quickly it moves back out once the way is clear again (shares a second). Pulling in is at once. */
+  ease: 3,
   /** A stick pushed less than this is at rest. */
   rest: 0.2,
   /** A held stick that swings further than this (degrees) is a new direction. */
   swing: 35,
 };
+
+type Spot = { x: number; y: number; z: number };
+
+/**
+ * How far along the way from the swimmer (`from`) to where the camera wants
+ * to be (`to`) the camera may go, 0 to 1: the whole way when nothing is in
+ * it, or short of the first place `blocked` says is rock (or out of the
+ * water), with a cushion. Never nearer the swimmer than `SWIM_CAMERA.closest`.
+ */
+export const pullIn = (from: Spot, to: Spot, blocked: (at: Spot) => boolean): number => {
+  const long = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+  if (long < 1e-6) return 1;
+  const least = Math.min(1, SWIM_CAMERA.closest / long);
+  for (let i = 1; i <= SWIM_CAMERA.tries; i += 1) {
+    const t = i / SWIM_CAMERA.tries;
+    if (blocked({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t })) {
+      return Math.max(least, ((i - 1) / SWIM_CAMERA.tries) * SWIM_CAMERA.cushion);
+    }
+  }
+  return 1;
+};
+
+/** How far out the camera is a moment later: in at once when the way is blocked, back out gently when it clears. Both are shares of the whole way. */
+export const easeOut = (now: number, allowed: number, dt: number): number => (allowed <= now ? allowed : now + (allowed - now) * (1 - Math.exp(-SWIM_CAMERA.ease * dt)));
 
 /** The rules' heading for a hero (radians, 0 along +z) as a camera facing (degrees, 0 looks along -z). */
 export const headingToFacing = (heading: number): number => wrapDegrees(180 - (heading * 180) / Math.PI);

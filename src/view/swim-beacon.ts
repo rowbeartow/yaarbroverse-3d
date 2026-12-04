@@ -1,8 +1,8 @@
 // The beacon a swimmer underwater makes for (where it stands is
 // swim-guide.ts): a gold light with a soft halo and a shaft of light through
 // it from the lake bed to the surface. It shows through the murk and through
-// rock, so it can always be found, and it is drawn only while the picture is
-// the swimmer's own view. Looks only. Three small draws while it shows.
+// rock, from anywhere in the pool, so it can always be found, and it is drawn
+// whenever a hero is in the water. Looks only. Three small draws while it shows.
 
 import { AdditiveBlending, CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SphereGeometry, Sprite, SpriteMaterial, type Vector3 } from 'three';
 import type { SwimTarget } from './swim-guide';
@@ -54,23 +54,23 @@ export class SwimBeacon {
 
   /**
    * Stands it at `target`, or fades it out with none. `camera` is where the
-   * picture is taken from, `floor` and `surface` the pool's, `share` how far
-   * the picture is into the swimmer's view.
+   * picture is taken from, `floor` and `surface` the pool's.
    */
-  update(target: SwimTarget | null, camera: Vector3, floor: number, surface: number, share: number, time: number, dt: number): void {
-    this.shown += ((target && share > 0.5 ? 1 : 0) - this.shown) * (1 - Math.exp(-6 * dt));
+  update(target: SwimTarget | null, camera: Vector3, floor: number, surface: number, time: number, dt: number): void {
+    this.shown += ((target ? 1 : 0) - this.shown) * (1 - Math.exp(-6 * dt));
     this.group.visible = this.shown > 0.02 && target !== null;
     if (!this.group.visible || !target) return;
     const far = Math.hypot(target.x - camera.x, target.y - camera.y, target.z - camera.z);
     const beat = 0.5 + 0.5 * Math.sin(time * 4.5);
     // Never smaller on the screen than a far-off lamp, never bigger than a beach ball up close.
-    const size = Math.max(0.28, Math.min(1.1, far * 0.03)) * (1 + 0.15 * beat);
+    const size = Math.max(0.28, Math.min(2.4, far * 0.035)) * (1 + 0.15 * beat);
     this.orb.position.set(target.x, target.y, target.z);
     this.orb.scale.setScalar(size);
     this.halo.position.copy(this.orb.position);
     this.halo.scale.setScalar(size * (5 + beat));
     // The shaft: from the bed to the surface through the beacon, turned to face the camera.
-    const tall = surface - floor;
+    // It stands well up out of the water too, so it shows from the surface and from the far side of the pool.
+    const tall = surface - floor + 7;
     this.shaft.position.set(target.x, floor + tall / 2, target.z);
     this.shaft.scale.set(Math.max(0.8, size * 2.2), tall, 1);
     this.shaft.rotation.y = Math.atan2(camera.x - target.x, camera.z - target.z);

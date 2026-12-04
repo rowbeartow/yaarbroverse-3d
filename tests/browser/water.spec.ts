@@ -54,11 +54,14 @@ interface SwimView {
   away: number;
   ahead: number;
   heroDrawn: boolean;
+  behind: boolean;
+  inWater: boolean;
+  inRock: boolean;
 }
 
 const swimView = (page: Page): Promise<SwimView> => page.evaluate(() => (window as unknown as { __grove: { swimView: SwimView } }).__grove.swimView);
 
-test('underwater the picture is the swimmer\'s own view, looking where they head, and it pulls back out when they come up', async ({ page }) => {
+test('underwater the camera is behind the swimmer, looking where they head with them in the picture, and it pulls back out when they come up', async ({ page }) => {
   const problems = await open(page, 'level=sandbox');
   await play(page, 'Yaarbro', 'easy');
   // From above: the camera is well back from the hero, who is drawn.
@@ -72,17 +75,52 @@ test('underwater the picture is the swimmer\'s own view, looking where they head
     Object.assign(game, { y: pool.floor + 0.3, vy: 0, facing: 0 });
   });
   await expect.poll(async () => (await swimView(page)).share).toBeGreaterThan(0.99);
-  // The camera is at their eyes, looks the way they head, and they are not drawn in front of it.
-  await expect.poll(async () => (await swimView(page)).ahead).toBeGreaterThan(0.95);
+  // The camera has come round behind them: it looks the way they head, from a few metres back, with them drawn in front of it.
+  await expect.poll(async () => (await swimView(page)).ahead).toBeGreaterThan(0.9);
   const under = await swimView(page);
-  expect(under.away).toBeLessThan(1.2);
-  expect(under.heroDrawn).toBe(false);
+  expect(under.away).toBeGreaterThan(0.4);
+  expect(under.away).toBeLessThan(5.5);
+  expect(under.behind).toBe(true);
+  expect(under.inWater).toBe(true);
+  expect(under.inRock).toBe(false);
   // Back up (the swimmer drifts up on its own): the picture is the route's view again, with the hero in it.
   await expect.poll(async () => (await swimView(page)).share, { timeout: 60_000 }).toBe(0);
   await frames(page, 2);
   const up = await swimView(page);
   expect(up.heroDrawn).toBe(true);
   expect(up.away).toBeGreaterThan(5);
+  expect(problems).toEqual([]);
+});
+
+test('in the Rock Tunnel the chase camera stays under the roof and out of the rock, the whole way through', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await open(page, 'level=cocolalla');
+  await play(page, 'Yaarbro', 'easy');
+  await standOn(page, 'reed-bar');
+  await frames(page, 3);
+  // Held at places along the tunnel, heading through it.
+  for (const along of [-1.3, -0.6, 0, 0.6, 1.3]) {
+    await page.evaluate((share) => {
+      const { game } = (window as unknown as { __grove: { game: any } }).__grove;
+      const find = (id: string) => game.level.solids.find((s: { id: string }) => s.id === id);
+      const rock = find('rock-tunnel');
+      const side = Math.sign(find('cove-beach').x - rock.x);
+      const x = rock.x + side * rock.halfX * share;
+      const hold = (): void => {
+        Object.assign(game, { x, z: rock.z, y: rock.bottom - 1.2, vx: 0, vy: 0, vz: 0, facing: Math.atan2(side, 0), grounded: false, groundId: null, breath: 99 });
+      };
+      hold();
+      const w = window as unknown as { __held?: number };
+      if (w.__held) clearInterval(w.__held);
+      w.__held = window.setInterval(hold, 16);
+    }, along);
+    await expect.poll(async () => (await swimView(page)).share, { timeout: 60_000 }).toBeGreaterThan(0.99);
+    await frames(page, 8);
+    const view = await swimView(page);
+    expect(view.inRock, `in the rock at ${along}`).toBe(false);
+    expect(view.inWater, `out of the water at ${along}`).toBe(true);
+    expect(view.ahead, `looking ahead at ${along}`).toBeGreaterThan(0.9);
+  }
   expect(problems).toEqual([]);
 });
 
