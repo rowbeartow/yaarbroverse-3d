@@ -859,7 +859,19 @@ export class GroveView {
       const screen = new Vector3(target.x, target.y, target.z).project(this.camera);
       this.guide = { target, arrow: guideArrow({ x: seen.x, y: seen.y, ahead: -seen.z }, screen) };
     }
-    this.beacon.update(target, this.camera.position, pool?.floor ?? 0, pool?.surface ?? 0, WIND.time.value, this.beaconDt);
+    // Where the swimmer is in front of the beacon on the screen, it goes faint: nothing covers them.
+    let behindHero = false;
+    if (target && this.hero?.root.visible) {
+      const body = new Vector3(at.x, at.y + 0.5, at.z);
+      const edge = body.clone().add(new Vector3(0, 0.9, 0)).project(this.camera);
+      const far = Math.hypot(target.x - this.camera.position.x, target.y - this.camera.position.y, target.z - this.camera.position.z);
+      const near = body.distanceTo(this.camera.position);
+      const on = body.project(this.camera);
+      const mark = new Vector3(target.x, target.y, target.z).project(this.camera);
+      const reach = Math.hypot(edge.x - on.x, edge.y - on.y);
+      behindHero = far > near && mark.z < 1 && Math.hypot(mark.x - on.x, mark.y - on.y) < reach;
+    }
+    this.beacon.update(target, this.camera.position, pool?.floor ?? 0, pool?.surface ?? 0, WIND.time.value, this.beaconDt, behindHero);
     const p = this.camera.position;
     const depth = underwaterDepth(level.water, p.x, p.y, p.z);
     const below = Math.min(1, depth / 0.15);

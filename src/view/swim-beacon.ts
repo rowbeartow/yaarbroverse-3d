@@ -35,8 +35,9 @@ export class SwimBeacon {
   private readonly halo: Sprite;
   private readonly shaft: Mesh;
   private readonly glow = glowPicture();
-  /** How far in it has faded, 0 to 1. */
+  /** How far in it has faded, 0 to 1; and how far it has stood down because the swimmer is in front of it, 0 to 1. */
   private shown = 0;
+  private aside = 0;
 
   constructor() {
     // Through murk and rock alike: no fog, and drawn over whatever stands in front.
@@ -54,9 +55,12 @@ export class SwimBeacon {
 
   /**
    * Stands it at `target`, or fades it out with none. `camera` is where the
-   * picture is taken from, `floor` and `surface` the pool's.
+   * picture is taken from, `floor` and `surface` the pool's. `behindHero`: the
+   * swimmer is in front of it on the screen, so it goes faint and leaves them
+   * plain to see; its shaft still marks the place.
    */
-  update(target: SwimTarget | null, camera: Vector3, floor: number, surface: number, time: number, dt: number): void {
+  update(target: SwimTarget | null, camera: Vector3, floor: number, surface: number, time: number, dt: number, behindHero = false): void {
+    this.aside += ((behindHero ? 1 : 0) - this.aside) * (1 - Math.exp(-8 * dt));
     this.shown += ((target ? 1 : 0) - this.shown) * (1 - Math.exp(-6 * dt));
     this.group.visible = this.shown > 0.02 && target !== null;
     if (!this.group.visible || !target) return;
@@ -74,15 +78,16 @@ export class SwimBeacon {
     this.shaft.position.set(target.x, floor + tall / 2, target.z);
     this.shaft.scale.set(Math.max(0.8, size * 2.2), tall, 1);
     this.shaft.rotation.y = Math.atan2(camera.x - target.x, camera.z - target.z);
-    (this.orb.material as MeshBasicMaterial).opacity = this.shown;
-    (this.halo.material as SpriteMaterial).opacity = this.shown * (0.75 + 0.25 * beat);
-    (this.shaft.material as MeshBasicMaterial).opacity = this.shown * 0.5;
+    const plain = 1 - 0.88 * this.aside;
+    (this.orb.material as MeshBasicMaterial).opacity = this.shown * plain;
+    (this.halo.material as SpriteMaterial).opacity = this.shown * (0.75 + 0.25 * beat) * plain;
+    (this.shaft.material as MeshBasicMaterial).opacity = this.shown * (0.5 - 0.25 * this.aside);
   }
 
   /** What is on screen, for the browser checks. */
-  info(): { shown: boolean; x: number; y: number; z: number } {
+  info(): { shown: boolean; aside: boolean; x: number; y: number; z: number } {
     const { x, y, z } = this.orb.position;
-    return { shown: this.group.visible, x, y, z };
+    return { shown: this.group.visible, aside: this.aside > 0.5, x, y, z };
   }
 
   dispose(): void {
