@@ -944,6 +944,10 @@ The owner's words, after playing the preview page on the Mac in Safari: "Pike si
 
 The owner's ask: fix the game messages that draw under a boss's health bar, with a preview before merge. Both stood at the bottom middle of the screen. While a boss's bar is up, a message now stands clear above it, measured from the bar as it is on that screen (`liftMessage` in `src/ui/screens.ts`); with no bar it is where it always was. It covers the marmot chief, the practice boss and the monster pike. While the fishing line's bar is up no message shows, as before. `tests/browser/boss.spec.ts` and `tests/browser/pike.spec.ts` hold the message clear of the bar.
 
+## 2026-12-04: The owner's OK on the leap and on the message fix
+
+The owner's words, after trying both: "Pike leap: great. Open a PR, merge it once checks pass." and "Message above the boss health bar: great. Merge it." The leap, with the line at the pike's mouth, merges as built. The message fix is merged (pull request 106).
+
 ## 2026-12-02: Underwater, the camera is the swimmer's own point of view
 
 The owner's words, from his playtest: when Yaarbro swims underwater, switch the camera to his point of view, looking where he is swimming. In the crocodile swim the camera ended up in front of him: he saw his face and swam toward the camera with no sense of where to go. It must switch back smoothly when he surfaces. He sees a preview before it merges.
