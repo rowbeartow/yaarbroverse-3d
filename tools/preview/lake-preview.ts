@@ -197,7 +197,7 @@ note.textContent = watching
   : place.id === 'thrash'
     ? 'The test bot has hooked the monster pike for you and it is about to thrash. Let go of X (or the round button) while it thrashes, then hold X to reel while it is calm. Every thrash it leaps. If the line snaps, the place starts again at the next warning. On Easy the line cannot snap.'
   : place.id === 'dive'
-    ? 'Swim out and hold X (or the round button) to dive. Underwater you see through the swimmer\'s eyes: push up on the arrows (or the stick) to swim the way you are looking, left and right to turn. A gold beacon marks where to go, and a gold arrow at the edge of the screen points to it when it is out of view. Space swims up. For the tunnel, pick "The Rock Tunnel" and "Play it yourself".'
+    ? 'Swim out and hold X (or the round button) to dive. Underwater the camera comes in behind the swimmer: push up on the arrows (or the stick) to swim the way he is facing, left and right to turn. A gold beacon marks where to go, and a gold arrow at the edge of the screen points to it when it is out of view. Space swims up. For the tunnel, pick "The Rock Tunnel" and "Play it yourself".'
     : place.id === 'pike-water'
       ? 'You are on the floating log and the pike is circling. When it glows gold with an arrow over it, a hit counts: jump on it, roll into it or pounce. Try hitting it at the wrong moment too, to see and hear a hit bounce off. On Hard it only opens once it lies still.'
       : place.id === 'fishing'
