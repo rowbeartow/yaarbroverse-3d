@@ -917,3 +917,7 @@ Claude's calls, building it:
 ## 2026-12-02: The owner's OK on the pike's signals
 
 The owner's words, after playing the preview page on the Mac in Safari: "Pike signals: looks fine. Sounds: OK." The look, the two recordings (`pike-open.wav`, `pike-shrug.wav`) and the words merge as built.
+
+## 2026-12-02: Messages stand above a boss's health bar
+
+The owner's ask: fix the game messages that draw under a boss's health bar, with a preview before merge. Both stood at the bottom middle of the screen. While a boss's bar is up, a message now stands clear above it, measured from the bar as it is on that screen (`liftMessage` in `src/ui/screens.ts`); with no bar it is where it always was. It covers the marmot chief, the practice boss and the monster pike. While the fishing line's bar is up no message shows, as before. `tests/browser/boss.spec.ts` and `tests/browser/pike.spec.ts` hold the message clear of the bar.

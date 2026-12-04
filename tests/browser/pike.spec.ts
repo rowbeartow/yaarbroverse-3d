@@ -142,12 +142,17 @@ test('beside the log its jaws open, a landing on it while it lies spent takes a 
   const drop = (): Promise<void> =>
     page.evaluate(() => {
       const { game } = (window as unknown as Grove).__grove;
-      Object.assign(game.pike, { phase: 'rest', timer: 0 });
+      // Lying spent at the surface, wherever it had got to since the last hit.
+      Object.assign(game.pike, { phase: 'rest', timer: 0, y: game.pike.spot.surface + 0.05 });
       Object.assign(game, { x: game.pike.x, z: game.pike.z, y: game.pike.y + 1.6, vx: 0, vy: -3, vz: 0, grounded: false, groundId: null, swimming: false });
     });
   await drop();
   await expect.poll(async () => (await pike(page)).health, { timeout: 30_000 }).toBe(1);
   await expect(page.locator('#message')).toContainText('1 more to go');
+  // What the game says stands clear above the pike's health bar.
+  const said = (await page.locator('#message').boundingBox())!;
+  const bar = (await page.locator('#boss').boundingBox())!;
+  expect(said.y + said.height).toBeLessThanOrEqual(bar.y);
   expect(await leafShown(page)).toBe(false);
   await drop();
   await expect.poll(async () => (await pike(page)).phase, { timeout: 30_000 }).toBe('beaten');
@@ -182,15 +187,27 @@ test('it shows and sounds when a hit would count, and a hit at any other moment 
     Object.assign(game.pike, { phase: 'circling', timer: 0, waited: 0, health: 3 });
   });
   await standOn(page, 'pike-log');
-  // Jaws open. On Hard no hit counts yet, and nothing says one would.
-  await expect.poll(async () => (await pike(page)).phase, { timeout: 120_000 }).toBe('gape');
+  // Jaws open, and held open: on a slow machine the moment is over between two looks, and the bite that follows would end the fight.
+  await page.waitForFunction(
+    () => {
+      const { game } = (window as unknown as Grove).__grove;
+      game.protectedFor = 99;
+      if (game.pike.phase !== 'gape') return false;
+      game.pike.timer = -60;
+      return true;
+    },
+    null,
+    { polling: 'raf', timeout: 120_000 },
+  );
+  // On Hard no hit counts yet, and nothing says one would.
+  await expect.poll(async () => (await pike(page)).phase).toBe('gape');
   expect((await pike(page)).open).toBe(false);
   await expect(page.locator('#boss-name')).toHaveText('The Monster Pike');
   await expect(page.locator('#boss')).not.toHaveClass(/calling/);
   // A landing on it now bounces off: it is shown, said and heard, and takes nothing.
   await page.evaluate(() => {
     const { game } = (window as unknown as Grove).__grove;
-    Object.assign(game.pike, { phase: 'gape', timer: 0 });
+    Object.assign(game.pike, { phase: 'gape', timer: -60 });
     Object.assign(game, { x: game.pike.x, z: game.pike.z, y: game.pike.y + 1.6, vx: 0, vy: -3, vz: 0, grounded: false, groundId: null, swimming: false, protectedFor: 99 });
   });
   await expect.poll(async () => (await pike(page)).shrugging, { timeout: 30_000 }).toBe(true);
