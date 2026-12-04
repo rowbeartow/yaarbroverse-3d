@@ -1,6 +1,6 @@
 # Session handoff
 
-Last updated: 2026-12-02. **The owner played the live site on the Mac and sent fixes** (`docs/decisions.md`, the entries of 2026-12-02). Two are merged and live; three wait for his OK on a preview. Milestone eleven, part two is otherwise where it was: the pike fight and the rescue are live; Walblum's kick, Claw Slash and the new sounds wait for his OK on their pages. Everything under "The record" is as earlier sessions wrote it.
+Last updated: 2026-12-02. **The owner played the live site on the Mac and sent fixes** (`docs/decisions.md`, the entries of 2026-12-02). Three are merged and live; three more wait for his OK on a preview. Milestone eleven, part two is otherwise where it was: the pike fight and the rescue are live; Walblum's kick, Claw Slash and the new sounds wait for his OK on their pages. Everything under "The record" is as earlier sessions wrote it.
 
 ## First: the owner's playtest of 2026-12-02
 
@@ -9,13 +9,17 @@ Last updated: 2026-12-02. **The owner played the live site on the Mac and sent f
 - **The blurry picture.** It was the automatic quality drop: with `?quality=high&fps` his Mac held 60 to 61 the whole run. The game is now slow to drop a tier and climbs back (`TierChooser` and `CHOOSING` in `src/view/quality.ts`). **Still his to check:** play with `?fps` and no `quality=` and see that it stays on high.
 - **The controls list** on the level card and the pause screen reads on one or two lines a row, and `tests/browser/controls.spec.ts` measures it so it cannot break again.
 
-**Waiting for his OK, each on its own pull request, both drafts. Merge neither before he says so.** One preview page shows both (the game itself, opening hands on): https://claude.ai/artifact/E1YES8egryVkuzKfwPPPnB . It is built from the branch `claude/backup-both`, which holds the two together: build the page from that branch if it has to be made again (`node tools/preview/lake.mjs <folder>`).
+**Merged and live since (pull request 104), with his OK on the look and both sounds:** the monster pike shows and sounds when a hit counts, and when one bounces off. The rules report a roll or pounce that touched it and did not count (`glanced`); nothing in the fight changed.
 
-- **Pull request 103, branch `claude/backup-underwater-view`: underwater, the camera is the swimmer's own point of view** (`src/view/swim-camera.ts`). A held stick keeps its direction while the view turns; a new push follows the picture.
-- **The monster pike shows and sounds when a hit counts, and when one bounces off: merged (pull request 104), with the owner's OK on the look and both sounds** (`docs/decisions.md`, 2026-12-02). The rules report a roll or pounce that touched it and did not count (`glanced`); nothing in the fight changed.
-- The two touch `docs/decisions.md` and `CLAUDE.md` at the same places: whichever merges second needs `main` merged into it first, keeping both entries.
+**Waiting for his OK. Merge none of these before he says so.** One preview page shows the first two (the game itself, hands on): https://claude.ai/artifact/E1YES8egryVkuzKfwPPPnB . It is built from the branch `claude/backup-both` (the camera branch and the leap branch merged together): build the page from that branch if it has to be made again (`node tools/preview/lake.mjs <folder>`), after merging both branches into it afresh.
 
-**The hooked pike's leap stays on hold** (branch `claude/pike-leap`, not a pull request). The owner's word: it is not to merge until the line runs to the pike's mouth. That is now built on the branch (`mouth` in `src/view/pike.ts`; `docs/decisions.md` on that branch, "The line runs to the pike's mouth"), `main` is merged into it, and he has been sent a new film of it. It still waits for his OK. The film is made with `node tools/preview/pike-film.mjs`.
+- **Pull request 103 (draft), branch `claude/backup-underwater-view`: underwater, the camera is the swimmer's own point of view, with direction cues.** He tried the view (2026-12-02): better, but nothing showed which way to swim. Added on the same branch at his word: a gold beacon at the next place to go (a tunnel's mouth, its far end, the way up: `src/view/swim-guide.ts`, `src/view/swim-beacon.ts`), a gold arrow at the edge of the screen when the beacon is out of view, stronger light shafts, round motes and rising bubbles. He retests on the page: "Swimming underwater (the Open Water)" and "The Rock Tunnel" with "Play it yourself".
+- **The hooked pike's leap, branch `claude/pike-leap` (not a pull request).** The line runs to the pike's mouth now (`mouth` in `src/view/pike.ts`), and `main` with the pike's signals is merged into it. On the preview page it is "The pike on the line, about to thrash": the test bot hooks the pike in an instant and hands over the rod at the first warning. When he says OK: open a pull request from that branch.
+- **Pull request 106 (draft): messages stand above a boss's health bar** (`liftMessage` in `src/ui/screens.ts`). He asked for a preview before it merges and was sent pictures of it in two fights.
+
+**Branches.** He asked for `claude/youthful-hawking-0m9lxu`, `claude/beautiful-brown-b05lj1` and every `claude/backup-*` branch but the ones in use to be deleted. A cloud session cannot delete a branch (GitHub refuses it through the session's access): he was given the steps to do it on GitHub's branches page. In use: `claude/backup-underwater-view`, `claude/backup-both`, `claude/pike-leap`, `claude/backup-kick-and-slash`. `claude/backup-pike-signals` and `claude/backup-handoff-notes` are merged and can go.
+
+**A mistake to know of.** A second checkout of the repo (a git worktree) was given links to the first one's `node_modules` and `public/media`, and `git add -A` committed the links on `claude/pike-leap`; merging that branch then wiped the first checkout's packages. The links are out of the branch and `.gitignore` there now names them. In a second checkout, never `git add -A` without looking.
 
 **Something this session did not have:** the owner's first playtest message of the same day (he wrote "more from my playtest", "fix that as I asked", and of the leap "until the line runs to the pike's mouth"). It reached no session that can be found. What it asked beyond these two things is not known: ask him if anything from it is still open.
 
@@ -27,8 +31,7 @@ The owner and the kids could not catch a fish on the Mac; the controls were rewo
 - **What a player is shown**: a shaft of light stands on the ring; a "!" beats over the bobber on a bite; "Let go! It is about to thrash" stands in big letters over the line bar and the button says "Let go!"; the splash sound plays at the warning.
 - **The numbers** are `fishing` in the lake's `difficulty.ts` and `FISHING` in `src/game/fishing.ts`, and are written out in the second decisions entry of 2026-11-30.
 - **The pike's attacks on the log stay as they are** (the owner: a little easy and predictable, still fun). Do not retune them unless he asks.
-- **During the pike's tug of war the line's bar and the "Let go!" warning stand above its health bar** (they were half hidden under it; fixed in pull request 101). On-screen messages still sit under a boss's bar: not fixed.
-- **The hooked pike leaps through a thrash** (`src/view/pike-leap.ts`, `tests/pike-leap.test.ts`; `docs/decisions.md`, "The hooked pike leaps"): looks and sound only, nothing in the rules changed. `node tools/preview/pike-film.mjs` films it from the game's camera.
+- **Next, the owner's ask: the hooked pike leaps.** When it thrashes on the line it leaps clear of the water and crashes back in with a splash, at least on the longer thrashes, without changing the fight's timing or the "Let go!" warning. He sees a short preview from the game's camera before it merges, and gets the dock's numbers after it.
 - **Still his to measure**: the lowest frames a second at the jetty and through the fight on Hard in Safari, with `?fps`.
 
 ## Start here
