@@ -32,7 +32,7 @@ const HEROES: [string, string][] = [
 ];
 
 const KEPT = 'grove-look-preview-choice';
-const choice = { place: 'bank-start', difficulty: 'normal', hero: 'Yaarbro', mode: 'play', look: 'new', panel: 'open' };
+const choice = { place: 'bank-start', difficulty: 'normal', hero: 'Yaarbro', mode: 'play', look: 'new', panel: 'shut' };
 type Key = keyof typeof choice;
 const allowed: Record<Key, string[]> = {
   place: PLACES.map(([id]) => id),
@@ -80,14 +80,14 @@ let playing: Game | null = null;
 const panel = document.createElement('div');
 panel.id = 'preview-panel';
 panel.innerHTML = `<style>
-#preview-panel { position: fixed; top: 64px; left: 8px; z-index: 50; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(30em, 60vw);
+#preview-panel { position: fixed; top: 112px; left: 8px; z-index: 50; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(30em, 60vw);
   font: 600 13px/1.25 system-ui, sans-serif; color: #1d2a1f; }
 #preview-panel .row { display: flex; gap: 4px; flex-wrap: wrap; }
 #preview-panel button { font: inherit; padding: 8px 12px; border-radius: 999px; border: 0; cursor: pointer;
   background: rgba(255,255,255,0.82); color: #1d2a1f; box-shadow: 0 1px 3px rgba(0,0,0,0.25); }
 #preview-panel button[aria-pressed="true"] { background: #2f6e4c; color: #fff; }
 #preview-panel .look button { font-size: 16px; padding: 10px 16px; }
-#preview-panel .note { background: rgba(255,255,255,0.82); padding: 6px 10px; border-radius: 10px; font-weight: 500; }
+#preview-panel .note { background: rgba(255,255,255,0.82); padding: 6px 10px; border-radius: 10px; font-weight: 500; margin: 0; }
 #preview-panel.shut .more { display: none; }
 </style>`;
 
@@ -132,10 +132,10 @@ row(HEROES, 'hero', 'more', reload);
 row([['play', 'Play it yourself'], ['watch', 'Watch']], 'mode', 'more', reload);
 const note = document.createElement('div');
 note.className = 'note more';
-note.textContent = 'Press L, or the two big buttons, to switch looks on the spot. Arrow keys or WASD move, Space jumps, X is the move button. On a tablet, thumbs as in the game.';
+note.textContent = 'Arrow keys or WASD move, Space jumps, X is the move button. On a tablet, thumbs as in the game.';
 const rate = document.createElement('div');
 rate.className = 'note';
-rate.textContent = 'Frames a second: counting';
+rate.textContent = 'Press L to switch looks.';
 const fold = document.createElement('button');
 const paintFold = (): void => {
   panel.classList.toggle('shut', choice.panel === 'shut');
@@ -174,7 +174,7 @@ const count = (now: number): void => {
   // A hidden tab draws nothing, which says nothing about the game.
   if (document.hidden) recount();
   else if (now > settle) lowest = Math.min(lowest, now60);
-  rate.textContent = `Frames a second: ${now60} now, ${Number.isFinite(lowest) ? `${lowest} lowest` : 'lowest still counting'}. Picture quality: ${grove.stats?.tier ?? ''}`;
+  rate.textContent = `Press L to switch looks. Frames a second: ${now60} now, ${Number.isFinite(lowest) ? `${lowest} lowest` : 'lowest still counting'}. Picture quality: ${grove.stats?.tier ?? ''}`;
 };
 requestAnimationFrame(count);
 

@@ -1002,3 +1002,16 @@ The owner's words, after playing the lake: "The Caputo physics aren't quite righ
 - **Walblum's rescue is won as Yaarbro**, and what it wins is still the player's: the new button, when it comes, is there for Caputo too.
 
 Supersedes: for Cocolalla Lake only, "Both heroes swim, on the surface and underwater" (2026-11-13) and Caputo fishing from the jetty (2026-11-25).
+
+## 2026-12-23: The storybook look, starting with the Bouncing Grove (waits for the owner's OK)
+
+The owner's words: "I want to go hard on this one. I understand that you have new 3d capabilities, and I'd like to see that applied to this game. Could you do an overhaul? Is it possible we could make the graphics substantially better?"
+
+The order of work: the grove first, on a preview page with a switch back to the look before; then, once he says OK, the grove goes live and Cocolalla Lake follows, above and below the water. **Nothing of it merges before his OK.** Claude's calls, building it:
+
+- **What it aims at**: the painted forests of the 2D game. A deep misty valley, a gold sun low ahead on the left, cedars with bark like twisted rope, moss that hangs over every edge, layered firs. Its pictures were looked at, never copied.
+- **The rules know nothing of it.** Every top is where and as wide as it was, and what hangs or grows beside a top starts downward at once, so nothing looks like ground that is not.
+- **It stays on WebGL** with three.js. The newer WebGPU renderer would mean writing every surface again and is no surer in Safari.
+- **Its textures are made here**, by scripts that build small scenes of leaves, stones and bark in Blender and photograph them from above (`tools/textures/`). Nothing is downloaded, so there is nobody to credit.
+- **The heroes and enemies are the same models.** They get a thin edge of light from the sun behind them, so they stand out from the darker wood.
+- **The lake keeps the look it had** until its turn.

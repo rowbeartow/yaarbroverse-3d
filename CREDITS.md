@@ -143,6 +143,8 @@ The Poly Haven files were downloaded straight from Poly Haven on 2026-11-10: the
 
 Drawn in code when the game starts, so there is no file to credit: the cut rings on stumps and log ends, mushroom caps and gills, fir boughs, fern fronds, the golden leaf, the sky, the mist, shafts of light and the leaf shade. See `src/view/pictures.ts`. The shapes of everything in the grove are built in code too (`src/view/scenery.ts`, `src/view/forest.ts`).
 
+Made for this game by the scripts in `tools/textures/`, which build small scenes in Blender and draw them flat: the textures `grove_bark`, `grove_moss`, `grove_roots`, `grove_rock`, `grove_floor` and `grove_foliage` in `assets/textures/`. Nothing in them comes from anybody else's picture, model or scan.
+
 ## Code libraries shipped with the game
 
 Not assets, but part of what a player downloads: [three.js](https://threejs.org) (MIT), which includes the Basis Universal texture decoder (Apache 2.0) and the meshopt decoder (MIT).
