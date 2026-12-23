@@ -56,7 +56,7 @@ Make `src/levels/<id>/` with three files:
 
 ### Who can play it
 
-`heroes` in the entry lists the heroes the level can be played as, and every level has to say. Choose by what the level asks of a body: Yaarbro walks, climbs, swims, holds a rope and a rod; Caputo is a big cat, about 2.2 m nose to tail, who runs, leaps and pounces, and needs footing roomy enough to turn round on. A level that suits both lists both. The route plan the owner approves says which.
+`heroes` in the entry lists the heroes the level can be played as, and every level has to say. Choose by what the level asks of a body: Yaarbro walks, climbs, swims, holds a rope and a rod; Caputo is a big cat, about 2.3 m nose to tail, who runs, leaps and pounces, and needs footing roomy enough to turn round on. A level that suits both lists both. The route plan the owner approves says which.
 
 - The first on the list is who plays when a player's own hero is not on it. Their own hero is remembered and is back on the next level that has them.
 - The start screen greys out a hero the level leaves out, with "Not on this level".
