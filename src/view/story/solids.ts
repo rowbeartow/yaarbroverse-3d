@@ -165,7 +165,7 @@ const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () =>
     const wx = x + s.x;
     const wz = z + s.z;
     const tuck = -0.3 * smooth(0, 0.5, depth) * (1 - smooth(1, 2.6, depth));
-    const buttress = rough(wx * 0.16 + seed, y * 0.045, wz * 0.16) * 1.9 * smooth(1.2, 5, depth);
+    const buttress = rough(wx * 0.19 + seed, y * 0.05, wz * 0.19) * 2.9 * smooth(1.2, 5, depth);
     // Ledges: the crag steps out, holds, and steps out again.
     const stepAt = depth * 0.34 + 0.9 * noise(wx * 0.12, wz * 0.12, 3.3);
     const ledge = (Math.floor(stepAt) + smooth(0.55, 0.95, stepAt - Math.floor(stepAt))) * 0.75 * smooth(2.4, 4.5, depth);
@@ -212,8 +212,8 @@ const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () =>
       const wiggle = random() * TAU;
       roots.push(
         sheet(
-          Math.round(long / 0.28),
-          7,
+          Math.round(long / 0.34),
+          6,
           (across, down, point) => {
             const depth = 0.42 + down * long;
             const place = sideAt(start + drift * down + (0.22 / outline.length) * Math.sin(down * 6 + wiggle), depth);
@@ -235,7 +235,11 @@ const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () =>
         ),
       );
     }
-    if (roots.length) group.add(solid(joined(roots), materials.bark, true));
+    if (roots.length) {
+      const gripping = solid(joined(roots), materials.bark, true);
+      gripping.castShadow = false;
+      group.add(gripping);
+    }
 
     // Boulders held in the earth and lodged on the ledges, well below the top.
     for (let i = 0; i < Math.round(outline.length / 3.2); i += 1) {
@@ -575,11 +579,11 @@ const stump = (s: Solid, materials: StoryMaterials, random: () => number, plants
   const height = s.top - UNDER;
   const ropes = Math.max(9, Math.round(s.halfX * 11));
   const rope = ropeTrunk(seed, 1, ropes, 0.1);
-  const around = materials.simple ? 20 : 48;
+  const around = materials.simple ? 20 : 40;
   group.add(
     solid(
       sheet(
-        materials.simple ? 9 : 22,
+        materials.simple ? 9 : 18,
         around,
         (across, down, point) => {
           const angle = across * TAU;

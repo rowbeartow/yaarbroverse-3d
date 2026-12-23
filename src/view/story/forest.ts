@@ -160,7 +160,7 @@ export const buildStoryForest = (level: Level, materials: StoryMaterials, plants
     const tall = 14;
     const shape = light
       ? firLeaves(31 + kind, tall, 2.6 + kind * 0.3, 0.16, 9, 7, 'fir', 2)
-      : firLeaves(11 + kind * 17, tall, 2.7 + kind * 0.35, 0.14 + kind * 0.03, 19 + kind * 2, 11, kind === 1 ? 'cedarA' : 'fir');
+      : firLeaves(11 + kind * 17, tall, 2.7 + kind * 0.35, 0.14 + kind * 0.03, 19 + kind * 2, 11, kind === 1 ? 'cedarA' : 'fir', 2);
     return shape.scale(1 / tall, 1 / tall, 1 / tall);
   };
   const crownShapes = Array.from({ length: FIR_KINDS }, (_, kind) => crownOf(kind, simple));
@@ -211,7 +211,6 @@ export const buildStoryForest = (level: Level, materials: StoryMaterials, plants
           place.updateMatrix();
           trunks.setMatrixAt(i, place.matrix);
         });
-        trunks.castShadow = true;
         trunks.receiveShadow = true;
         crown.computeBoundingSphere();
         trunks.computeBoundingSphere();
@@ -253,7 +252,6 @@ export const buildStoryForest = (level: Level, materials: StoryMaterials, plants
       mesh.scale.setScalar(size);
       group.add(mesh);
     }
-    meshes[0].castShadow = true;
     giants.push({ near: z, meshes });
   }
 
@@ -337,7 +335,7 @@ void main() {
 	vec3 side = normalize( cross( uAirSun, cameraPosition - middle ) );
 	vec3 p = middle + side * position.x * at.w * ( 1.0 + position.y * 0.5 );
 	float away = distance( cameraPosition, at.xyz + along * 0.35 );
-	vShow = look.x * ( 0.65 + 0.35 * sin( uWindTime * 0.35 + look.y * 6.0 ) ) * smoothstep( 9.0, 26.0, away ) * smoothstep( 125.0, 60.0, away );
+	vShow = look.x * ( 0.65 + 0.35 * sin( uWindTime * 0.35 + look.y * 6.0 ) ) * smoothstep( 9.0, 24.0, away ) * smoothstep( 125.0, 60.0, away );
 	gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 );
 }`,
     fragmentShader: /* glsl */ `
@@ -347,7 +345,7 @@ varying float vShow;
 void main() {
 	float edge = sin( vUv.x * 3.14159 );
 	float ends = smoothstep( 0.0, 0.35, vUv.y ) * smoothstep( 1.0, 0.7, vUv.y );
-	gl_FragColor = vec4( vec3( 1.0, 0.78, 0.42 ) * edge * edge * ends * vShow * 0.17, 1.0 );
+	gl_FragColor = vec4( vec3( 1.0, 0.78, 0.42 ) * edge * edge * ends * vShow * 0.27, 1.0 );
 }`,
   });
   const shaftMesh = new Mesh(shafts, shaftMaterial);

@@ -12,7 +12,7 @@ import type { StoryMaterials } from './materials';
 const TAU = Math.PI * 2;
 
 /** Fronds arching out from one point, about a metre across. */
-const fernShape = (): BufferGeometry => {
+const fernShape = (far = false): BufferGeometry => {
   const leaves = new Leaves();
   const random = seeded(5);
   const ring = (fronds: number, long: number, rise: number, start: number): void => {
@@ -23,8 +23,8 @@ const fernShape = (): BufferGeometry => {
       const size = long * (0.85 + random() * 0.3);
       leaves.add({
         picture: 'fern',
-        steps: 4,
-        fold: 0.16,
+        steps: far ? 2 : 3,
+        fold: far ? 0 : 0.16,
         mirror: k % 2 === 0,
         side: { x: -sin, z: cos },
         path: (a) => ({ x: cos * size * a * 0.92, y: size * rise * Math.sin(a * 2.25) * (1 - 0.2 * a), z: sin * size * a * 0.92, half: size * 0.25 }),
@@ -34,13 +34,13 @@ const fernShape = (): BufferGeometry => {
       });
     }
   };
-  ring(8, 1, 0.52, 0);
-  ring(5, 0.72, 0.95, 0.4);
+  ring(far ? 6 : 8, 1, 0.52, 0);
+  if (!far) ring(4, 0.72, 0.95, 0.4);
   return leaves.build();
 };
 
 /** A bush: sprigs of leaves leaning out all round, darker inside. About a metre and a half across and one high. */
-const bushShape = (picture: Sprig, seed: number, sprigs = 9): BufferGeometry => {
+const bushShape = (picture: Sprig, seed: number, sprigs = 9, far = false): BufferGeometry => {
   const leaves = new Leaves();
   const random = seeded(seed);
   for (let k = 0; k < sprigs; k += 1) {
@@ -55,8 +55,8 @@ const bushShape = (picture: Sprig, seed: number, sprigs = 9): BufferGeometry => 
     const face = turn + (random() - 0.5) * 0.8;
     leaves.add({
       picture,
-      steps: 2,
-      fold: 0.12,
+      steps: far ? 1 : 2,
+      fold: far ? 0 : 0.12,
       mirror: random() < 0.5,
       side: { x: -Math.sin(face), z: Math.cos(face) },
       path: (a) => ({ x: cos * (0.08 + out * a), y: up * a - 0.06 + 0.08 * Math.sin(a * 3), z: sin * (0.08 + out * a), half: size * 0.5 }),
@@ -252,7 +252,7 @@ interface Placed {
 
 interface PlantStretch {
   group: Group;
-  meshes: Array<{ kind: PlantKind; mesh: InstancedMesh; count: number }>;
+  meshes: Array<{ kind: PlantKind; mesh: InstancedMesh; count: number; far: InstancedMesh | null }>;
 }
 
 /** Kinds left out on the slowest machines. */
@@ -288,9 +288,18 @@ export class Plants {
       clover: () => lying('clover'),
       fiddle: () => standing('fiddle', 2, 0.7, 1, 0.1, 12),
       tuft: () => tuftShape(6, 2),
-      boulder: () => boulderShape(3, simple ? 1 : 3),
+      boulder: () => boulderShape(3, simple ? 1 : 2),
+    };
+    /** Lighter shapes for the same kinds further off. */
+    const lighter: Partial<Record<PlantKind, () => BufferGeometry>> = {
+      fern: () => fernShape(true),
+      bush: () => bushShape('leafA', 3, 6, true),
+      gold: () => bushShape('leafB', 4, 6, true),
+      berry: () => bushShape('berry', 6, 5, true),
+      boulder: () => boulderShape(3, 1),
     };
     const made = new Map<PlantKind, BufferGeometry>();
+    const madeFar = new Map<PlantKind, BufferGeometry>();
     const surface = (kind: PlantKind): Material => (kind === 'boulder' ? materials.rock : kind === 'tuft' ? materials.blades : materials.plants);
     const place = new Object3D();
     const tint = new Color();
@@ -313,10 +322,24 @@ export class Plants {
           mesh.setColorAt(i, tint.setHex(item.tint));
         });
         mesh.receiveShadow = true;
-        mesh.castShadow = kind === 'boulder';
-        mesh.computeBoundingSphere();
+                mesh.computeBoundingSphere();
         stretch.group.add(mesh);
-        stretch.meshes.push({ kind, mesh, count: list.length });
+        let far: InstancedMesh | null = null;
+        const make = simple ? undefined : lighter[kind];
+        if (make) {
+          let light = madeFar.get(kind);
+          if (!light) {
+            madeFar.set(kind, (light = make()));
+            this.shapes.push(light);
+          }
+          far = new InstancedMesh(light, surface(kind), list.length);
+          far.instanceMatrix = mesh.instanceMatrix;
+          far.instanceColor = mesh.instanceColor;
+          far.receiveShadow = true;
+          far.computeBoundingSphere();
+          stretch.group.add(far);
+        }
+        stretch.meshes.push({ kind, mesh, count: list.length, far });
       }
       this.group.add(stretch.group);
       this.stretches.set(index, stretch);
@@ -327,7 +350,10 @@ export class Plants {
   /** Draws only a share of the small things (0 to 1), for slower devices. */
   setDetail(share: number): void {
     const kept = share < 0.3 ? share : 0.3 + 0.7 * share;
-    for (const stretch of this.stretches.values()) for (const each of stretch.meshes) if (each.kind !== 'boulder') each.mesh.count = Math.ceil(each.count * kept);
+    for (const stretch of this.stretches.values()) for (const each of stretch.meshes) if (each.kind !== 'boulder') {
+      each.mesh.count = Math.ceil(each.count * kept);
+      if (each.far) each.far.count = each.mesh.count;
+    }
   }
 
   /** Draws only what is near enough to the hero to be seen. */
@@ -338,7 +364,12 @@ export class Plants {
       // The smallest things go first.
       const close = near >= heroZ - 40;
       const detail = inDetail(near, heroZ);
-      for (const each of stretch.meshes) each.mesh.visible = EXTRAS.has(each.kind) ? close : detail || each.kind === 'boulder' || each.kind === 'gold' || each.kind === 'bush';
+      const full = near >= heroZ - 26;
+      for (const each of stretch.meshes) {
+        const seen = EXTRAS.has(each.kind) ? close : detail || each.kind === 'gold' || each.kind === 'bush';
+        each.mesh.visible = seen && (full || !each.far);
+        if (each.far) each.far.visible = seen && !full;
+      }
     }
   }
 }

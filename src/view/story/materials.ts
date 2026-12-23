@@ -292,14 +292,17 @@ export class StoryMaterials {
     this.bark = solid('groveBark', { bump: 1.2, moss: 0.85 });
     this.moss = solid('groveMoss', { bump: 1, roughness: 0.95, color: 0xd9e6c4 });
     this.rock = solid('groveRock', { bump: 1.1, roughness: 0.85, moss: 0.7 });
-    this.side = solid('groveRoots', { bump: 1.2, roughness: 0.92, moss: 0.95, second: 'groveRock', secondScale: 0.8 });
+    this.side = solid('groveRoots', { bump: 1.2, roughness: 0.92, moss: 0.95, second: 'groveRock', secondScale: 0.56 });
     this.floor = solid('groveFloor', { bump: 1, roughness: 0.95 });
 
     const plain = (map: Texture, roughness: number, doubleSided = false): Lit =>
       simple
         ? new MeshLambertMaterial({ map, side: doubleSided ? DoubleSide : FrontSide })
         : new MeshStandardMaterial({ map, roughness, metalness: 0, side: doubleSided ? DoubleSide : FrontSide });
+    // Cut wood keeps a little warmth of its own, so a log's end in the shade still reads as wood.
     this.rings = plain(ringsPicture(), 0.8);
+    this.rings.emissive.setHex(0x3a2410);
+    this.rings.emissiveMap = ringsPicture();
     this.gills = plain(gillsPicture(), 0.9, true);
     this.stem = simple ? new MeshLambertMaterial({ color: 0xf6e9cf }) : new MeshStandardMaterial({ color: 0xf6e9cf, roughness: 0.8 });
     // The caps have a thin glossy coat, like a wet toadstool in a picture book.

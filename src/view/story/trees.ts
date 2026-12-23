@@ -148,8 +148,8 @@ export const cedar = (seed: number, radius: number, tall: number, clear: number,
   });
   const thin = (height: number): number => 1 - 0.72 * smooth(clear * 0.5, tall, height);
   const trunk = sheet(
-    Math.round((detail > 0.6 ? 26 : 12)),
-    detail > 0.6 ? 44 : 22,
+    detail > 0.6 ? 20 : 10,
+    detail > 0.6 ? 34 : 18,
     (across, down, point) => {
       const angle = across * TAU;
       // Rows crowd toward the ground, where the roots are.
@@ -195,8 +195,8 @@ export const cedar = (seed: number, radius: number, tall: number, clear: number,
     if (share < 0.9) {
       wood.push(
         sheet(
-          detail > 0.6 ? 7 : 4,
-          6,
+          detail > 0.6 ? 5 : 3,
+          5,
           (across, down, point) => {
             const middle = limb(down);
             const r = thick * (1 - 0.8 * down) * (1 + 0.8 * smooth(0.18, 0, down));
