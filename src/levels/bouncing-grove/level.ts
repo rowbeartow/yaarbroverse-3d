@@ -11,6 +11,7 @@ export const BOUNCING_GROVE: LevelEntry = {
   lead: 'Find the golden leaf, tucked in the canopy.',
   card: 'cards/bouncing-grove.jpg',
   blurbs: GROVE_BLURB,
+  heroes: ['Yaarbro', 'Caputo'],
   build: (difficulty) => buildGrove(difficulty),
   scenery: 'forest',
   music: 'groveMusic',

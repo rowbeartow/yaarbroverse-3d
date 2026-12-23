@@ -4,6 +4,7 @@
 // add it to `LEVELS` below. `docs/adding-a-level.md` has every step. The rule
 // tests (`tests/levels.test.ts`) and the bot then run over it automatically.
 
+import { HEROES, type HeroName } from '../game/hero';
 import type { LevelEntry } from './entry';
 import { BOUNCING_GROVE } from './bouncing-grove/level';
 import { COCOLALLA } from './cocolalla/level';
@@ -34,3 +35,14 @@ export const shownLevels = (search: string): LevelEntry[] => {
   const asked = levelFromAddress(search);
   return asked?.devOnly ? [...listedLevels(), asked] : listedLevels();
 };
+
+/**
+ * The heroes a level can be played as: its own list, or all of them when the
+ * address asks (`?heroes=all`). That switch is for the browser checks and for
+ * looking at a hero on a level that has left them out; no screen offers it.
+ */
+export const heroesOn = (level: LevelEntry, search = ''): readonly HeroName[] =>
+  new URLSearchParams(search).get('heroes') === 'all' ? HEROES : level.heroes;
+
+/** Who plays when a player's own hero is `wanted`: that hero if the level has them (`heroes`), else the level's first. */
+export const heroFor = (heroes: readonly HeroName[], wanted: HeroName): HeroName => (heroes.includes(wanted) ? wanted : heroes[0]);

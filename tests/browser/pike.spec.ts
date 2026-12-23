@@ -150,7 +150,7 @@ test.describe('on the keyboard', () => {
 test('beside the log its jaws open, a landing on it while it lies spent takes a pip, and beaten it lets the golden leaf show', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = await open(page, 'level=cocolalla');
-  await play(page, 'Caputo', 'easy');
+  await play(page, 'Yaarbro', 'easy');
   // Straight to the water half, by hand: the hero on the floating log, the pike circling with two pips left.
   await page.evaluate(() => {
     const { game } = (window as unknown as Grove).__grove;

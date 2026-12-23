@@ -117,8 +117,9 @@ test.describe('on the keyboard', () => {
     expect(problems).toEqual([]);
   });
 
+  // The lake is Yaarbro's alone for players (`heroes` in its entry). Caputo's fishing is kept working for a level that wants it.
   test('Caputo fishes with the rod in his jaws, and flings his catch onto the boards', async ({ page }) => {
-    const problems = await open(page, 'level=cocolalla');
+    const problems = await open(page, 'level=cocolalla&heroes=all');
     await play(page, 'Caputo', 'easy');
     await onJetty(page);
     await castWithX(page);
@@ -213,7 +214,7 @@ test.describe('on the keyboard', () => {
 
   test('Jump stops fishing, and the hero is free to walk off the jetty', async ({ page }) => {
     const problems = await open(page, 'level=cocolalla');
-    await play(page, 'Caputo', 'normal');
+    await play(page, 'Yaarbro', 'normal');
     await onJetty(page);
     await page.keyboard.down('KeyX');
     await expect.poll(async () => (await fishing(page)).phase).toBe('aim');
@@ -231,9 +232,9 @@ test.describe('by touch', () => {
 
   test('the round button says Fish on the spot, Cast while the ring is out, Wind in with the lure out, and is the hero’s own move off it', async ({ page }) => {
     const problems = await open(page, 'level=cocolalla');
-    await play(page, 'Caputo', 'normal');
+    await play(page, 'Yaarbro', 'normal');
     const button = page.locator('#move-button');
-    await expect(button).toHaveText('Pounce');
+    await expect(button).toHaveText('Roll');
     await onJetty(page);
     await expect(button).toHaveText('Fish');
     await finger(page, 'pointerdown');
@@ -262,7 +263,7 @@ test.describe('by touch', () => {
     await expect.poll(async () => (await fishing(page)).bobber, { timeout: 30_000 }).toBe(true);
     // Back on the dock it is Caputo's pounce again.
     await standOn(page, 'dock');
-    await expect(button).toHaveText('Pounce');
+    await expect(button).toHaveText('Roll');
     expect((await fishing(page)).phase).toBe('off');
     expect(problems).toEqual([]);
   });

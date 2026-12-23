@@ -416,6 +416,31 @@ body {
   transition: opacity 0.25s ease;
 }
 
+/* Underwater: a gold arrow at the edge of the screen, pointing to the beacon a swimmer is making for. */
+#swim-arrow {
+  position: absolute;
+  width: clamp(40px, 6vw, 64px);
+  height: clamp(40px, 6vw, 64px);
+  margin: 0;
+  transform: translate(-50%, -50%) rotate(var(--turn, 0rad));
+  background: #ffd65a;
+  clip-path: polygon(100% 50%, 18% 4%, 36% 50%, 18% 96%);
+  pointer-events: none;
+  animation: swim-arrow 0.8s ease-in-out infinite;
+}
+
+@keyframes swim-arrow {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #swim-arrow {
+    animation: none;
+  }
+}
+
 #message.show {
   opacity: 1;
 }
@@ -670,6 +695,24 @@ button {
   width: clamp(56px, 11vh, 88px);
   height: clamp(56px, 11vh, 88px);
   object-fit: contain;
+}
+
+.choices.heroes span {
+  display: grid;
+  justify-items: start;
+  text-align: left;
+}
+
+/* A hero the picked level is not made for. */
+.choices button:disabled {
+  background: transparent;
+  color: #4f5b50;
+  cursor: default;
+}
+
+.choices button:disabled img {
+  filter: grayscale(1);
+  opacity: 0.45;
 }
 
 .choices button[aria-checked='true'] {

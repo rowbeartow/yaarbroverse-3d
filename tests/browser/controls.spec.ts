@@ -39,7 +39,7 @@ const expectReadable = async (box: Locator): Promise<void> => {
   }
 };
 
-test('the controls read on one or two lines a row, on every level card and the pause screen, for both heroes', async ({ page }) => {
+test('the controls read on one or two lines a row, on every level card and the pause screen, for each hero the level has', async ({ page }) => {
   const problems = await open(page);
   const cards = page.locator('.area');
   const count = await cards.count();
@@ -47,7 +47,9 @@ test('the controls read on one or two lines a row, on every level card and the p
   for (let i = 0; i < count; i += 1) {
     await cards.nth(i).locator('.area-pick').click();
     for (const hero of ['Yaarbro', 'Caputo']) {
-      await page.locator(`[data-hero="${hero}"]`).click();
+      const button = page.locator(`[data-hero="${hero}"]`);
+      if (await button.isDisabled()) continue;
+      await button.click();
       await expectReadable(page.locator('.area.picked .area-controls'));
     }
   }

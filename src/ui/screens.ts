@@ -92,10 +92,13 @@ export class Screens {
   constructor(
     private choice: Choice,
     level: { name: string; blurbs: Record<Difficulty, string> },
+    /** The heroes the picked level can be played as (`setHeroes` changes them). */
+    private heroes: readonly HeroName[],
     private readonly onChoice: (choice: Choice) => void,
   ) {
     this.setLevel(level);
-    this.marks.push(this.radioGroup('.heroes', 'hero', HEROES, () => this.choice.hero, (hero) => ({ ...this.choice, hero })));
+    this.marks.push(this.radioGroup('.heroes', 'hero', HEROES, () => this.choice.hero, (hero) => ({ ...this.choice, hero }), (hero) => this.heroes.includes(hero)));
+    this.setHeroes(heroes);
     this.marks.push(
       this.radioGroup('.levels', 'difficulty', DIFFICULTIES, () => this.choice.difficulty, (difficulty) => ({
         ...this.choice,
@@ -112,13 +115,28 @@ export class Screens {
     }
   }
 
-  /** Wires one row of choice buttons: click or arrow keys pick, one is always picked. */
+  /**
+   * The heroes the picked level can be played as. One it cannot stays on the
+   * screen, greyed out and saying so, so nobody wonders where they went.
+   */
+  setHeroes(heroes: readonly HeroName[]): void {
+    this.heroes = heroes;
+    for (const hero of HEROES) {
+      const button = el<HTMLButtonElement>(`.heroes [data-hero="${hero}"]`);
+      const plays = heroes.includes(hero);
+      button.disabled = !plays;
+      button.querySelector('small')!.hidden = plays;
+    }
+  }
+
+  /** Wires one row of choice buttons: click or arrow keys pick, one is always picked. `open` says whether a value can be picked now. */
   private radioGroup<T extends string>(
     selector: string,
     attribute: string,
     values: readonly T[],
     current: () => T,
     apply: (value: T) => Choice,
+    open: (value: T) => boolean = () => true,
   ): () => void {
     const buttons = values.map((value) => el<HTMLButtonElement>(`${selector} [data-${attribute}="${value}"]`));
     const mark = (): void => {
@@ -140,7 +158,11 @@ export class Screens {
         const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
         if (!step) return;
         event.preventDefault();
-        pick((i + step + buttons.length) % buttons.length, true);
+        // On to the next one that can be picked; with no other, it stays where it is.
+        let next = i;
+        do next = (next + step + buttons.length) % buttons.length;
+        while (next !== i && !open(values[next]));
+        if (next !== i) pick(next, true);
       });
     });
     mark();
@@ -400,6 +422,18 @@ export class Screens {
       void this.boss.offsetWidth;
       this.boss.classList.add('hit');
     }
+  }
+
+  private readonly swimArrow = el('#swim-arrow');
+
+  /** The arrow to a swimmer's beacon: where it sits (-1 to 1 each way, up positive) and which way it points, or null for none. */
+  setSwimArrow(arrow: { x: number; y: number; angle: number } | null): void {
+    this.swimArrow.hidden = arrow === null;
+    if (!arrow) return;
+    this.swimArrow.style.left = `${50 + arrow.x * 50}%`;
+    this.swimArrow.style.top = `${50 - arrow.y * 50}%`;
+    // The shape points right; the screen's y runs down.
+    this.swimArrow.style.setProperty('--turn', `${-arrow.angle}rad`);
   }
 
   /**
