@@ -35,7 +35,7 @@ test.describe('the level list', () => {
     const problems = await open(page, 'level=cocolalla');
     expect(await levelId(page)).toBe('cocolalla');
     await expect(page.locator('.area-pick[aria-checked="true"] .area-name')).toHaveText('Cocolalla Lake');
-    await play(page, 'Caputo', 'normal');
+    await play(page, 'Yaarbro', 'normal');
     await expect(page.locator('#place')).toHaveText('Cocolalla Lake · Normal');
     const pools = await page.evaluate(() => (window as unknown as { __grove: { water: { pools: number } | null } }).__grove.water?.pools ?? 0);
     expect(pools).toBeGreaterThan(0);

@@ -37,7 +37,7 @@ page.on('console', (message) => {
   if (message.type() === 'error' || message.type() === 'warning') console.log(`console ${message.type()}: ${message.text()}`);
 });
 
-await page.goto(`http://localhost:${process.env.PORT || 4173}/?quality=${quality}${process.env.LEVEL ? `&level=${process.env.LEVEL}` : ''}`);
+await page.goto(`http://localhost:${process.env.PORT || 4173}/?quality=${quality}&heroes=all${process.env.LEVEL ? `&level=${process.env.LEVEL}` : ''}`);
 // "Who's playing?" comes first: add a made-up player.
 await page.locator('#who-name').fill('Pip');
 await page.locator('#who-done').click();

@@ -1,6 +1,6 @@
 // Runs over every level in the level list (src/levels/index.ts), so a new
 // level is checked the moment it is listed: it is well formed, and the bot
-// finishes it on every difficulty as each hero.
+// finishes it on every difficulty as each hero it can be played as.
 
 import { describe, expect, it } from 'vitest';
 import { GameSounds } from '../src/audio/game-sounds';
@@ -8,7 +8,7 @@ import { Sound, type Speaker } from '../src/audio/mix';
 import { SOUNDS, soundAt, type SoundName } from '../src/audio/sounds';
 import { DIFFICULTIES } from '../src/game/difficulty';
 import { Game, IDLE } from '../src/game/game';
-import { HEROES, MOVE, STEP } from '../src/game/hero';
+import { MOVE, STEP } from '../src/game/hero';
 import { surfaceBelow } from '../src/game/level';
 import { existsSync, statSync } from 'node:fs';
 import { LEVELS, findLevel, levelFromAddress, listedLevels, shownLevels } from '../src/levels';
@@ -112,7 +112,7 @@ describe.each(LEVELS.map((level) => [level.id, level] as const))('the level %s',
       expect(level.fallY).toBeLessThan(Math.min(...level.solids.map((s) => s.top)));
     });
 
-    it.each(HEROES)('the bot reaches the golden leaf as %s on walk and jump alone: no fall, no heart lost on the way, and any boss beaten in its first fight', (hero) => {
+    it.each(entry.heroes)('the bot reaches the golden leaf as %s on walk and jump alone: no fall, no heart lost on the way, and any boss beaten in its first fight', (hero) => {
       const game = new Game(entry.build(difficulty), difficulty, hero);
       const bot = new Bot(game.level);
       let lostOnTheWay = -1;

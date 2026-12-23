@@ -32,6 +32,12 @@ Last updated: 2026-12-04. Rewritten at the owner's ask after two rounds of his p
 - A second checkout of the repo (a git worktree) was given links to the first one's `node_modules` and `public/media`, and `git add -A` committed the links; merging that branch wiped the first checkout's packages. `.gitignore` now names both links. In a second checkout, look before adding everything.
 - Changing a pull request's title or description starts its checks again and cancels the run in progress, which leaves two red summary jobs behind until the new run finishes. They are not failures.
 
+## Who can play which level (2026-12-23)
+
+Each level lists the heroes it can be played as (`heroes` in its entry; `docs/adding-a-level.md`, "Who can play it"). The Bouncing Grove has both; Cocolalla Lake is Yaarbro's alone, because the owner found Caputo's movement there not quite right. A player whose own hero is Caputo plays the lake as Yaarbro and has Caputo back in the grove; the start screen greys him out with "Not on this level". Nothing saved was touched. His swimming, rope and fishing code and clips are all still there and still checked: `?heroes=all` on the address lets him onto the lake, and adding him to `heroes` in `src/levels/cocolalla/level.ts` puts him back for players.
+
+Where notes below say "both heroes" at the lake, they are from before this.
+
 ## The fishing controls (2026-11-30)
 
 The owner and the kids could not catch a fish on the Mac; the controls were reworked, they played a practice page and he said OK. They are live.

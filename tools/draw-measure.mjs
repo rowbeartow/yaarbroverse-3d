@@ -20,7 +20,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
 page.on('pageerror', (error) => console.error(`Page error: ${error.message}`));
 const quality = process.env.QUALITY ?? 'high';
-await page.goto(`http://localhost:${process.env.PORT ?? 4173}/?quality=${quality}&level=${level}`);
+await page.goto(`http://localhost:${process.env.PORT ?? 4173}/?quality=${quality}&level=${level}&heroes=all`);
 await page.locator('#who-name').fill('Pip');
 await page.locator('#who-done').click({ timeout: 300_000, noWaitAfter: true });
 await page.locator('#play').waitFor({ state: 'visible' });

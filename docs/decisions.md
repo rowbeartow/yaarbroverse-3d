@@ -947,3 +947,15 @@ The owner's ask: fix the game messages that draw under a boss's health bar, with
 ## 2026-12-04: The owner's OK on the leap and on the message fix
 
 The owner's words, after trying both: "Pike leap: great. Open a PR, merge it once checks pass." and "Message above the boss health bar: great. Merge it." The leap, with the line at the pike's mouth, merges as built. The message fix is merged (pull request 106).
+
+## 2026-12-23: Each level says which heroes can play it, and Cocolalla Lake is Yaarbro's alone
+
+The owner's words, after playing the lake: "The Caputo physics aren't quite right, so I'm wondering if we should limit him to levels where the gameplay makes sense for him?" Which levels, and the rest, are Claude's proposal, and merge on his yes:
+
+- **Every level lists its heroes** (`heroes` in its entry, `src/levels/entry.ts`). The Bouncing Grove has both. Cocolalla Lake has Yaarbro: its rope swings, fishing and long swims are for someone with hands. A new level has to say who suits it.
+- **A player whose own hero is not on the level** plays as the level's first hero there. Their own hero stays on the start screen, greyed out with "Not on this level", is still the one remembered, and is picked again on the next level that has them.
+- **Nothing saved is touched.** Best times and ghosts are kept by hero, so Caputo's at the lake stay saved and still count on the lake's card; huckleberries, hidden leaves, the fish book and Walblum's rescue belong to the player whoever they played.
+- **Caputo's swimming, rope and fishing stay in the game's code**, with his clips, and the rule tests still play the lake's pieces as him. The browser checks reach him there with `?heroes=all`. To let him back in, add him to one list: `heroes` in `src/levels/cocolalla/level.ts`.
+- **Walblum's rescue is won as Yaarbro**, and what it wins is still the player's: the new button, when it comes, is there for Caputo too.
+
+Supersedes: for Cocolalla Lake only, "Both heroes swim, on the surface and underwater" (2026-11-13) and Caputo fishing from the jetty (2026-11-25).
