@@ -84,13 +84,14 @@ ${second ? 'uniform sampler2D uSecondMap;\nuniform sampler2D uSecondNormal;\nflo
         }
 		vec3 up = normalize( vSolidUp );
 		// Moss lies flat on what faces the sky, and hangs down what does not.
-		vec2 side = vec2( abs( up.x ) > abs( up.z ) ? vMossAt.z : vMossAt.x, vMossAt.y );
 		vec3 flatMoss = texture2D( uMossMap, vMossAt.xz * ${MOSS_SCALE} ).rgb;
-		vec3 sideMoss = texture2D( uMossMap, side * ${MOSS_SCALE} ).rgb;
+		vec3 sideMoss = texture2D( uMossMap, vMapUv * 0.9 ).rgb;
 		vec3 mossColor = mix( sideMoss, flatMoss, smoothstep( 0.45, 0.75, up.y ) );
+		// Where moss has taken hold: big soft patches, the same picture read very large.
+		float patches = dot( texture2D( uMossMap, vec2( vMossAt.x + vMossAt.z, vMossAt.y ) * 0.031 ).rgb, vec3( 0.5, 0.6, 0.3 ) );
 		float settled = ${settle.toFixed(2)} * smoothstep( 0.25, 0.8, up.y );
 		float grain = mossColor.g * 0.9 - dot( diffuseColor.rgb, vec3( 0.55 ) );
-		mossAmount = smoothstep( 0.4, 0.62, max( vWear.x, settled ) + grain * 0.35 ) * step( 0.02, vWear.x + settled );
+		mossAmount = smoothstep( 0.4, 0.62, max( vWear.x * ( 0.55 + patches ), settled ) + grain * 0.35 ) * step( 0.02, vWear.x + settled );
 		diffuseColor.rgb = mix( diffuseColor.rgb, mossColor, mossAmount );
 	}`,
       );
@@ -134,13 +135,16 @@ interface LeafLook {
   glow?: number;
   /** Colours its points say, on top of the picture's. */
   painted?: boolean;
+  tone?: number;
+  /** How much fuller the picture is made for each halving in the distance. */
+  fill?: number;
 }
 
 /** The soft light on leaves: from the sky, from the sunny side, and thrown up from the ground. */
 const LEAF_LIGHT = {
-  sky: { value: new Color(0x9fc4d8).multiplyScalar(1.05) },
-  sunny: { value: new Color(0xffd890).multiplyScalar(0.75) },
-  ground: { value: new Color(0x4c6a4a).multiplyScalar(0.75) },
+  sky: { value: new Color(0x8fb8d4).multiplyScalar(0.8) },
+  sunny: { value: new Color(0xffd890).multiplyScalar(0.8) },
+  ground: { value: new Color(0x2f4f48).multiplyScalar(0.8) },
 };
 
 /**
@@ -149,8 +153,8 @@ const LEAF_LIGHT = {
  * (0 at a root, 1 at a tip) and `light` (how deep in the shade they sit).
  */
 const leafy = (simple: boolean, look: LeafLook): MeshLambertMaterial => {
-  const material = new MeshLambertMaterial({ map: look.map ?? null, side: DoubleSide, vertexColors: look.painted ?? false, alphaTest: look.map ? 0.45 : 0 });
-  patched(material, `leafy:${simple}:${JSON.stringify([look.sway, look.speed, look.parts, look.glow])}`, (shader) => {
+  const material = new MeshLambertMaterial({ map: look.map ?? null, color: look.tone ?? 0xffffff, side: DoubleSide, vertexColors: look.painted ?? false, alphaTest: look.map ? 0.45 : 0 });
+  patched(material, `leafy:${simple}:${JSON.stringify([look.sway, look.speed, look.parts, look.glow, look.fill])}`, (shader) => {
     shader.uniforms.uWindTime = WIND.time;
     shader.uniforms.uFeet = FEET;
     shader.uniforms.uLeafSky = LEAF_LIGHT.sky;
@@ -211,7 +215,7 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
 	#ifdef USE_ALPHATEST
 		vec2 texel = vMapUv * vec2( textureSize( map, 0 ) );
 		float level = max( 0.0, 0.5 * log2( max( dot( dFdx( texel ), dFdx( texel ) ), dot( dFdy( texel ), dFdy( texel ) ) ) ) );
-		diffuseColor.a *= 1.0 + level * 0.22;
+		diffuseColor.a *= 1.0 + level * ${(look.fill ?? 0.2).toFixed(2)};
 		#ifdef ALPHA_TO_COVERAGE
 			diffuseColor.a = clamp( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ), 0.0001 ) + 0.5, 0.0, 1.0 );
 			if ( diffuseColor.a < 0.05 ) discard;
@@ -256,8 +260,10 @@ export class StoryMaterials {
   readonly boughs: MeshLambertMaterial;
   /** Ferns, bushes and flowers. */
   readonly plants: MeshLambertMaterial;
-  /** Moss and lichen that hang. */
+  /** Moss that spills over an edge. */
   readonly hanging: MeshLambertMaterial;
+  /** Lichen that hangs in strands. */
+  readonly beards: MeshLambertMaterial;
   /** Blades of grass, shapes with no picture, that part round the hero's feet. */
   readonly blades: MeshLambertMaterial;
 
@@ -284,7 +290,7 @@ export class StoryMaterials {
       return worn(material, simple, moss, look, look.second ? assets.sets[look.second] : null);
     };
     this.bark = solid('groveBark', { bump: 1.2, moss: 0.85 });
-    this.moss = solid('groveMoss', { bump: 0.9, roughness: 0.95 });
+    this.moss = solid('groveMoss', { bump: 1, roughness: 0.95, color: 0xd9e6c4 });
     this.rock = solid('groveRock', { bump: 1.1, roughness: 0.85, moss: 0.7 });
     this.side = solid('groveRoots', { bump: 1.2, roughness: 0.92, moss: 0.95, second: 'groveRock', secondScale: 0.8 });
     this.floor = solid('groveFloor', { bump: 1, roughness: 0.95 });
@@ -302,21 +308,22 @@ export class StoryMaterials {
       : new MeshPhysicalMaterial({ map: capPicture(), roughness: 0.42, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.25 });
 
     const map = assets.foliage;
-    this.boughs = leafy(simple, { map, sway: 0.22, speed: 0.8, glow: 0.75 });
-    this.plants = leafy(simple, { map, sway: 0.13, speed: 1.2, glow: 0.8 });
-    this.hanging = leafy(simple, { map, sway: 0.1, speed: 0.9, glow: 0.55 });
+    this.boughs = leafy(simple, { map, sway: 0.22, speed: 0.8, glow: 0.7, tone: 0xc4d2c4 });
+    this.plants = leafy(simple, { map, sway: 0.13, speed: 1.2, glow: 0.6 });
+    this.hanging = leafy(simple, { map, sway: 0.1, speed: 0.9, glow: 0.18, tone: 0xc4cf9c });
+    this.beards = leafy(simple, { map, sway: 0.12, speed: 0.9, glow: 0.3, tone: 0xc9d3bd, fill: 0.05 });
     this.blades = leafy(simple, { sway: 0.1, speed: 1.4, parts: true, glow: 0.35, painted: true });
   }
 
   /** Every material, for settings that apply to all of them. */
   all(): Lit[] {
-    return [this.bark, this.moss, this.rock, this.side, this.floor, this.rings, this.cap, this.gills, this.stem, this.boughs, this.plants, this.hanging, this.blades];
+    return [this.bark, this.moss, this.rock, this.side, this.floor, this.rings, this.cap, this.gills, this.stem, this.boughs, this.plants, this.hanging, this.beards, this.blades];
   }
 
   /** Whether leaf edges are blended by the samples of each pixel, or simply cut. */
   setSamples(samples: number): void {
     const soft = samples > 0;
-    for (const material of [this.boughs, this.plants, this.hanging]) {
+    for (const material of [this.boughs, this.plants, this.hanging, this.beards]) {
       if (material.alphaToCoverage === soft) continue;
       material.alphaToCoverage = soft;
       material.needsUpdate = true;

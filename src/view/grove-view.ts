@@ -208,6 +208,8 @@ export class GroveView {
   private fishingEvents: FishingEvent[] = [];
   private level: Level | null = null;
   private follow = { x: 0, y: 0, z: 0 };
+  /** For still pictures only (the preview tools): a place to look from and at, in place of the game's camera. */
+  eye: { from: [number, number, number]; at: [number, number, number] } | null = null;
   private lowestGround = 0;
   private clock = 0;
   private sinceGoal = -1;
@@ -712,6 +714,10 @@ export class GroveView {
     }
     this.aimCamera();
     this.aimUnderwater(game);
+    if (this.eye) {
+      this.camera.position.set(...this.eye.from);
+      this.camera.lookAt(...this.eye.at);
+    }
     this.aimSun();
     FEET.value.set(x, y, z);
     // Only the stretch of the grove near the camera is drawn: the mist hides the rest.

@@ -215,12 +215,12 @@ const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () =>
           Math.round(long / 0.28),
           7,
           (across, down, point) => {
-            const depth = 0.05 + down * long;
+            const depth = 0.42 + down * long;
             const place = sideAt(start + drift * down + (0.22 / outline.length) * Math.sin(down * 6 + wiggle), depth);
             const angle = across * TAU;
             const r = thick * (1 - 0.75 * down) * (1 + 0.16 * Math.sin(angle * 3 + down * 7 + wiggle));
             // Standing off the earth, so each casts a shade of its own.
-            const lift = r * 0.75 + 0.1 * Math.max(0, Math.sin(down * 5 + wiggle * 2));
+            const lift = r * 0.75 - 0.3 * smooth(0.12, 0, down) + 0.1 * Math.max(0, Math.sin(down * 5 + wiggle * 2));
             const cx = place.x + place.outX * lift;
             const cz = place.z + place.outZ * lift;
             point.x = cx + (place.outX * Math.cos(angle) - place.outZ * Math.sin(angle)) * r;
@@ -249,7 +249,7 @@ const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () =>
       const depth = 1.1 + random() * random() * 9;
       const place = sideAt(random(), depth);
       const kind = random() < 0.6 ? 'fern' : random() < 0.6 ? 'bush' : 'gold';
-      plants.put(kind, s.x + place.x - place.outX * 0.1, place.y - 0.1, s.z + place.z - place.outZ * 0.1, (kind === 'fern' ? 0.5 : 0.42) + random() * 0.45, random() * TAU, 0xe6f0d8);
+      plants.put(kind, s.x + place.x - place.outX * 0.1, place.y - 0.1, s.z + place.z - place.outZ * 0.1, (kind === 'fern' ? 0.42 : 0.3) + random() * 0.35, random() * TAU, 0xe6f0d8);
     }
   }
 
@@ -362,6 +362,7 @@ const log = (s: Solid, materials: StoryMaterials, random: () => number, options:
 
   // Moss spilling down both sides, and lichen under it.
   const leaves = new Leaves();
+  const lichen = new Leaves();
   for (const hand of [-1, 1]) {
     fringe(leaves, length - 0.2, (along) => ({ x: hand * s.halfX * 1.02, y: s.top - 0.03, z: middleZ - (length - 0.2) / 2 + along, outX: hand, outZ: 0 }), { long: 0.85, seed: seed + hand });
     const drapes = Math.round(length * 0.55);
@@ -369,7 +370,7 @@ const log = (s: Solid, materials: StoryMaterials, random: () => number, options:
       const z = middleZ + (random() - 0.5) * (length - 0.8);
       const drape = 0.5 + random() * 0.9;
       const x = hand * s.halfX * (0.5 + 0.45 * random());
-      leaves.add({
+      lichen.add({
         picture: random() < 0.5 ? 'beardA' : 'beardB',
         steps: 2,
         side: { x: 0.3 * hand, z: 1 },
@@ -383,6 +384,7 @@ const log = (s: Solid, materials: StoryMaterials, random: () => number, options:
   const moss = new Mesh(leaves.build(), materials.hanging);
   moss.receiveShadow = true;
   group.add(moss);
+  if (lichen.triangles) group.add(new Mesh(lichen.build(), materials.beards));
 
   // Small things along the shoulders, clear of the way through.
   const plants = options.plants;

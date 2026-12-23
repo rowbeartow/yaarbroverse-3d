@@ -204,22 +204,22 @@ def umbel(s):
             s.leaf(p, d - side * 1.0 + finger * 0.42, 0.34 - 0.05 * abs(finger), 0.12, GREEN['broad'][1] * 0.8, GREEN['broad'][2], fold=0.25)
 
 
-def beard(s, seed_width):
-    """Old man's beard: pale lichen hanging in a tangle, longest in the middle. Hangs from the top."""
+def beard(s, spread):
+    """Old man's beard: pale lichen hanging in loose strands, longest in the middle, with air between. Hangs from the top."""
     r = s.random
-    for k in range(46):
-        x = 0.5 + r.normal(0, seed_width)
-        long = 3.75 * (0.35 + 0.65 * r.random()) * np.exp(-((x - 0.5) / 0.3) ** 2)
+    for k in range(21):
+        x = 0.5 + (k / 20 - 0.5) * spread * 2 + r.normal(0, 0.02)
+        long = 3.8 * (0.25 + 0.75 * r.random()) * (1 - 0.75 * abs(k / 20 - 0.5) * 2 * r.random())
         t = np.linspace(0, 1, 26)
-        wave = np.cumsum(r.normal(0, 0.018, 26))
-        px = np.clip(x + (0.5 - x) * t * 0.55 + wave * 0.6, 0.06, 0.94)
+        wave = np.cumsum(r.normal(0, 0.02, 26))
+        px = np.clip(x + (0.5 - x) * t * 0.35 + wave * 0.6, 0.06, 0.94)
         path = np.stack([px, 3.97 - long * t, 0.1 * r.random() + 0.0 * t], -1)
-        tone = mix(srgb('#8f9c5c'), srgb('#dbe0a0'), r.random())
-        s.tube(path, 0.022 * (1 - 0.6 * t), tone, 5)
-        for j in range(int(9 * long / 3)):
+        tone = mix(srgb('#8fa07a'), srgb('#dfe6c4'), r.random())
+        s.tube(path, 0.021 * (1 - 0.55 * t), tone, 5)
+        for j in range(int(7 * long)):
             p, _ = along(path, r.random())
-            a = -np.pi / 2 + r.normal(0, 0.8)
-            s.leaf(p, a, 0.16, 0.035, tone * 0.85, tone * 1.1, fold=0.1)
+            a = -np.pi / 2 + r.normal(0, 0.75)
+            s.leaf(p, a, 0.15, 0.026, tone * 0.85, tone * 1.1, fold=0.1)
 
 
 def fringe(s):
@@ -353,7 +353,7 @@ def build(name):
     elif name == 'umbel':
         umbel(s)
     elif name in ('beardA', 'beardB'):
-        beard(s, 0.17 if name == 'beardA' else 0.1)
+        beard(s, 0.36 if name == 'beardA' else 0.24)
     elif name == 'fringe':
         fringe(s)
     elif name == 'berry':

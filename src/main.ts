@@ -68,6 +68,8 @@ interface PreviewHook {
   again?: (game: Game) => boolean;
   /** True while the page holds the game still, for a still picture of one moment. */
   hold?: () => boolean;
+  /** For still pictures: where to look from and at, or null for the game's own camera. */
+  eye?: () => { from: [number, number, number]; at: [number, number, number] } | null;
 }
 const preview = (window as unknown as { __grovePreview?: PreviewHook }).__grovePreview ?? null;
 
@@ -579,6 +581,7 @@ const boot = (): void => {
     // The ghost runs on the game's own clock, so it starts when the player starts and waits while the game is paused.
     const ghostPose = ghost && mode !== 'start' ? ghost.at(game.seconds - (1 - blend) * STEP) : null;
     // While a level's models are on their way the picture still holds the level before: leave it be.
+    if (preview?.eye) view.eye = preview.eye();
     if (!fetching) view.frame(game, before, blend, running ? dt : 0, ghostPose);
     if (showRate) {
       sinceRate += dt;

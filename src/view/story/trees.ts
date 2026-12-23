@@ -65,7 +65,7 @@ export const firLeaves = (seed: number, tall: number, reach: number, bare: numbe
         lift: 0.2,
         picture,
         mirror: random() < 0.5,
-        light: 0.55 + 0.45 * share,
+        light: 0.34 + 0.66 * share ** 0.8,
         steps,
         fold: 0.26,
       });
@@ -247,6 +247,56 @@ export const cedar = (seed: number, radius: number, tall: number, clear: number,
           sway: (a) => (1 - a) * 1.6,
         });
       }
+    }
+  }
+  // Short dead limbs lower down, each with a beard of lichen and a sprig or two.
+  if (detail > 0.6) {
+    for (let k = 0; k < 9; k += 1) {
+      const height = clear * (0.42 + 0.52 * ((k + random() * 0.6) / 9));
+      const turn = k * 2.39996 + seed * 1.3;
+      const long = 1.1 + random() * 2.2;
+      const from = at(height);
+      const start = radius * thin(height) * 0.8;
+      const cos = Math.cos(turn);
+      const sin = Math.sin(turn);
+      const place = (along: number): { x: number; y: number; z: number } => ({
+        x: from.x + cos * (start + long * along),
+        y: height + long * (0.3 * along - 0.35 * along * along),
+        z: from.z + sin * (start + long * along),
+      });
+      wood.push(
+        sheet(
+          4,
+          5,
+          (across, down, point) => {
+            const middle = place(down);
+            const r = 0.17 * (1 - 0.75 * down) * (1 + smooth(0.25, 0, down));
+            const angle = across * TAU;
+            point.x = middle.x - sin * Math.cos(angle) * r;
+            point.y = middle.y + Math.sin(angle) * r;
+            point.z = middle.z + cos * Math.cos(angle) * r;
+            point.s = across;
+            point.t = down * long * 0.5;
+            point.light = 0.75;
+            point.moss = Math.sin(angle) > 0 ? 0.9 : 0;
+          },
+          { closed: true },
+        ),
+      );
+      for (let j = 0; j < 3; j += 1) {
+        const spot = place(0.3 + 0.32 * j);
+        const drape = 1 + random() * 2.2;
+        hanging.add({
+          picture: random() < 0.5 ? 'beardA' : 'beardB',
+          steps: 2,
+          side: { x: Math.cos(turn + 0.6 * j), z: Math.sin(turn + 0.6 * j) },
+          path: (a) => ({ x: spot.x, y: spot.y - drape * (1 - a), z: spot.z, half: 0.16 + drape * 0.09 }),
+          normal: () => ({ x: cos * 0.7, y: 0.4, z: sin * 0.7 }),
+          light: () => 1,
+          sway: (a) => (1 - a) * 1.8,
+        });
+      }
+      if (random() < 0.7) bough(leaves, place(0.8), turn + (random() - 0.5), 1.2 + random(), { wide: 0.6, drop: 0.5, lift: 0.1, picture: 'cedarB', light: 0.95 });
     }
   }
   return { trunk: joined(wood), leaves: leaves.build(), hanging: hanging.build() };

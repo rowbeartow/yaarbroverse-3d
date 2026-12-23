@@ -105,7 +105,7 @@ export const buildStoryForest = (level: Level, materials: StoryMaterials, plants
         point.t = point.z / 5;
         const out = Math.abs(point.x - at.centre) - at.half;
         // Bare rock breaks through where it is steep.
-        point.moss = smooth(0.45, 0.7, noise(point.x * 0.11 + 5, point.z * 0.11)) * 0.9;
+        point.moss = 0.35 + 0.65 * smooth(0.3, 0.6, noise(point.x * 0.11 + 5, point.z * 0.11));
         point.light = 0.55 + 0.45 * smooth(6, 22, out);
       }),
       materials.floor,
@@ -245,7 +245,7 @@ export const buildStoryForest = (level: Level, materials: StoryMaterials, plants
     // Its limbs begin well above the camera's view of the route.
     const size = Math.min(1.25, Math.max(0.8, (at.base + 13 - foot) / [36, 40, 33][kind]));
     const shape = cedarShapes[kind];
-    const meshes = [new Mesh(shape.trunk, materials.bark), new Mesh(shape.leaves, materials.boughs), new Mesh(shape.hanging, materials.hanging)];
+    const meshes = [new Mesh(shape.trunk, materials.bark), new Mesh(shape.leaves, materials.boughs), new Mesh(shape.hanging, materials.beards)];
     const turn = random() * TAU;
     for (const mesh of meshes) {
       mesh.position.set(x, foot - 0.4, z);
@@ -254,13 +254,12 @@ export const buildStoryForest = (level: Level, materials: StoryMaterials, plants
       group.add(mesh);
     }
     meshes[0].castShadow = true;
-    meshes[0].receiveShadow = true;
     giants.push({ near: z, meshes });
   }
 
   // ---- Undergrowth on the shoulders ----
   const long = 90 - far;
-  for (let i = 0; i < Math.round(long * (simple ? 3 : 15)); i += 1) {
+  for (let i = 0; i < Math.round(long * (simple ? 3 : 24)); i += 1) {
     const z = 32 - random() * long;
     const at = frame(z);
     const side = random() < 0.5 ? -1 : 1;
@@ -276,7 +275,7 @@ export const buildStoryForest = (level: Level, materials: StoryMaterials, plants
     const golden = side < 0 ? 0.42 : 0.16;
     if (patch > 0.52 && pick < golden) plants.put('gold', x, y - 0.1, z, 1 + random() * 1.4, random() * TAU);
     else if (pick < 0.5) plants.put('fern', x, y - 0.05, z, 1 + random() * 1.1, random() * TAU, side < 0 ? 0xfff6c8 : 0xdcf0dc);
-    else if (pick < 0.78) plants.put('bush', x, y - 0.1, z, 0.9 + random() * 1.3, random() * TAU, side < 0 ? 0xfff2b8 : 0xcfe8d4);
+    else if (pick < 0.78) plants.put('bush', x, y - 0.1, z, 0.7 + random() * 1.1, random() * TAU, side < 0 ? 0xfff2b8 : 0xcfe8d4);
     else if (pick < 0.86) plants.put('berry', x, y - 0.1, z, 1 + random() * 0.8, random() * TAU);
     else if (pick < 0.92) plants.put('umbel', x, y - 0.05, z, 0.9 + random() * 0.6, random() * TAU);
     else if (pick < 0.96) plants.put('reeds', x, y - 0.05, z, 0.9 + random() * 0.7, random() * TAU);
@@ -376,9 +375,9 @@ void main() {
       opacity: 0.85,
       blending: AdditiveBlending,
       depthWrite: false,
-      fog: false,
     }),
   );
+  (motes.material as PointsMaterial).defines = { AIR_GLOW: '' };
   motes.renderOrder = 7;
   group.add(motes);
 

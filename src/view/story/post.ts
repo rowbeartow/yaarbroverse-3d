@@ -193,11 +193,13 @@ void main() {
 	c = curve( c );
 	float grey = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	// Warm lights, cool darks, and fuller colour.
-	c = mix( vec3( grey ), c, 1.12 );
+	c = mix( vec3( grey ), c, 1.06 );
 	c *= mix( vec3( 0.93, 1.0, 1.08 ), vec3( 1.04, 1.0, 0.94 ), smoothstep( 0.05, 0.7, grey ) );
 	vec2 off = ( vUv - 0.5 ) * vec2( 1.0, 0.85 );
 	c *= 1.0 - dot( off, off ) * 0.42;
 	c = saturate( c );
+	// Deeper darks and clearer lights.
+	c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.38 );
 	c = mix( pow( c, vec3( 0.41666 ) ) * 1.055 - vec3( 0.055 ), c * 12.92, vec3( lessThanEqual( c, vec3( 0.0031308 ) ) ) );
 	// A grain too fine to see, so the haze never shows in bands.
 	c += ( fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) / 255.0;

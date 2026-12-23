@@ -116,8 +116,8 @@ const tuftShape = (blades: number, steps: number): BufferGeometry => {
   const sways: number[] = [];
   const lights: number[] = [];
   const index: number[] = [];
-  const root = new Color(0x4d7417);
-  const tip = new Color(0xc3d352);
+  const root = new Color(0x35600f);
+  const tip = new Color(0xa8c544);
   const tone = new Color();
   for (let k = 0; k < blades; k += 1) {
     const turn = k * 2.39996 + random();

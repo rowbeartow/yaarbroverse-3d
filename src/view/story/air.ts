@@ -16,13 +16,13 @@ export const AIR = {
     /** Toward the sun. */
     uAirSun: { value: STORY_SUN.clone() },
     /** The haze looking toward the sun, away from it, and down in the valley. */
-    uAirGold: { value: new Color(0xffd48a) },
-    uAirBlue: { value: new Color(0x6fa6c4) },
-    uAirDeep: { value: new Color(0x2f6f8f) },
+    uAirGold: { value: new Color(0xffc062).multiplyScalar(1.25) },
+    uAirBlue: { value: new Color(0x5f9cc0) },
+    uAirDeep: { value: new Color(0x1f5f86) },
     /** x: 1 for the storybook air, 0 for the plain mist. y: how thick the haze is per metre. z: where the valley's haze begins. w: how fast it thickens going down. */
-    uAirShape: { value: new Vector4(0, 0.011, -3, 0.05) },
+    uAirShape: { value: new Vector4(0, 0.0092, -5, 0.052) },
     /** How far from the camera the haze begins. */
-    uAirNear: { value: 20 },
+    uAirNear: { value: 25 },
   },
 };
 
@@ -44,7 +44,7 @@ vec3 airTint( vec3 ray, float height ) {
 	float sun = clamp( dot( toward, uAirSun ) * 0.5 + 0.5, 0.0, 1.0 );
 	float down = clamp( ( uAirShape.z - height ) * 0.035, 0.0, 1.0 );
 	vec3 tint = mix( uAirBlue, uAirDeep, down );
-	return mix( tint, uAirGold, pow( sun, 5.0 ) * ( 1.0 - 0.75 * down ) );
+	return mix( tint, uAirGold, pow( sun, 4.0 ) * ( 1.0 - 0.75 * down ) );
 }`;
 
 let installed = false;
