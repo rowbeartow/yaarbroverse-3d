@@ -301,7 +301,8 @@ export class StoryMaterials {
         : new MeshStandardMaterial({ map, roughness, metalness: 0, side: doubleSided ? DoubleSide : FrontSide });
     // Cut wood keeps a little warmth of its own, so a log's end in the shade still reads as wood.
     this.rings = plain(ringsPicture(), 0.8);
-    this.rings.emissive.setHex(0x3a2410);
+    this.rings.color.setHex(0xffdca8);
+    this.rings.emissive.setHex(0x5e3c1c);
     this.rings.emissiveMap = ringsPicture();
     this.gills = plain(gillsPicture(), 0.9, true);
     this.stem = simple ? new MeshLambertMaterial({ color: 0xf6e9cf }) : new MeshStandardMaterial({ color: 0xf6e9cf, roughness: 0.8 });

@@ -167,8 +167,9 @@ const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () =>
     const tuck = -0.3 * smooth(0, 0.5, depth) * (1 - smooth(1, 2.6, depth));
     const buttress = rough(wx * 0.19 + seed, y * 0.05, wz * 0.19) * 2.9 * smooth(1.2, 5, depth);
     // Ledges: the crag steps out, holds, and steps out again.
-    const stepAt = depth * 0.34 + 0.9 * noise(wx * 0.12, wz * 0.12, 3.3);
-    const ledge = (Math.floor(stepAt) + smooth(0.55, 0.95, stepAt - Math.floor(stepAt))) * 0.75 * smooth(2.4, 4.5, depth);
+    // Where it steps differs from one side to the next, so no ledge runs all the way round.
+    const stepAt = depth * 0.3 + 3.4 * noise(wx * 0.2, wz * 0.2, 3.3);
+    const ledge = (Math.floor(stepAt) + smooth(0.6, 0.95, stepAt - Math.floor(stepAt)) - 1.7) * 0.8 * smooth(2.4, 4.5, depth);
     const lumps = 0.34 * rough(wx * 0.62 + seed, y * 0.62, wz * 0.62) * smooth(0.3, 1.6, depth);
     const out = tuck + buttress + ledge + lumps + 0.004 * depth * depth;
     x += edge.outX * out;
@@ -188,7 +189,8 @@ const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () =>
           point.y = at.y;
           point.z = at.z;
           point.s = across * tiles;
-          point.t = depth / 4;
+          // The crag widens as it drops, so its picture is let out downward by as much: blocks grow, and never stretch.
+          point.t = (tiles / 1.57) * Math.log(1 + (1.57 * depth) / outline.length);
           point.blend = smooth(1.7, 3.6, depth + 1.1 * rough(at.x * 0.5 + seed, at.z * 0.5, 7));
           const patches = smooth(0.52, 0.78, noise(at.x * 0.42 + seed, at.y * 0.3, at.z * 0.42));
           point.moss = Math.max(patches * 0.8, 0.9 * (1 - smooth(0.15, 0.7, depth)));
@@ -702,8 +704,10 @@ const mushroom = (s: Solid, materials: StoryMaterials, plants: Plants, random: (
           point.x = Math.cos(angle) * Math.max(r, 0) * wave;
           point.y = y;
           point.z = Math.sin(angle) * Math.max(r, 0) * wave;
-          point.s = 0.5 + (Math.cos(angle) * r) / (radius * 2.36);
-          point.t = 0.5 + (Math.sin(angle) * r) / (radius * 2.36);
+          // The gills are pictured from below; the cap from its middle out along its curve, so spots at the rim stay round.
+          const reach = material === materials.gills ? r / (radius * 2.36) : 0.49 * (1 - down);
+          point.s = 0.5 + Math.cos(angle) * reach;
+          point.t = 0.5 + Math.sin(angle) * reach;
         },
         { closed: true, flip: true },
       ),

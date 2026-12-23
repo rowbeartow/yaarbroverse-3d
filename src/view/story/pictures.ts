@@ -79,3 +79,32 @@ export const capPicture = (): CanvasTexture =>
       }
     }
   });
+
+/** Leaf shade: where leaves overhead stop the sun. Clusters of small leaves with sky between them, so the ground is dappled. */
+export const leafShadePicture = (): CanvasTexture =>
+  draw('story-shade', 1024, (pen, size) => {
+    const random = seeded(77);
+    pen.clearRect(0, 0, size, size);
+    pen.fillStyle = '#000';
+    const leaf = (x: number, y: number, long: number, turn: number): void => {
+      // Drawn again past each edge, so the picture repeats without a seam.
+      for (const dx of [-size, 0, size]) {
+        for (const dy of [-size, 0, size]) {
+          if (x + dx < -long || x + dx > size + long || y + dy < -long || y + dy > size + long) continue;
+          pen.beginPath();
+          pen.ellipse(x + dx, y + dy, long, long * 0.42, turn, 0, Math.PI * 2);
+          pen.fill();
+        }
+      }
+    };
+    for (let i = 0; i < 40; i += 1) {
+      const cx = random() * size;
+      const cy = random() * size;
+      const wide = 40 + random() * 62;
+      for (let k = 0; k < 46; k += 1) {
+        const turn = random() * Math.PI * 2;
+        const out = Math.sqrt(random()) * wide * (0.7 + 0.6 * random());
+        leaf(cx + Math.cos(turn) * out, cy + Math.sin(turn) * out, 8 + random() * 13, random() * Math.PI);
+      }
+    }
+  });

@@ -27,7 +27,8 @@ import type { Level } from '../../game/level';
 import type { Forest } from '../forest';
 import { WIND } from '../materials';
 import { noise, rough, seeded, smooth } from '../noise';
-import { canopyPicture, glowPicture, rayPicture } from '../pictures';
+import { glowPicture, rayPicture } from '../pictures';
+import { leafShadePicture } from './pictures';
 import { STRETCH, inDetail, inView, routeOf } from '../route';
 import { AIR, STORY_SUN } from './air';
 import { sprig } from './foliage-sheet';
@@ -283,7 +284,7 @@ export const buildStoryForest = (level: Level, materials: StoryMaterials, plants
   // Leaf shade: a sheet high overhead that is never drawn but shapes the
   // sun's shadows, so light falls on the route in moving patches.
   const top = Math.max(...level.solids.map((s) => s.top));
-  const shadePicture = canopyPicture().clone();
+  const shadePicture = leafShadePicture();
   const shadeLong = 190 - far;
   shadePicture.repeat.set(6, Math.max(4, Math.round(shadeLong / 24)));
   shadePicture.needsUpdate = true;

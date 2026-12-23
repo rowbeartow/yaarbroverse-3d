@@ -208,7 +208,7 @@ def block(s, at, size, turn, lean, tone):
     v = np.linspace(0, np.pi, rows)[:, None]
     u = np.linspace(0, TAU, cols + 1)[None, :]
 
-    def square(x, sharp=0.26):
+    def square(x, sharp=0.17):
         return np.sign(x) * np.abs(x) ** sharp
 
     x = square(np.sin(v)) * square(np.cos(u))
@@ -228,12 +228,13 @@ def rock(size):
     r = s.random
     span = 4.0
     s.grid(np.stack(np.meshgrid(np.linspace(-1, 5, 4), np.linspace(-1, 5, 4)), -1)[..., [0, 1, 1]] * [1, 1, 0] + [0, 0, -0.55], srgb('#33383f'))
-    for low, count, wide in ((-0.42, 60, 0.62), (-0.2, 46, 0.5), (0.0, 30, 0.34), (0.14, 14, 0.22)):
+    # Tall split slabs, as a cliff breaks: the big ones deep, slivers and broken ends in front.
+    for low, count, wide, tall in ((-0.42, 30, 0.6, 1.5), (-0.24, 22, 0.46, 1.25), (-0.06, 16, 0.34, 0.95), (0.08, 12, 0.24, 0.6), (0.12, 9, 0.4, 0.22)):
         for _ in range(count):
             p = r.random(2) * span
-            w = wide * (0.7 + 0.7 * r.random())
+            w = wide * (0.65 + 0.7 * r.random())
             tone = mix(mix(srgb('#66717d'), srgb('#a39c8c'), r.random()), srgb('#7d8b78'), 0.35 * r.random())
-            block(s, [p[0], p[1], low], [w, w * (0.36 + 0.3 * r.random()), 0.24 * (0.8 + 0.5 * r.random())], r.normal(0, 0.16), r.normal(0, 0.2, 2), tone)
+            block(s, [p[0], p[1], low], [w, tall * (0.6 + 0.6 * r.random()), 0.26 * (0.8 + 0.5 * r.random())], r.normal(0, 0.09), r.normal(0, 0.24, 2) * [0.5, 1.3], tone)
     color, shade, normal = from_shapes(s, span, size, 1.4, sun=0.25)
     fine = value_noise(size, 20, 5, 5)
     layers = blur_across(value_noise(size, 40, 6, 3), 26)

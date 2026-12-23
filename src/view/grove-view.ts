@@ -214,6 +214,8 @@ export class GroveView {
   private follow = { x: 0, y: 0, z: 0 };
   /** For still pictures only (the preview tools): a place to look from and at, in place of the game's camera. */
   eye: { from: [number, number, number]; at: [number, number, number] } | null = null;
+  /** True while a preview page asks for the look the grove had before the storybook one. */
+  private firstLook = false;
   private lowestGround = 0;
   private clock = 0;
   private sinceGoal = -1;
@@ -374,7 +376,7 @@ export class GroveView {
     let solids: LevelSolids;
     let forest: Forest;
     let release: LevelView['release'] = null;
-    if (STORY.has(scenery)) {
+    if (this.storybook(scenery)) {
       const materials = this.story();
       const plants = new Plants();
       solids = buildStorySolids(level, materials, this.materials, plants, (s) => lakeKind(s, this.materials, level));
@@ -954,6 +956,32 @@ export class GroveView {
     this.sun.position.copy(middle).addScaledVector(this.sunFrom, 90);
   }
 
+  /** Whether these surroundings are drawn in the storybook look. */
+  private storybook(scenery: SceneryName = this.scenery): boolean {
+    return STORY.has(scenery) && !this.firstLook;
+  }
+
+  /** For a preview page: the same place in the first look (true) or the storybook look, changed on the spot. */
+  setFirstLook(first: boolean): void {
+    if (first === this.firstLook) return;
+    this.firstLook = first;
+    this.rebuild();
+  }
+
+  /** Builds the scene again as it is, with the camera and the hero where they are. */
+  private rebuild(): void {
+    if (!this.level || !this.heroName) return;
+    const kept = { follow: this.follow, sinceGoal: this.sinceGoal, blink: this.blink, turn: this.hero?.root.rotation.y ?? 0 };
+    const ghost = this.ghostName;
+    this.show(this.level, this.heroName, this.scenery);
+    // The ghost is rebuilt with the same plain or full shading as everything else.
+    this.setGhost(ghost);
+    this.follow = kept.follow;
+    this.sinceGoal = kept.sinceGoal;
+    this.blink = kept.blink;
+    if (this.hero) this.hero.root.rotation.y = kept.turn;
+  }
+
   /** The storybook surfaces, made when first needed. */
   private story(): StoryMaterials {
     if (this.storyMaterials && this.storyMaterials.simple !== this.tier.simple) {
@@ -966,7 +994,7 @@ export class GroveView {
 
   /** Sets the sun, the air and the light for the surroundings about to be shown. */
   private chooseLook(scenery: SceneryName): void {
-    const story = STORY.has(scenery);
+    const story = this.storybook(scenery);
     setAir(story, this.tier.simple);
     this.sunFrom = story ? STORY_SUN : FIRST_SUN;
     RIM.uniforms.uRim.value = story ? 0.9 : 0;
@@ -978,7 +1006,7 @@ export class GroveView {
   /** The sunlight and the light from all round, for the look and the tier. */
   private applyLight(): void {
     const { tier } = this;
-    const story = STORY.has(this.scenery);
+    const story = this.storybook();
     this.fill.intensity = tier.simple ? 2.1 : 0;
     this.sun.color.setHex(story ? STORY_SUNLIGHT.color : 0xffe6bd);
     this.sun.intensity = (story ? STORY_SUNLIGHT.strength : 3.1) * (tier.simple ? 0.74 : 1);
@@ -997,7 +1025,7 @@ export class GroveView {
     this.post = null;
     const { width, height } = this.size;
     const ratio = renderer.getPixelRatio();
-    if (STORY.has(this.scenery) && !tier.simple) {
+    if (this.storybook() && !tier.simple) {
       this.post = new StoryPost(renderer, { samples: tier.samples, shade: tier.bloom });
       this.post.setSize(Math.floor(width * ratio), Math.floor(height * ratio));
       this.story().setSamples(tier.samples);
@@ -1107,17 +1135,7 @@ export class GroveView {
     if (this.materials.simple !== tier.simple) {
       this.materials.dispose();
       this.materials = new Materials(this.assets, tier.simple);
-      if (this.level && this.heroName) {
-        const kept = { follow: this.follow, sinceGoal: this.sinceGoal, blink: this.blink, turn: this.hero?.root.rotation.y ?? 0 };
-        const ghost = this.ghostName;
-        this.show(this.level, this.heroName, this.scenery);
-        // The ghost is rebuilt with the same plain or full shading as everything else.
-        this.setGhost(ghost);
-        this.follow = kept.follow;
-        this.sinceGoal = kept.sinceGoal;
-        this.blink = kept.blink;
-        if (this.hero) this.hero.root.rotation.y = kept.turn;
-      }
+      this.rebuild();
     }
     this.applyLight();
 
