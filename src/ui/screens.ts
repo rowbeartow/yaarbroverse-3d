@@ -402,6 +402,18 @@ export class Screens {
     }
   }
 
+  private readonly swimArrow = el('#swim-arrow');
+
+  /** The arrow to a swimmer's beacon: where it sits (-1 to 1 each way, up positive) and which way it points, or null for none. */
+  setSwimArrow(arrow: { x: number; y: number; angle: number } | null): void {
+    this.swimArrow.hidden = arrow === null;
+    if (!arrow) return;
+    this.swimArrow.style.left = `${50 + arrow.x * 50}%`;
+    this.swimArrow.style.top = `${50 - arrow.y * 50}%`;
+    // The shape points right; the screen's y runs down.
+    this.swimArrow.style.setProperty('--turn', `${-arrow.angle}rad`);
+  }
+
   /**
    * A message never lies under a boss's health bar: both stand at the bottom
    * middle of the screen, so while the bar is up the message stands clear

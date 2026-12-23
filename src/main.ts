@@ -34,6 +34,7 @@ import { passageNear } from './game/swim';
 import type { Level } from './game/level';
 import { Controls } from './input/controls';
 import { stickToLevel } from './view/route-camera';
+import { StickFrame } from './view/swim-camera';
 import { findLevel, levelFromAddress, listedLevels, shownLevels } from './levels';
 import { GhostStore } from './save/ghost-store';
 import { loadGhost, saveGhost, type GhostSlot } from './save/ghosts';
@@ -64,7 +65,8 @@ interface PreviewHook {
   at?: string;
   difficulty?: Difficulty;
   hero?: HeroName;
-  pilot?: (game: Game) => Input;
+  /** Plays in place of the controls. Null from it hands this step to the player. */
+  pilot?: (game: Game) => Input | null;
   again?: (game: Game) => boolean;
   /** True while the page holds the game still, for a still picture of one moment. */
   hold?: () => boolean;
@@ -85,6 +87,9 @@ const boot = (): void => {
   let mode: Mode = 'start';
   let before = { x: game.x, y: game.y, z: game.z };
   let owed = 0;
+  // The stick follows the camera; underwater, where the camera follows the swimmer, a held direction keeps its meaning.
+  const stickFrame = new StickFrame();
+  const steer = (input: Input): Input => (view ? stickToLevel(input, stickFrame.facing(input, view.facing, view.swimView)) : input);
   let sinceGoal = 0;
   let turned = false;
   const seen = new Set<string>();
@@ -515,7 +520,7 @@ const boot = (): void => {
       while (owed >= STEP && steps < 6) {
         before = { x: game.x, y: game.y, z: game.z };
         // The stick follows the camera: up is away from it, whichever way it faces (src/view/route-camera.ts).
-        game.step(mode !== 'playing' ? IDLE : preview?.pilot ? preview.pilot(game) : stickToLevel(controls.read(), view.facing));
+        game.step(mode !== 'playing' ? IDLE : (preview?.pilot?.(game) ?? steer(controls.read())));
         // After a fall, or after running out of hearts, the hero is somewhere else entirely: do not slide there.
         if (game.events.some((event) => event.type === 'fall' || event.type === 'restored')) before = { x: game.x, y: game.y, z: game.z };
         view.handle(game.events);
@@ -541,6 +546,8 @@ const boot = (): void => {
         : null;
       if (fishLabel) screens.setFishing(fishLabel);
       else screens.setSwimming(game.swimming);
+      // Underwater, an arrow points to the swimmer's beacon when it is off the screen.
+      screens.setSwimArrow(mode === 'playing' ? (view.swimGuide()?.arrow ?? null) : null);
       if (atSpot && !wasAtSpot && game.fishing?.phase === 'off' && game.seconds >= newsUntil) screens.say(fishingHint(isTouchDevice()), 4);
       wasAtSpot = atSpot;
       screens.setLine(game.fishing?.phase === 'hooked' ? { strain: game.fishing.strain, fight: game.fishing.fight, warn: canSnap } : null);
@@ -671,6 +678,14 @@ const boot = (): void => {
       /** What the sound is doing: whether it has been unlocked, muted, and what has played. */
       get sound() {
         return { unlocked: sound.unlocked, muted: sound.muted, ...player.info() };
+      },
+      /** The swimmer's guide underwater: where the beacon stands, and the arrow to it when it is off the screen. */
+      get swimGuide() {
+        return view ? view.swimGuide() : null;
+      },
+      /** The swimmer's own view underwater: how far in the picture is, where the camera is and looks, and whether the hero is drawn. */
+      get swimView() {
+        return view ? view.swimInfo() : null;
       },
       /** The picture itself, for looking into when something draws wrong or slowly. */
       get view() {
