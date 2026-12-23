@@ -986,3 +986,7 @@ Claude's calls, building it. The first-person view is gone; this replaces "Under
 - **Light shafts, motes and bubbles** are kept and turned down (shafts 0.24, 44 bubbles, both fainter), and the beacon is drawn over them.
 - **The stick** is as it was built for the first view: a held direction keeps its meaning while the view turns.
 - **Frames**: nothing new is drawn against the first-person version, and the swimmer is drawn again, as at the surface. A cloud session cannot measure frames a second: the owner checks 60 on Hard with `?fps`.
+
+## 2026-12-23: The owner likes the underwater chase camera
+
+The owner's words, after playing it on the preview page: "Swimming is much, much better." The chase camera, its beacon and its arrow stay as built on 2026-12-04. Frames a second on Hard in Safari on the Mac are still his to measure.

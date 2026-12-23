@@ -1,6 +1,6 @@
 # Session handoff
 
-Last updated: 2026-12-04. Rewritten at the owner's ask after two rounds of his playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry). **One thing waits for his OK: the underwater chase camera (pull request 103).** Everything else from those notes is merged and live. Milestone eleven, part two is otherwise where it was: the pike fight and the rescue are live; Walblum's kick, Claw Slash and seven sounds wait for his OK on their pages. Everything under "The record" is as earlier sessions wrote it.
+Last updated: 2026-12-23. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. Milestone eleven, part two is otherwise where it was: the pike fight and the rescue are live; Walblum's kick, Claw Slash and seven sounds wait for his OK on their pages. Everything under "The record" is as earlier sessions wrote it.
 
 ## First: what the playtests changed
 
@@ -11,21 +11,17 @@ Last updated: 2026-12-04. Rewritten at the owner's ask after two rounds of his p
 - **The monster pike shows and sounds when a hit counts, and when one bounces off** (104): gold glow, ring and arrow and "Hit it now!" on its bar while open; a cold flash, a pale ring and a clonk for a hit that does not count. The rules report a roll or pounce that touched it and did not count (`glanced`); nothing in the fight changed. His OK on the look and both sounds (`pike-open.wav`, `pike-shrug.wav`).
 - **Messages stand above a boss's health bar** (106; `liftMessage` in `src/ui/screens.ts`).
 - **The hooked pike leaps through every thrash, with the line at its mouth** (108; `src/view/pike-leap.ts`, `mouth` in `src/view/pike.ts`). Looks and sound only.
-
-**Waiting for his OK. Do not merge before he says so:**
-
-- **Pull request 103 (draft), branch `claude/backup-underwater-view`: the underwater camera.** Its history matters. First it was the swimmer's own eyes; he found that better than the old view but could not tell where to swim. Direction cues were added; he still could not. **It is now a third-person chase camera** (his word, 2026-12-04): 4.4 m behind and 1.5 m above the swimmer, following their heading, pulled in toward them wherever rock, the bed, the surface or a tunnel's roof is in the way (`SWIM_CAMERA`, `pullIn`, `easeOut` in `src/view/swim-camera.ts`; `aimUnderwater` in `src/view/grove-view.ts`). With it:
+- **The underwater chase camera** (103). His word after playing it on the preview page: "Swimming is much, much better." First it was the swimmer's own eyes, then those with direction cues, and he could not tell where to swim with either. It is a third-person chase camera: 4.4 m behind and 1.5 m above the swimmer, following their heading, pulled in toward them wherever rock, the bed, the surface or a tunnel's roof is in the way (`SWIM_CAMERA`, `pullIn`, `easeOut` in `src/view/swim-camera.ts`; `aimUnderwater` in `src/view/grove-view.ts`). With it:
   - a gold beacon at the next place on the route, or at a rock tunnel's mouth and then its far end (`src/view/swim-guide.ts`, `src/view/swim-beacon.ts`), shown whenever a hero is in the water, drawn through murk and rock, and gone faint where the swimmer is in front of it;
   - a gold arrow at the edge of the screen when the beacon is out of view (`#swim-arrow`);
   - light shafts, motes and bubbles, turned down so nothing covers the swimmer;
   - a held stick keeps its direction while the view turns (`StickFrame`).
-- **He retests on the preview page**: https://claude.ai/artifact/E1YES8egryVkuzKfwPPPnB , "Swimming underwater (the Open Water)" and "The Rock Tunnel" with "Play it yourself". The page is built from the branch `claude/backup-both` (the camera branch with `main` merged in): `node tools/preview/lake.mjs <folder>`. It also has "The monster pike in the water (fishing skipped)" and "The pike on the line, about to thrash".
-- **Frames a second are his to measure**: he asked that it hold 60 on Hard in Safari on the Mac. A cloud session counts what is drawn, not frames. Underwater it draws four small things more than `main` (the beacon's three and the bubbles); on the high tier in the test browser the Open Water mid swim was 755,303 triangles in 315 draw calls and the tunnel 748,812 in 308 (`node tools/draw-measure.mjs cocolalla hard`).
-- **When he says OK**: merge `main` into the branch (its notes in `docs/decisions.md` and `CLAUDE.md` will want both sides kept), take "do not merge" out of the title, mark it ready, and merge when the checks pass. If he asks for changes, they go on the same branch and the page is published again at the same address.
+
+**Still his to measure: frames a second underwater.** He asked that it hold 60 on Hard in Safari on the Mac, and has not said what he saw. A cloud session counts what is drawn, not frames. Underwater it draws four small things more than before (the beacon's three and the bubbles); on the high tier in the test browser the Open Water mid swim was 755,303 triangles in 315 draw calls and the tunnel 748,812 in 308 (`node tools/draw-measure.mjs cocolalla hard`).
 
 **Not known:** the owner's first message of 2026-12-02 reached no session. From his later words it asked for the quality fix and for the line to run to the pike's mouth, both done. If it asked for anything else, he has not repeated it.
 
-**Branches.** A cloud session cannot delete a branch on GitHub (it is refused), so the owner deletes them at https://github.com/rowbeartow/yaarbroverse-3d/branches/all . In use and to be kept: `claude/backup-underwater-view` (pull request 103), `claude/backup-both` (the preview page's build), `claude/backup-kick-and-slash` (the moves). Every other `claude/backup-*` branch, `claude/pike-leap`, `claude/youthful-hawking-0m9lxu` and `claude/beautiful-brown-b05lj1` can be deleted: their work is merged.
+**Branches.** A cloud session cannot delete a branch on GitHub (it is refused), so the owner deletes them at https://github.com/rowbeartow/yaarbroverse-3d/branches/all . In use and to be kept: `claude/backup-kick-and-slash` (the moves). Every other `claude/backup-*` branch, `claude/pike-leap`, `claude/youthful-hawking-0m9lxu` and `claude/beautiful-brown-b05lj1` can be deleted: their work is merged. So can `claude/backup-underwater-view` and `claude/backup-both`, once pull request 103 is merged.
 
 **Two things that went wrong, to avoid again.**
 
