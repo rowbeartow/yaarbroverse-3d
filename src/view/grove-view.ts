@@ -23,6 +23,7 @@ import {
   type Material,
   type Mesh,
   type Object3D,
+  type Texture,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -55,14 +56,22 @@ import { ENEMY_MODELS, EnemyView, modelFileFor, modelFilesOf } from './enemies';
 import { enemiesInSight } from './sight';
 import { HERO_MODEL_FILES, buildHero, type HeroView, type Pose } from './heroes';
 import { buildLake } from './lake';
-import { Materials, WIND, installMist } from './materials';
+import { Materials, WIND } from './materials';
 import { seeded } from './noise';
 import { MIST_COLOR } from './pictures';
 import { UnderwaterView } from './underwater';
 import { UNDERWATER_FOG, WaterView, sightBlocked, underwaterCeiling, underwaterDepth } from './water';
 import { MIST_FAR, MIST_NEAR, inDetail, inView } from './route';
 import { TIERS, TierChooser, frameRateGoal, isTierName, startingTier, type Tier, type TierName } from './quality';
-import { MIST_BOTTOM, MIST_TOP, animateMushroom, blobShadow, buildSolids, placeMoving, type LevelSolids } from './scenery';
+import { MIST_BOTTOM, MIST_TOP, animateMushroom, blobShadow, buildSolids, lakeKind, placeMoving, type LevelSolids } from './scenery';
+import { STORY_SUN, installAir, setAir } from './story/air';
+import { STORY_SUNLIGHT, buildStoryForest } from './story/forest';
+import { FEET, StoryMaterials } from './story/materials';
+import { Plants } from './story/plants';
+import { StoryPost } from './story/post';
+import { RIM, rimLit } from './story/rim';
+import { storyLight } from './story/sky';
+import { buildStorySolids } from './story/solids';
 
 /** Where the camera sits relative to the hero: behind, above, looking ahead and down. */
 const CAMERA = { back: 12, up: 8, lookAhead: 4.5, lookUp: 1, fieldOfView: 50 };
@@ -78,8 +87,10 @@ const fishingPose = (state: FishingState | null): Pose['fishing'] => {
   return { phase, timer: state.timer, reeling: state.reeling };
 };
 
-/** Which way the sunlight travels from: left, above and a little behind the camera. */
-const SUN_FROM = new Vector3(-0.52, 0.76, 0.4).normalize();
+/** Which way the sunlight travels from in the first look: left, above and a little behind the camera. */
+const FIRST_SUN = new Vector3(-0.52, 0.76, 0.4).normalize();
+/** How bright the storybook picture is taken. */
+const STORY_EXPOSURE = 1;
 /** How much ground the sun's shadows cover around the hero, in metres. */
 const SHADOW_REACH = 34;
 
@@ -124,10 +135,16 @@ const SURROUNDINGS: Record<SceneryName, typeof buildForest> = {
   lake: buildLake,
 };
 
+/** Surroundings drawn in the storybook look (src/view/story/). The rest keep the first look until their turn. */
+const STORY: ReadonlySet<SceneryName> = new Set(['forest']);
+
 interface LevelView extends LevelSolids {
   root: Group;
   forest: Forest;
-  scatter: Scatter;
+  /** Small growing things, drawn a stretch at a time. */
+  scatter: { show(heroZ: number): void; setDetail(share: number): void };
+  /** Frees what the storybook surroundings made for themselves, in a level drawn that way. */
+  release: (() => void) | null;
   /** The level's pools, if it has any. */
   water: WaterView | null;
   /** The level's ropes, if it has any. */
@@ -165,6 +182,11 @@ export class GroveView {
   private materials: Materials;
   private readonly chooser: TierChooser;
   private readonly automatic: boolean;
+  /** The storybook look's surfaces, light and picture finishing, made the first time a level needs them. */
+  private storyMaterials: StoryMaterials | null = null;
+  private storyEnvironment: Texture | null = null;
+  private post: StoryPost | null = null;
+  private sunFrom = FIRST_SUN;
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
   private tier: Tier;
@@ -258,7 +280,7 @@ export class GroveView {
     automatic: boolean,
     touch: boolean,
   ) {
-    installMist(MIST_TOP, MIST_BOTTOM);
+    installAir(MIST_TOP, MIST_BOTTOM);
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1;
     // Count what a whole frame draws, glow passes included (for the frame counter).
@@ -328,16 +350,37 @@ export class GroveView {
     this.level = level;
     this.heroName = heroName;
     this.scenery = scenery;
-    const random = seeded(20261110);
-    const scatter = new Scatter();
-    const solids = buildSolids(level, this.materials, scatter, random);
-    const forest = SURROUNDINGS[scenery](level, this.materials, scatter, random);
+    this.levelView?.release?.();
+    this.chooseLook(scenery);
+    let scatter: LevelView['scatter'];
+    let small: Object3D;
+    let solids: LevelSolids;
+    let forest: Forest;
+    let release: LevelView['release'] = null;
+    if (STORY.has(scenery)) {
+      const materials = this.story();
+      const plants = new Plants();
+      solids = buildStorySolids(level, materials, this.materials, plants, (s) => lakeKind(s, this.materials, level));
+      const surroundings = buildStoryForest(level, materials, plants, this.renderer);
+      forest = surroundings;
+      release = () => surroundings.dispose();
+      plants.build(materials);
+      small = plants.group;
+      scatter = plants;
+    } else {
+      const random = seeded(20261110);
+      const decor = new Scatter();
+      solids = buildSolids(level, this.materials, decor, random);
+      forest = SURROUNDINGS[scenery](level, this.materials, decor, random);
+      small = decor.build(this.materials);
+      scatter = decor;
+    }
     this.mist = forest.fog ?? { near: MIST_NEAR, far: MIST_FAR };
     const haze = this.scene.fog as Fog;
     haze.near = this.mist.near;
     haze.far = this.mist.far;
     const root = new Group();
-    root.add(solids.group, forest.group, scatter.build(this.materials));
+    root.add(solids.group, forest.group, small);
     const water = level.water?.length ? new WaterView(level.water, this.materials, this.tier.simple, !forest.lakeBed) : null;
     if (water) root.add(water.group);
     const under = level.water?.length ? new UnderwaterView(level.water, this.tier.simple) : null;
@@ -385,11 +428,12 @@ export class GroveView {
       root.add(rescue.group);
     }
     this.fishingEvents = [];
-    this.levelView = { ...solids, root, forest, scatter, water, ropes, stones, under, pickups, weeds, fishing, pike, rescue };
+    this.levelView = { ...solids, root, forest, scatter, release, water, ropes, stones, under, pickups, weeds, fishing, pike, rescue };
     this.swimEvents = [];
     this.under = 0;
     this.hero = buildHero(heroName, this.assets, this.tier.simple);
     this.scene.add(root, this.hero.root);
+    for (const character of [this.hero.root, ...this.enemies.map((enemy) => enemy.root), ...(this.boss ? [this.boss.root] : [])]) rimLit(character);
     this.lowestGround = Math.min(...level.solids.map((s) => s.top));
     this.follow = { ...level.spawn };
     this.sinceGoal = -1;
@@ -669,6 +713,7 @@ export class GroveView {
     this.aimCamera();
     this.aimUnderwater(game);
     this.aimSun();
+    FEET.value.set(x, y, z);
     // Only the stretch of the grove near the camera is drawn: the mist hides the rest.
     levelView.forest.update(WIND.time.value, this.follow.z);
     levelView.scatter.show(this.follow.z);
@@ -679,7 +724,8 @@ export class GroveView {
     }
     levelView.forest.sky.position.copy(this.camera.position);
 
-    if (this.composer) this.composer.render();
+    if (this.post) this.post.render(this.scene, this.camera, STORY_EXPOSURE);
+    else if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
   }
 
@@ -769,8 +815,8 @@ export class GroveView {
     const ahead = forwardOf(this.yaw);
     const middle = new Vector3(this.follow.x * this.lean().sun + ahead.x * 14, this.follow.y, this.follow.z + ahead.z * 14);
     if (this.tier.shadowSize > 0) {
-      const right = new Vector3(0, 1, 0).cross(SUN_FROM).normalize();
-      const up = SUN_FROM.clone().cross(right);
+      const right = new Vector3(0, 1, 0).cross(this.sunFrom).normalize();
+      const up = this.sunFrom.clone().cross(right);
       const pixel = (SHADOW_REACH * 2) / this.tier.shadowSize;
       const across = middle.dot(right);
       const along = middle.dot(up);
@@ -778,7 +824,76 @@ export class GroveView {
       middle.addScaledVector(up, Math.round(along / pixel) * pixel - along);
     }
     this.sun.target.position.copy(middle);
-    this.sun.position.copy(middle).addScaledVector(SUN_FROM, 90);
+    this.sun.position.copy(middle).addScaledVector(this.sunFrom, 90);
+  }
+
+  /** The storybook surfaces, made when first needed. */
+  private story(): StoryMaterials {
+    if (this.storyMaterials && this.storyMaterials.simple !== this.tier.simple) {
+      this.storyMaterials.dispose();
+      this.storyMaterials = null;
+    }
+    this.storyMaterials ??= new StoryMaterials(this.assets, this.tier.simple);
+    return this.storyMaterials;
+  }
+
+  /** Sets the sun, the air and the light for the surroundings about to be shown. */
+  private chooseLook(scenery: SceneryName): void {
+    const story = STORY.has(scenery);
+    setAir(story, this.tier.simple);
+    this.sunFrom = story ? STORY_SUN : FIRST_SUN;
+    RIM.uniforms.uRim.value = story ? 0.9 : 0;
+    RIM.uniforms.uRimFill.value = story ? 0.16 : 0;
+    this.applyLight();
+    this.applyFinish();
+  }
+
+  /** The sunlight and the light from all round, for the look and the tier. */
+  private applyLight(): void {
+    const { tier } = this;
+    const story = STORY.has(this.scenery);
+    this.fill.intensity = tier.simple ? 2.1 : 0;
+    this.sun.color.setHex(story ? STORY_SUNLIGHT.color : 0xffe6bd);
+    this.sun.intensity = (story ? STORY_SUNLIGHT.strength : 3.1) * (tier.simple ? 0.74 : 1);
+    if (story && !tier.simple) this.storyEnvironment ??= storyLight(this.renderer);
+    this.scene.environment = tier.simple ? null : story ? this.storyEnvironment : this.assets.environment();
+    this.scene.environmentIntensity = story ? 1 : 0.85;
+  }
+
+  /** How the drawn scene becomes the picture: the storybook finishing, the first look's glow, or neither. */
+  private applyFinish(): void {
+    const { tier, renderer } = this;
+    this.composer?.dispose();
+    this.composer = null;
+    this.bloom = null;
+    this.post?.dispose();
+    this.post = null;
+    const { width, height } = this.size;
+    const ratio = renderer.getPixelRatio();
+    if (STORY.has(this.scenery) && !tier.simple) {
+      this.post = new StoryPost(renderer, { samples: tier.samples, shade: tier.bloom });
+      this.post.setSize(Math.floor(width * ratio), Math.floor(height * ratio));
+      this.story().setSamples(tier.samples);
+      return;
+    }
+    if (tier.bloom) {
+      try {
+        const target = new WebGLRenderTarget(width * ratio, height * ratio, { type: HalfFloatType, samples: tier.samples });
+        const composer = new EffectComposer(renderer, target);
+        composer.setPixelRatio(ratio);
+        composer.setSize(width, height);
+        composer.addPass(new RenderPass(this.scene, this.camera));
+        this.bloom = new UnrealBloomPass(new Vector2(width, height), 0.26, 0.75, 0.95);
+        composer.addPass(this.bloom);
+        composer.addPass(new OutputPass());
+        this.composer = composer;
+      } catch (error) {
+        // A device that cannot do the glow pass still gets the picture without it.
+        console.warn('Glow is not available on this device', error);
+        this.composer = null;
+        this.bloom = null;
+      }
+    }
   }
 
   /** Matches the drawing size to the window. */
@@ -786,6 +901,8 @@ export class GroveView {
     this.size = { width, height };
     this.renderer.setSize(width, height, false);
     this.composer?.setSize(width, height);
+    const ratio = this.renderer.getPixelRatio();
+    this.post?.setSize(Math.floor(width * ratio), Math.floor(height * ratio));
     this.camera.aspect = width / Math.max(height, 1);
     // On a tall, narrow window keep the sides in view by widening the angle a little.
     this.camera.fov = this.camera.aspect < 1.5 ? CAMERA.fieldOfView + (1.5 - this.camera.aspect) * 14 : CAMERA.fieldOfView;
@@ -875,9 +992,7 @@ export class GroveView {
         if (this.hero) this.hero.root.rotation.y = kept.turn;
       }
     }
-    this.fill.intensity = tier.simple ? 2.1 : 0;
-    this.sun.intensity = tier.simple ? 2.3 : 3.1;
-    this.scene.environment = tier.simple ? null : this.assets.environment();
+    this.applyLight();
 
     const ratio = Math.min(window.devicePixelRatio || 1, tier.maxPixelRatio);
     renderer.setPixelRatio(ratio);
@@ -892,30 +1007,9 @@ export class GroveView {
       this.sun.shadow.map = null;
     }
     // Lit materials are built for "with shadows" or "without": rebuild on a change.
-    for (const material of this.materials.all()) material.needsUpdate = true;
+    for (const material of [...this.materials.all(), ...(this.storyMaterials?.all() ?? [])]) material.needsUpdate = true;
 
-    this.composer?.dispose();
-    this.composer = null;
-    this.bloom = null;
-    if (tier.bloom) {
-      try {
-        const { width, height } = this.size;
-        const target = new WebGLRenderTarget(width * ratio, height * ratio, { type: HalfFloatType, samples: tier.samples });
-        const composer = new EffectComposer(renderer, target);
-        composer.setPixelRatio(ratio);
-        composer.setSize(width, height);
-        composer.addPass(new RenderPass(this.scene, this.camera));
-        this.bloom = new UnrealBloomPass(new Vector2(width, height), 0.26, 0.75, 0.95);
-        composer.addPass(this.bloom);
-        composer.addPass(new OutputPass());
-        this.composer = composer;
-      } catch (error) {
-        // A device that cannot do the glow pass still gets the picture without it.
-        console.warn('Glow is not available on this device', error);
-        this.composer = null;
-        this.bloom = null;
-      }
-    }
+    this.applyFinish();
     this.applyDetail();
   }
 
@@ -929,7 +1023,7 @@ export class GroveView {
 
   /** Frees what a level's scenery held. Shared materials and pictures stay. */
   private dispose(root: Object3D): void {
-    const shared = new Set<Material>(this.materials.all());
+    const shared = new Set<Material>([...this.materials.all(), ...(this.storyMaterials?.all() ?? [])]);
     root.traverse((node) => {
       const mesh = node as Mesh;
       if (mesh.geometry) mesh.geometry.dispose();

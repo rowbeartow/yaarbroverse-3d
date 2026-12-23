@@ -2,7 +2,7 @@
 // Each is a physically lit material built from a downloaded texture set or a
 // picture drawn in code. Three extras are added on top of the standard ones:
 //
-//   mist   everything fades into the mist as it gets lower, as well as farther
+//   air    everything fades into the haze (story/air.ts)
 //   moss   a second texture grows over the first wherever a shape says so
 //   wind   grass, ferns and boughs sway
 //
@@ -15,59 +15,11 @@ import {
   MeshLambertMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
-  ShaderChunk,
   Vector2,
   type Texture,
 } from 'three';
 import type { Assets, SetName } from './assets';
 import { boughPicture, capPicture, fernPicture, gillsPicture, leafPicture, ringsPicture } from './pictures';
-
-// ---------- Mist: fog by height as well as distance ----------
-
-let mistInstalled = false;
-
-/**
- * Makes every material fade into the fog colour below `top`, fully by `bottom`.
- * Call once, before anything is drawn.
- */
-export const installMist = (top: number, bottom: number): void => {
-  if (mistInstalled) return;
-  mistInstalled = true;
-  ShaderChunk.fog_pars_vertex = /* glsl */ `
-#ifdef USE_FOG
-	varying float vFogDepth;
-	varying float vFogHeight;
-#endif`;
-  ShaderChunk.fog_vertex = /* glsl */ `
-#ifdef USE_FOG
-	vFogDepth = - mvPosition.z;
-	// Height in the world, worked back from the camera's own view of the point.
-	vFogHeight = cameraPosition.y + dot( viewMatrix[ 1 ].xyz, mvPosition.xyz );
-#endif`;
-  ShaderChunk.fog_pars_fragment = /* glsl */ `
-#ifdef USE_FOG
-	uniform vec3 fogColor;
-	varying float vFogDepth;
-	varying float vFogHeight;
-	#ifdef FOG_EXP2
-		uniform float fogDensity;
-	#else
-		uniform float fogNear;
-		uniform float fogFar;
-	#endif
-#endif`;
-  ShaderChunk.fog_fragment = /* glsl */ `
-#ifdef USE_FOG
-	#ifdef FOG_EXP2
-		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
-	#else
-		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
-	#endif
-	float mistFactor = smoothstep( ${top.toFixed(2)}, ${bottom.toFixed(2)}, vFogHeight );
-	fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - mistFactor );
-	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
-#endif`;
-};
 
 // ---------- Wind ----------
 
@@ -79,7 +31,8 @@ type Patch = (shader: { vertexShader: string; fragmentShader: string; uniforms: 
 /** A lit material: the full physically based kind, or the simple kind for machines with no graphics card. */
 export type Lit = MeshStandardMaterial | MeshLambertMaterial;
 
-const patched = (material: Lit, key: string, patch: Patch): void => {
+/** Adds to a material's own shader code, on top of anything already added. `key` names the addition, so two materials with the same one share their work. */
+export const patched = (material: Lit, key: string, patch: Patch): void => {
   const before = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);

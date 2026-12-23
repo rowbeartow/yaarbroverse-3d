@@ -21,6 +21,12 @@ const SETS = {
   moss: 'aerial_grass_rock',
   mossWood: 'moss_wood',
   ground: 'coast_sand_rocks_02',
+  // The storybook look's own, drawn by tools/textures/.
+  groveBark: 'grove_bark',
+  groveMoss: 'grove_moss',
+  groveRock: 'grove_rock',
+  groveRoots: 'grove_roots',
+  groveFloor: 'grove_floor',
 } as const;
 
 export type SetName = keyof typeof SETS;
@@ -34,6 +40,8 @@ export interface TextureSet {
 
 export interface Assets {
   sets: Record<SetName, TextureSet>;
+  /** Every storybook bough, frond and flower on one picture (src/view/story/foliage-sheet.ts says where each is). */
+  foliage: Texture;
   /**
    * The forest light, ready to light every surface. Worked out the first time
    * it is asked for, because plain shading (the lowest tier) never needs it.
@@ -88,11 +96,13 @@ export const loadAssets = async (
     track((onPart) => ktx2.loadAsync(media(`textures/${SETS[name]}_color.ktx2`), onPart)),
     track((onPart) => ktx2.loadAsync(media(`textures/${SETS[name]}_normal.ktx2`), onPart)),
   ]);
+  const leaves = track((onPart) => ktx2.loadAsync(media('textures/grove_foliage.ktx2'), onPart));
   const sky = track((onPart) => hdr.loadAsync(media('hdri/forest.hdr'), onPart));
   const models = modelFiles.map((file) => track((onPart) => gltf.loadAsync(media(`models/${file}`), onPart)));
 
-  const [loadedTextures, loadedSky, loadedModels] = await Promise.all([
+  const [loadedTextures, foliage, loadedSky, loadedModels] = await Promise.all([
     Promise.all(textures),
+    leaves,
     sky,
     Promise.all(models),
   ]);
@@ -118,8 +128,11 @@ export const loadAssets = async (
   // The loaders are kept: a level picked later brings its own models.
   const underWay = new Map<string, Promise<void>>();
 
+  foliage.anisotropy = 4;
+
   return {
     sets,
+    foliage,
     environment() {
       if (!environment) {
         // Blur the forest picture into light for rough and shiny surfaces alike.
