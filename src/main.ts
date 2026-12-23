@@ -35,7 +35,7 @@ import type { Level } from './game/level';
 import { Controls } from './input/controls';
 import { stickToLevel } from './view/route-camera';
 import { StickFrame } from './view/swim-camera';
-import { findLevel, levelFromAddress, listedLevels, shownLevels } from './levels';
+import { findLevel, heroFor, heroesOn, levelFromAddress, listedLevels, shownLevels } from './levels';
 import { GhostStore } from './save/ghost-store';
 import { loadGhost, saveGhost, type GhostSlot } from './save/ghosts';
 import { pickupCounts } from './game/collect';
@@ -79,6 +79,15 @@ const boot = (): void => {
   let view: GroveView | null = null;
   let entry = findLevel(preview?.level) ?? levelFromAddress(window.location.search) ?? listedLevels()[0];
   let choice: Choice = loadChoice();
+  /**
+   * The hero the player picked for themselves. A level not made for that hero is played as another (`choice.hero`), and
+   * this one is what is remembered, so they are back with their own hero on the next level that has them.
+   */
+  let ownHero: HeroName = choice.hero;
+  /** The heroes the level that is up can be played as. */
+  const heroes = (): readonly HeroName[] => heroesOn(entry, window.location.search);
+  choice = { ...choice, hero: heroFor(heroes(), ownHero) };
+  // A preview page may show any hero anywhere.
   if (preview) choice = { hero: preview.hero ?? choice.hero, difficulty: preview.difficulty ?? choice.difficulty };
   let level: Level = entry.build(choice.difficulty);
   let game = new Game(level, choice.difficulty, choice.hero);
@@ -251,10 +260,12 @@ const boot = (): void => {
     );
   };
 
-  const screens = new Screens(choice, entry, (picked) => {
+  const screens = new Screens(choice, entry, heroes(), (picked) => {
     const rebuild = picked.difficulty !== choice.difficulty || picked.hero !== choice.hero;
+    // Only a hero the player changes to is their own: a level that stands in another for theirs does not change it.
+    if (picked.hero !== choice.hero) ownHero = picked.hero;
     choice = picked;
-    if (who) players.setChoice(who.id, choice.hero, choice.difficulty);
+    if (who) players.setChoice(who.id, ownHero, choice.difficulty);
     if (rebuild) setUp();
     showGhostSwitch();
   });
@@ -277,6 +288,9 @@ const boot = (): void => {
   const picker = new Picker(document.querySelector<HTMLElement>('#areas')!, shownLevels(window.location.search), (picked) => {
     entry = picked;
     screens.setLevel(entry);
+    screens.setHeroes(heroes());
+    choice = { ...choice, hero: heroFor(heroes(), ownHero) };
+    screens.setChoice(choice);
     sound.setMusic(entry.music);
     setUp();
     showGhostSwitch();
@@ -293,8 +307,10 @@ const boot = (): void => {
     (picked) => {
       const now = players.choose(picked.id) ?? picked;
       who = now;
-      const rebuild = now.difficulty !== choice.difficulty || now.hero !== choice.hero;
-      choice = { hero: now.hero, difficulty: now.difficulty };
+      ownHero = now.hero;
+      const hero = heroFor(heroes(), ownHero);
+      const rebuild = now.difficulty !== choice.difficulty || hero !== choice.hero;
+      choice = { hero, difficulty: now.difficulty };
       screens.setChoice(choice);
       screens.setPlayer(now.name, badge(now));
       if (rebuild) setUp();

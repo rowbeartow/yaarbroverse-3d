@@ -11,6 +11,7 @@ export const SANDBOX: LevelEntry = {
   name: SANDBOX_NAME,
   lead: 'A tiny level for trying things out.',
   blurbs: SANDBOX_BLURB,
+  heroes: ['Yaarbro', 'Caputo'],
   build: (difficulty) => buildSandbox(difficulty),
   scenery: 'forest',
   music: 'groveMusic',

@@ -58,7 +58,7 @@ test.describe('collecting', () => {
 
   test('Cocolalla Lake has huckleberries along its Shore Path', async ({ page }) => {
     const problems = await open(page, 'level=cocolalla');
-    await play(page, 'Caputo', 'easy');
+    await play(page, 'Yaarbro', 'easy');
     await expect(page.locator('#found')).toBeVisible();
     const { drawn } = await collected(page);
     expect(drawn?.berries).toBeGreaterThan(2);

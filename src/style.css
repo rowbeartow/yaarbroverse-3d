@@ -697,6 +697,24 @@ button {
   object-fit: contain;
 }
 
+.choices.heroes span {
+  display: grid;
+  justify-items: start;
+  text-align: left;
+}
+
+/* A hero the picked level is not made for. */
+.choices button:disabled {
+  background: transparent;
+  color: #4f5b50;
+  cursor: default;
+}
+
+.choices button:disabled img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
 .choices button[aria-checked='true'] {
   border-color: var(--gold-deep);
   background: #ffe9a8;

@@ -30,7 +30,7 @@ The camera does the rest (`src/view/route-camera.ts`): it turns to the next sect
 
 ## The keyboard rule
 
-A keyboard has eight directions (the owner's rule, 2026-11-16). Every level must be finished on Easy and Normal with them, as each hero. `tests/keyboard.test.ts` runs over every level in the list: the test bot plays through what a keyboard can send (`tests/helpers/keyboard.ts`): eight directions relative to the camera, the camera turning as it does in the game, no key changed faster than a tenth of a second, and in the air one direction for the whole jump (a player may let go, but presses no new direction until the hero lands, bounces, swims or takes hold of a rope).
+A keyboard has eight directions (the owner's rule, 2026-11-16). Every level must be finished on Easy and Normal with them, as each hero it can be played as. `tests/keyboard.test.ts` runs over every level in the list: the test bot plays through what a keyboard can send (`tests/helpers/keyboard.ts`): eight directions relative to the camera, the camera turning as it does in the game, no key changed faster than a tenth of a second, and in the air one direction for the whole jump (a player may let go, but presses no new direction until the hero lands, bounces, swims or takes hold of a rope).
 
 - **Precise stretches line up with the camera.** Where the footing is small and comes in a line (stepping stones, posts, a row of logs), give the section a `facing` that runs straight along the line, or straight across it, so one key runs along it. Cocolalla Lake's Crocodile Crossing faces 0 degrees, straight up its rows. A row at an angle to the keys makes every jump drift off it.
 - **The jump assist** (`src/game/assist.ts`, its top says how it works) helps a jump aimed roughly right onto small footing or a rope, on Easy and Normal. Give the `Level` a `jumpAssist` from the level's `difficulty.ts`: `{ reach: 1.6, angle: 35 }` on Easy, `{ reach: 1, angle: 25 }` on Normal, and leave it out on Hard. It never makes a jump go further than it could: space pieces for an unhelped jump.
@@ -52,7 +52,17 @@ Make `src/levels/<id>/` with three files:
    - `enemies`: see how the grove places its scouts and mosquito at the end of its `layout.ts`.
    - `boss`: see "Ending a level with a boss" below.
    - Directions: x is left and right, y is up, and a level starts out running along -z, away from the camera. From there the route must turn: see "The route rule" below.
-3. **`level.ts`**: the level's entry (`LevelEntry` in `src/levels/entry.ts`): `id`, `name`, `lead` (one line under the name on its card), `card`, `blurbs`, `build`, `scenery` and `music`.
+3. **`level.ts`**: the level's entry (`LevelEntry` in `src/levels/entry.ts`): `id`, `name`, `lead` (one line under the name on its card), `card`, `blurbs`, `heroes`, `build`, `scenery` and `music`.
+
+### Who can play it
+
+`heroes` in the entry lists the heroes the level can be played as, and every level has to say. Choose by what the level asks of a body: Yaarbro walks, climbs, swims, holds a rope and a rod; Caputo is a big cat, about 2.3 m nose to tail, who runs, leaps and pounces, and needs footing roomy enough to turn round on. A level that suits both lists both. The route plan the owner approves says which.
+
+- The first on the list is who plays when a player's own hero is not on it. Their own hero is remembered and is back on the next level that has them.
+- The start screen greys out a hero the level leaves out, with "Not on this level".
+- The rule tests, the keyboard rule and the bot play the level as each hero on the list, and no other.
+- Changing a live level's list loses nothing: best times, ghosts, huckleberries and fish stay saved by player, and a hero who comes back finds theirs.
+- `?heroes=all` on the address opens every level to every hero, for the browser checks and for a look. No screen offers it.
 
 And one picture, `public/cards/<id>.jpg`, for the level's card on the picker: 480 by 270, under 60 KB. Take a picture of the level with `node scripts/screenshot.mjs` and shrink it (`sharp` is installed: resize to 480 by 270, JPEG quality about 72). A level that is `devOnly` may leave `card` out.
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { open, pickPlayer, play, skipBoss, snapshot, standOn } from './helpers';
+import { address, open, pickPlayer, play, skipBoss, snapshot, standOn } from './helpers';
 
 // The level picker: a card for each area, showing the current player's
 // finished difficulties and best times. The names are made up.
@@ -89,5 +89,44 @@ test('picking another card builds that area, and Play starts it', async ({ page 
   await play(page);
   await expect(page.locator('#place')).toHaveText('The Bouncing Grove · Normal');
   expect((await snapshot(page)).groundId).toBe('bank-start');
+  expect(problems).toEqual([]);
+});
+
+test('a level Caputo is not made for is played as Yaarbro, and the player has Caputo back on the next one', async ({ page }) => {
+  const problems = await open(page);
+  const yaarbro = page.locator('.heroes [data-hero="Yaarbro"]');
+  const caputo = page.locator('.heroes [data-hero="Caputo"]');
+  const saved = (): Promise<{ hero: string; difficulty: string }> =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('yaarbroverse-3d:players')!).players[0]);
+  await expect(caputo).toBeEnabled();
+  await expect(caputo.locator('small')).toBeHidden();
+  await caputo.click();
+
+  await page.locator('.area[data-level="cocolalla"] .area-pick').click();
+  await expect(yaarbro).toHaveAttribute('aria-checked', 'true');
+  await expect(caputo).toHaveAttribute('aria-checked', 'false');
+  await expect(caputo).toBeDisabled();
+  await expect(caputo.locator('small')).toHaveText('Not on this level');
+  await expect(caputo.locator('small')).toBeVisible();
+  await expect(page.locator('.area.picked .area-controls')).toContainText('Roll');
+  // The arrow keys have nowhere else to go.
+  await yaarbro.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(yaarbro).toHaveAttribute('aria-checked', 'true');
+  expect((await snapshot(page)).hero).toBe('Yaarbro');
+  // Picking a difficulty here, or the hero already picked, does not change the player's own hero.
+  await page.locator('[data-difficulty="easy"]').click();
+  await yaarbro.click();
+  expect(await saved()).toMatchObject({ hero: 'Caputo', difficulty: 'easy' });
+
+  // On the next visit too: straight onto the lake as Yaarbro, and Caputo again in the grove.
+  await page.goto(address('level=cocolalla'));
+  await pickPlayer(page);
+  await expect(yaarbro).toHaveAttribute('aria-checked', 'true');
+  await expect(caputo).toBeDisabled();
+  await page.locator('.area[data-level="bouncing-grove"] .area-pick').click();
+  await expect(caputo).toBeEnabled();
+  await expect(caputo).toHaveAttribute('aria-checked', 'true');
+  expect((await snapshot(page)).hero).toBe('Caputo');
   expect(problems).toEqual([]);
 });

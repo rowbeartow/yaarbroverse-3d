@@ -8,6 +8,7 @@
 
 import type { SoundName } from '../audio/sounds';
 import type { Difficulty } from '../game/difficulty';
+import type { HeroName } from '../game/hero';
 import type { Level } from '../game/level';
 
 /**
@@ -29,6 +30,13 @@ export interface LevelEntry {
   card?: string;
   /** One short line per difficulty for the start screen. */
   blurbs: Record<Difficulty, string>;
+  /**
+   * The heroes this level can be played as: the ones whose way of moving suits it. The first is who plays when a
+   * player's own hero is not on the list. This list is all there is to change: the start screen, the rule tests and
+   * the bot work from it (`heroFor` in src/levels/index.ts). Taking a hero off a live level loses nothing: their best
+   * times and ghosts there stay saved, and count again if the hero comes back.
+   */
+  heroes: readonly [HeroName, ...HeroName[]];
   /** Builds the level for one difficulty, from the numbers in the level's `difficulty.ts`. */
   build(difficulty: Difficulty): Level;
   /** What is drawn around the level. */
