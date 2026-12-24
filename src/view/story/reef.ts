@@ -16,7 +16,7 @@ import { joined } from './trees';
 const TAU = Math.PI * 2;
 
 /** How many rocks are drawn as one piece: enough to be cheap, few enough that a stretch behind the camera is left out. */
-const TOGETHER = 9;
+const TOGETHER = 13;
 
 /** The few shapes every rock is cut from, each turned and stretched its own way. */
 const SHAPES = 5;
@@ -72,7 +72,7 @@ export const reefs = (pillars: readonly Pillar[], surface: number, floor: number
   group.name = 'lake-reef';
   const rocks = pillars.filter((p) => p.kind === 'rock');
   const random = seeded(20261225);
-  const cuts = Array.from({ length: SHAPES }, (_, i) => boulderShape(31 + i * 7, materials.simple ? 1 : 3));
+  const cuts = Array.from({ length: SHAPES }, (_, i) => boulderShape(31 + i * 7, materials.simple ? 1 : 2));
   const small = boulderShape(77, 1);
   // They come in the order they stand, so rocks drawn together are together.
   for (let from = 0; from < rocks.length; from += TOGETHER) {
