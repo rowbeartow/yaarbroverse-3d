@@ -86,6 +86,8 @@ export interface FishingSpot {
   near: number;
   far: number;
   halfWidth: number;
+  /** Something floating in that water that nothing else goes through (Walblum's log): its middle, out from the spot and to the right, and how near the ring, a lure and a fish may come. */
+  keepOff?: { out: number; across: number; radius: number };
   numbers: FishingNumbers;
 }
 
@@ -130,19 +132,59 @@ export type FishMood = 'idle' | 'coming' | 'nibbling' | 'biting' | 'hooked' | 'f
 
 /**
  * A monster on the line (the lake's monster pike: see pike.ts). It is fished
- * for like any fish, but it is never landed: every `pull` metres of line won
- * takes one of its `pips`, and when they are gone it drags the hero in.
+ * for like any fish, but it is never landed. Reeling while it tires fills a
+ * bar, and each time the bar is full it loses one of its `pips`; when they are
+ * gone it drags the hero in. The bar only ever fills while it tires: reeling
+ * through a thrash empties it and strains the line, and a line let go slack
+ * while it tires lets it shake the hook.
  */
 export interface MonsterNumbers {
   pips: number;
-  pull: number;
-  /** Seconds it tires for between thrashes, seconds a thrash lasts, and how fast it takes line while it thrashes. */
-  calm: number;
-  thrash: number;
+  /** Seconds of reeling that fill the bar for one hit. */
+  fill: number;
+  /** Seconds it tires for between thrashes, and seconds a thrash lasts: at least, and at most. */
+  calm: [number, number];
+  thrash: [number, number];
+  /** How fast it takes line while it thrashes, in metres a second. */
   run: number;
-  /** How much of the usual reeling speed its weight leaves: under 1, it comes in slowly. */
-  heavy: number;
+  /** How much of the bar a second of reeling through a thrash empties. */
+  drain: number;
+  /** Seconds of reeling through a thrash before the line snaps, and seconds of slack line while it tires before it shakes the hook. Infinity for never. */
+  snap: number;
+  slack: number;
+  /** True when it takes only a lure it can see, in front of its nose, and one dropped on its head frightens it off. */
+  wary: boolean;
+  /** How near its nose a lure must be for it to come, in metres. */
+  sight: number;
+  /** How many times it bumps the lure before it takes it: at least, and at most. Pressing on a bump frightens it off, where it is wary. */
+  bumps: [number, number];
+  /** Seconds a bite lasts. Infinity: it hooks itself. */
+  biteWindow: number;
 }
+
+export const MONSTER = {
+  /** A lure landing this near its middle is on its head. */
+  head: 1.1,
+  /** How squarely in front a lure must lie for it to see it: this share of the way to it is straight ahead. */
+  front: 0.4,
+  /** A lure that lands behind it is told of up to this much further off than it sees: someone was casting at it. */
+  missed: 1.6,
+  /** How fast the strain it puts on a line eases, in shares of the whole a second: slower than any fish's. */
+  ease: 0.45,
+  /** Reeling this long into a thrash is a slip, and costs nothing but strain. After it, the bar empties. */
+  slip: 0.3,
+  /** After a hit it is angry at once: the warning before that thrash is this share of the usual one. */
+  anger: 0.8,
+  /** How fast reeling wins back the line it ran off with, in metres a second. */
+  recover: 4,
+  /** How far from the spot it is when its last pip on the line goes: still well out, where it can be seen over the words and the bars. */
+  nearest: 12.5,
+  /** How much wider than a fish it swims round what floats in its water. */
+  wide: 0.7,
+} as const;
+
+/** Seconds the other fish take to hide from a fight with a monster, and to come back after it. */
+const HIDE = 1.1;
 
 /** The id of the monster among the fish, and how long it is in centimetres. */
 export const MONSTER_ID = 0;
@@ -177,6 +219,12 @@ export type FishingEvent =
   | { what: 'start' | 'stop' | 'cast' | 'plop' | 'scared' | 'missed' | 'snapped' | 'away' | 'wound' }
   | { what: 'nibble' | 'bite' | 'hooked' | 'tell' | 'thrash' | 'calm'; species: Species }
   | { what: 'landed'; species: Species; size: number }
+  /** The monster was frightened off: a lure on its head, a press while it only bumped the lure, or a bite let go by. */
+  | { what: 'spooked'; why: 'head' | 'bump' | 'late' }
+  /** A lure landed near the monster where it does not see it. It bumped the lure. It shook the hook out of a slack line. */
+  | { what: 'unseen' | 'bump' | 'thrown' }
+  /** Reeling through the monster's thrash: the bar is emptying. Said once a thrash. */
+  | { what: 'wasted' }
   /** The monster lost a pip on the line (`left` still to go on the line), or lost its last one there and drags the hero in. */
   | { what: 'pip'; left: number }
   | { what: 'dragged' };
@@ -208,6 +256,8 @@ export interface FishingState {
   strain: number;
   fight: 'calm' | 'tell' | 'thrash';
   fightFor: number;
+  /** How long what it is doing lasts in all, from its start (the monster's thrashes differ in length). */
+  fightLasts: number;
   /** True while the button reels a fish in, or winds an empty line in. */
   reeling: boolean;
   /** While the lure waits: whether the button has been up since it landed (a hold from the cast winds nothing in), and the same for the stick. */
@@ -219,10 +269,19 @@ export interface FishingState {
   shown: Catch | null;
   /** Whether the button was held on the last step. */
   held: boolean;
-  /** The monster's numbers while there is one in the water, how many pips it has left on the line, and the line length that takes the next. */
+  /** The monster's numbers while there is one in the water, and how many pips it has left on the line. */
   monster: MonsterNumbers | null;
   pips: number;
-  pipAt: number;
+  /** The monster on the line: how full the bar for the next hit is (0 to 1), seconds the line has been slack, metres it has run off with, and how long the line was when it was hooked. */
+  work: number;
+  loose: number;
+  ran: number;
+  hookedAt: number;
+  /** Whether reeling through this thrash has been told of. */
+  told: boolean;
+  /** True while a monster is being fought, set by the game: every other fish hides. How hidden they are, 0 to 1. */
+  scatter: boolean;
+  hidden: number;
   /** The source of every chance here: the same run always meets the same fish. */
   seed: number;
   nextId: number;
@@ -262,7 +321,7 @@ const stock = (state: FishingState, spot: FishingSpot, species: Species): Fish =
 export const newFishing = (spot: FishingSpot, seed = 20261119): FishingState => {
   const state: FishingState = {
     phase: 'off', timer: 0, out: spot.near, across: 0, aimOut: Math.min(spot.far, Math.max(spot.near, FISHING.firstAim)), aimAcross: Math.min(spot.halfWidth, FISHING.firstAcross), fish: [], taker: null, nibbles: 0, next: 0,
-    line: 0, strain: 0, fight: 'calm', fightFor: 0, reeling: false, armed: false, stickFree: false, walkFor: 0, shown: null, held: false, monster: null, pips: 0, pipAt: 0, seed, nextId: 1,
+    line: 0, strain: 0, fight: 'calm', fightFor: 0, fightLasts: 0, reeling: false, armed: false, stickFree: false, walkFor: 0, shown: null, held: false, monster: null, pips: 0, work: 0, loose: 0, ran: 0, hookedAt: 0, told: false, scatter: false, hidden: 0, seed, nextId: 1,
   };
   for (const species of SPECIES) for (let i = 0; i < spot.numbers.species[species].count; i += 1) state.fish.push(stock(state, spot, species));
   return state;
@@ -312,8 +371,24 @@ const swimTo = (fish: Fish, out: number, across: number, speed: number, dt: numb
   return false;
 };
 
+/** Moves a point that is too near what floats in the water straight out from it. */
+const keepOff = (spot: FishingSpot, at: { out: number; across: number }, more = 0): void => {
+  const log = spot.keepOff;
+  if (!log) return;
+  const [dOut, dAcross] = [at.out - log.out, at.across - log.across];
+  const far = Math.hypot(dOut, dAcross);
+  const least = log.radius + more;
+  if (far >= least) return;
+  // Dead centre, or square behind it from the spot: to the side, so nothing sticks there.
+  const [x, y] = far < 1e-3 || Math.abs(dAcross) < 1e-3 ? [dOut, dAcross + 0.05] : [dOut, dAcross];
+  const long = Math.hypot(x, y);
+  at.out = log.out + (x / long) * least;
+  at.across = log.across + (y / long) * least;
+};
+
 /** The fish go about their own business: idling round home, sulking, and being replaced once landed. */
 const stepFish = (state: FishingState, spot: FishingSpot, dt: number): void => {
+  state.hidden = Math.max(0, Math.min(1, state.hidden + (state.scatter ? dt : -dt) / HIDE));
   for (let i = 0; i < state.fish.length; i += 1) {
     const fish = state.fish[i];
     if (fish.mood === 'landed') {
@@ -329,10 +404,16 @@ const stepFish = (state: FishingState, spot: FishingSpot, dt: number): void => {
     }
     // The monster circles its log: the game moves it.
     if (fish.mood !== 'idle' || fish.monster) continue;
+    if (state.scatter) {
+      // Every fish makes itself scarce, off to the side it is nearer.
+      swimTo(fish, fish.home.out, (fish.home.across < 0 ? -1 : 1) * (spot.halfWidth + 3), FISHING.flee, dt);
+      continue;
+    }
     // A slow figure of eight round home, each fish at its own place in it.
     fish.loop = (fish.loop + dt / 14) % 1;
     const angle = fish.loop * Math.PI * 2;
     swimTo(fish, fish.home.out + 1.2 * Math.sin(angle), fish.home.across + 1.8 * Math.sin(angle * 2) * 0.5 + 0.9 * Math.cos(angle), 0.7, dt);
+    keepOff(spot, fish);
   }
 };
 
@@ -363,6 +444,16 @@ export const dropLine = (state: FishingState): FishingEvent[] => {
   return events;
 };
 
+/** Whether a lure at (out, across) lies in front of the monster's nose, however far off. */
+const before = (monster: Pick<Fish, 'out' | 'across' | 'heading'>, out: number, across: number): boolean => {
+  const [dOut, dAcross] = [out - monster.out, across - monster.across];
+  return dOut * Math.cos(monster.heading) + dAcross * Math.sin(monster.heading) >= Math.hypot(dOut, dAcross) * MONSTER.front;
+};
+
+/** Whether the monster, wary, sees a lure at (out, across): near enough, and in front of its nose. */
+export const seesLure = (monster: Pick<Fish, 'out' | 'across' | 'heading'>, sight: number, out: number, across: number): boolean =>
+  Math.hypot(out - monster.out, across - monster.across) <= sight && before(monster, out, across);
+
 /** The nearest fish that would come to a lure at (out, across), if any. */
 const fishFor = (state: FishingState, spot: FishingSpot, out: number, across: number): Fish | null => {
   let best: Fish | null = null;
@@ -371,13 +462,85 @@ const fishFor = (state: FishingState, spot: FishingSpot, out: number, across: nu
     if (fish.mood !== 'idle') continue;
     const far = Math.hypot(fish.out - out, fish.across - across);
     // The monster takes a lure in its reach before any other fish dares.
-    if (fish.monster && far <= spot.numbers.notice) return fish;
-    if (far <= nearest) {
+    if (fish.monster) {
+      const n = state.monster;
+      if (n && (n.wary ? seesLure(fish, n.sight, out, across) : far <= n.sight)) return fish;
+      continue;
+    }
+    if (state.hidden === 0 && far <= nearest) {
       best = fish;
       nearest = far;
     }
   }
   return best;
+};
+
+/** Everything that ends with the fish gone and the line in the water. */
+const lose = (state: FishingState, fish: Fish): void => {
+  scare(state, fish);
+  state.phase = 'lost';
+  state.timer = 0;
+  state.strain = 0;
+  state.reeling = false;
+};
+
+/**
+ * The tug of war with a monster. Reeling while it tires (or gathers itself to
+ * thrash) fills the bar. Full, that is a hit, and it is angry at once. Letting
+ * go through a thrash keeps what is in the bar.
+ */
+const fightMonster = (state: FishingState, spot: FishingSpot, fish: Fish, monster: MonsterNumbers, events: FishingEvent[], reeling: boolean, dt: number): void => {
+  state.reeling = reeling;
+  state.fightFor -= dt;
+  if (state.fightFor <= 0) {
+    if (state.fight === 'calm') {
+      state.fight = 'tell';
+      state.fightFor = spot.numbers.tell;
+    } else if (state.fight === 'tell') {
+      state.fight = 'thrash';
+      state.fightFor = between(state, monster.thrash);
+      state.told = false;
+      state.walkFor = 0;
+    } else {
+      state.fight = 'calm';
+      state.fightFor = between(state, monster.calm);
+      state.loose = 0;
+    }
+    state.fightLasts = state.fightFor;
+    events.push({ what: state.fight, species: fish.species });
+  }
+  if (state.fight === 'thrash' && reeling) {
+    if (monster.snap !== Infinity) state.strain += dt / monster.snap;
+    // `walkFor` is free on the line: here it counts how long this thrash has been reeled through.
+    state.walkFor += dt;
+    if (state.walkFor > MONSTER.slip) {
+      state.work = Math.max(0, state.work - monster.drain * dt);
+      if (!state.told) {
+        state.told = true;
+        events.push({ what: 'wasted' });
+      }
+    }
+  } else {
+    state.strain = Math.max(0, state.strain - MONSTER.ease * dt);
+    if (state.fight === 'thrash') state.ran += monster.run * dt;
+    else if (reeling) {
+      state.loose = 0;
+      state.ran = Math.max(0, state.ran - MONSTER.recover * dt);
+      state.work += dt / monster.fill;
+    } else if (state.fight === 'calm') state.loose += dt;
+  }
+  if (state.work >= 1) {
+    state.work = 0;
+    state.pips -= 1;
+    events.push({ what: 'pip', left: state.pips });
+    state.fight = 'tell';
+    state.fightFor = state.fightLasts = spot.numbers.tell * MONSTER.anger;
+    if (state.pips > 0) events.push({ what: 'tell', species: fish.species });
+  }
+  // Each hit, and each part of one, brings it that much nearer.
+  const each = Math.max(0, state.hookedAt - MONSTER.nearest) / monster.pips;
+  const wanted = state.hookedAt - (monster.pips - state.pips + state.work) * each + state.ran;
+  state.line += Math.max(-6 * dt, Math.min(6 * dt, wanted - state.line));
 };
 
 export interface FishingInput {
@@ -422,6 +585,7 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
         const scale = (push > 1 ? 1 / push : 1) * FISHING.aimSpeed * dt;
         state.out = Math.max(spot.near, Math.min(spot.far, state.out + input.out * scale));
         state.across = Math.max(-spot.halfWidth, Math.min(spot.halfWidth, state.across + input.across * scale));
+        keepOff(spot, state);
         break;
       }
       state.aimOut = state.out;
@@ -430,7 +594,7 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
       if (n.castHelp) {
         let nearest: Fish | null = null;
         for (const fish of state.fish) {
-          if (fish.mood !== 'idle') continue;
+          if (fish.mood !== 'idle' || (state.hidden > 0 && !fish.monster)) continue;
           if (!nearest || Math.hypot(fish.out - state.out, fish.across - state.across) < Math.hypot(nearest.out - state.out, nearest.across - state.across)) nearest = fish;
         }
         // A cast anywhere near the monster's shadow is a cast at the monster.
@@ -439,6 +603,7 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
         if (nearest) {
           state.out = Math.max(spot.near, Math.min(spot.far, nearest.out - 0.6));
           state.across = nearest.across;
+          keepOff(spot, state);
         }
       }
       state.phase = 'cast';
@@ -456,6 +621,14 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
       state.stickFree = false;
       state.walkFor = 0;
       events.push({ what: 'plop' });
+      const monster = monsterOf(state);
+      if (monster?.mood === 'idle' && state.monster?.wary) {
+        const far = Math.hypot(monster.out - state.out, monster.across - state.across);
+        if (far < MONSTER.head) {
+          scare(state, monster);
+          events.push({ what: 'spooked', why: 'head' });
+        } else if (far < state.monster.sight + MONSTER.missed && !before(monster, state.out, state.across)) events.push({ what: 'unseen' });
+      }
       // A lure dropped on a shy fish's head scares it.
       if (n.spook > 0) {
         for (const fish of state.fish) {
@@ -511,16 +684,25 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
         fish.mood = 'coming';
       }
       if (fish.mood === 'coming') {
-        if (!swimTo(fish, state.out, state.across, FISHING.approach, dt)) break;
+        const there = swimTo(fish, state.out, state.across, FISHING.approach, dt);
+        if (!there) {
+          keepOff(spot, fish);
+          break;
+        }
         fish.mood = 'nibbling';
         const [least, most] = n.species[fish.species].nibbles;
-        // The monster never nibbles: it takes the lure whole.
-        state.nibbles = fish.monster ? 0 : least + Math.floor(chance(state) * (most - least + 1)) + (most > 0 ? n.moreNibbles : 0);
+        // The monster does not nibble: it bumps the lure with its nose, or takes it whole.
+        state.nibbles = fish.monster && state.monster ? Math.round(between(state, state.monster.bumps)) : least + Math.floor(chance(state) * (most - least + 1)) + (most > 0 ? n.moreNibbles : 0);
         state.next = FISHING.nibbleGap * 0.6;
         break;
       }
+      if (pressed && fish.monster && state.monster?.wary) {
+        scare(state, fish);
+        events.push({ what: 'spooked', why: 'bump' });
+        break;
+      }
       // Nibbling: pressing now does nothing, or on Hard scares it.
-      if (pressed && n.nibbleScares) {
+      if (pressed && n.nibbleScares && !fish.monster) {
         scare(state, fish);
         events.push({ what: 'scared' });
         break;
@@ -529,8 +711,9 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
       if (state.next > 0) break;
       if (state.nibbles > 0) {
         state.nibbles -= 1;
-        state.next = FISHING.nibbleGap;
-        events.push({ what: 'nibble', species: fish.species });
+        // The gap before a monster's bite is never quite the same.
+        state.next = fish.monster ? between(state, [FISHING.nibbleGap * 0.8, FISHING.nibbleGap * 1.8]) : FISHING.nibbleGap;
+        events.push(fish.monster ? { what: 'bump' } : { what: 'nibble', species: fish.species });
         break;
       }
       fish.mood = 'biting';
@@ -546,7 +729,8 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
         break;
       }
       // Without a limit the fish has hooked itself: any press, now or later, starts the reel.
-      const hooks = pressed || (input.button && n.biteWindow === Infinity);
+      const window = fish.monster && state.monster ? state.monster.biteWindow : n.biteWindow;
+      const hooks = pressed || (input.button && window === Infinity);
       if (hooks) {
         fish.mood = 'hooked';
         state.phase = 'hooked';
@@ -554,17 +738,20 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
         state.line = Math.hypot(fish.out, fish.across);
         state.strain = 0;
         state.fight = 'calm';
-        state.fightFor = (fish.monster && state.monster ? state.monster.calm : n.species[fish.species].calm) * (0.7 + 0.3 * chance(state));
         if (fish.monster && state.monster) {
-          // Each pip is `pull` metres of line won, and the last is won well short of the spot.
+          // It lets itself be reeled for a good while first, so the first hit shows how it is done.
+          state.fightFor = state.monster.calm[1];
           state.pips = state.monster.pips;
-          state.pipAt = state.line - Math.min(state.monster.pull, (state.line - FISHING.landAt - 1.5) / state.pips);
-        }
+          state.work = 0;
+          state.loose = 0;
+          state.ran = 0;
+          state.hookedAt = state.line;
+        } else state.fightFor = n.species[fish.species].calm * (0.7 + 0.3 * chance(state));
         events.push({ what: 'hooked', species: fish.species });
         break;
       }
       // A fish that has hooked itself waits for ever (Easy): a hero who would rather walk off can.
-      if (n.biteWindow === Infinity) {
+      if (window === Infinity) {
         if (Math.hypot(input.out, input.across) < FISHING.walkPush) {
           state.stickFree = true;
           state.walkFor = 0;
@@ -574,11 +761,11 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
           break;
         }
       }
-      if (state.timer >= n.biteWindow) {
+      if (state.timer >= window) {
         scare(state, fish);
         state.phase = 'wait';
         state.timer = 0;
-        events.push({ what: 'missed' });
+        events.push(fish.monster ? { what: 'spooked', why: 'late' } : { what: 'missed' });
       }
       break;
     }
@@ -589,33 +776,36 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
         break;
       }
       const monster = fish.monster ? state.monster : null;
-      const kind = monster ?? n.species[fish.species];
-      state.reeling = input.button;
-      state.fightFor -= dt;
-      if (state.fightFor <= 0) {
-        if (state.fight === 'calm') {
-          state.fight = 'tell';
-          state.fightFor = n.tell;
-          events.push({ what: 'tell', species: fish.species });
-        } else if (state.fight === 'tell') {
-          state.fight = 'thrash';
-          state.fightFor = monster ? monster.thrash : kind.thrash * (0.7 + 0.7 * bigness(spot, fish));
-          events.push({ what: 'thrash', species: fish.species });
-        } else {
-          state.fight = 'calm';
-          state.fightFor = kind.calm * (0.8 + 0.4 * chance(state));
-          events.push({ what: 'calm', species: fish.species });
+      if (monster) fightMonster(state, spot, fish, monster, events, input.button, dt);
+      else {
+        const kind = n.species[fish.species];
+        state.reeling = input.button;
+        state.fightFor -= dt;
+        if (state.fightFor <= 0) {
+          if (state.fight === 'calm') {
+            state.fight = 'tell';
+            state.fightFor = n.tell;
+            events.push({ what: 'tell', species: fish.species });
+          } else if (state.fight === 'tell') {
+            state.fight = 'thrash';
+            state.fightFor = kind.thrash * (0.7 + 0.7 * bigness(spot, fish));
+            events.push({ what: 'thrash', species: fish.species });
+          } else {
+            state.fight = 'calm';
+            state.fightFor = kind.calm * (0.8 + 0.4 * chance(state));
+            events.push({ what: 'calm', species: fish.species });
+          }
         }
-      }
-      if (state.fight === 'thrash') {
-        if (state.reeling && n.snap !== Infinity) state.strain += dt / n.snap;
-        else state.strain = Math.max(0, state.strain - FISHING.ease * dt);
-        // It only takes line where a line can snap: on Easy a thrash just holds.
-        if (!state.reeling && n.snap !== Infinity) state.line += kind.run * dt;
-      } else {
-        state.strain = Math.max(0, state.strain - FISHING.ease * dt);
-        if (state.reeling) state.line -= n.reel * (monster ? monster.heavy : 1) * dt;
-        else state.line += n.drift * dt;
+        if (state.fight === 'thrash') {
+          if (state.reeling && n.snap !== Infinity) state.strain += dt / n.snap;
+          else state.strain = Math.max(0, state.strain - FISHING.ease * dt);
+          // It only takes line where a line can snap: on Easy a thrash just holds.
+          if (!state.reeling && n.snap !== Infinity) state.line += kind.run * dt;
+        } else {
+          state.strain = Math.max(0, state.strain - FISHING.ease * dt);
+          if (state.reeling) state.line -= n.reel * dt;
+          else state.line += n.drift * dt;
+        }
       }
       // The fish is at the end of the line, weaving a little as it comes.
       const bearing = Math.atan2(fish.across, Math.max(0.1, fish.out));
@@ -623,34 +813,26 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
       fish.out = Math.cos(weave) * state.line;
       fish.across = Math.sin(weave) * state.line;
       fish.heading = state.fight === 'thrash' ? weave + Math.sin(state.timer * 14) * 1.2 : weave + Math.PI;
+      keepOff(spot, fish, monster ? MONSTER.wide : 0);
       state.out = fish.out;
       state.across = fish.across;
       if (state.strain >= 1) {
-        scare(state, fish);
-        state.phase = 'lost';
+        lose(state, fish);
+        events.push({ what: 'snapped' });
+      } else if (monster && state.loose >= monster.slack) {
+        lose(state, fish);
+        events.push({ what: 'thrown' });
+      } else if (monster && state.pips <= 0) {
+        // With its last pip on the line gone it drags the hero in.
+        fish.mood = 'fighting';
+        state.phase = 'off';
         state.timer = 0;
+        state.taker = null;
         state.strain = 0;
         state.reeling = false;
-        events.push({ what: 'snapped' });
-      } else if (monster && state.line <= state.pipAt) {
-        // A pip: and with the last one on the line it drags the hero in.
-        state.pips -= 1;
-        state.pipAt -= Math.min(monster.pull, (state.pipAt - FISHING.landAt - 1.5) / Math.max(1, state.pips));
-        events.push({ what: 'pip', left: state.pips });
-        if (state.pips <= 0) {
-          fish.mood = 'fighting';
-          state.phase = 'off';
-          state.timer = 0;
-          state.taker = null;
-          state.strain = 0;
-          state.reeling = false;
-          events.push({ what: 'dragged' });
-        }
-      } else if (state.line >= spot.far + FISHING.spare) {
-        scare(state, fish);
-        state.phase = 'lost';
-        state.timer = 0;
-        state.reeling = false;
+        events.push({ what: 'dragged' });
+      } else if (!monster && state.line >= spot.far + FISHING.spare) {
+        lose(state, fish);
         events.push({ what: 'away' });
       } else if (!monster && state.line <= FISHING.landAt) {
         fish.mood = 'landed';

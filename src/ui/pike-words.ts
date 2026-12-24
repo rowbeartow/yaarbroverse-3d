@@ -9,14 +9,15 @@ type PikeEvent = Extract<GameEvent, { type: 'pike' }>;
 export const pikeNews = (event: PikeEvent, name: string, guarded: boolean): string | null => {
   switch (event.what) {
     case 'hooked':
-      return `${name} is on the line! Reel while it tires. Let go when it thrashes.`;
+      return `${name} is on the line! Reel to fill the gold bar. A full bar is a hit.`;
     case 'away':
-      return `${name} got away. Cast at its shadow again!`;
+      // A line that snapped, or a hook shaken, has just been said, and why.
+      return event.told ? null : `${name} got away. Cast in front of its nose again!`;
     case 'dragged':
       return 'It is dragging you in! Swim to the floating log.';
     case 'hit':
       if (event.left <= 0) return null;
-      return event.how === 'line' ? `Keep reeling! ${event.left} to go.` : `${name} hit! ${event.left} more to go.`;
+      return event.how === 'line' ? `Hit! ${event.left} to go.` : `${name} hit! ${event.left} more to go.`;
     case 'blocked':
     case 'glanced':
       return guarded ? 'It shrugs that off. Hit it when it lies still!' : 'It shrugs that off. Hit it when its jaws are open!';
@@ -30,6 +31,24 @@ export const pikeNews = (event: PikeEvent, name: string, guarded: boolean): stri
     case 'reset':
       return `${name} is back to full strength.`;
   }
+};
+
+/** The tug of war with a monster, for the bar that fills toward the next hit. */
+export interface LineMonster {
+  /** How full the bar is, 0 to 1, and how many hits are still to be won on the line. */
+  work: number;
+  pips: number;
+  /** Whether the hero is reeling, and how near the line is to going slack (0 to 1). */
+  reeling: boolean;
+  slack: number;
+}
+
+/** What to do right now, over the line's bars. `warn` is false where a line cannot snap (Easy): there, nothing is urgent. */
+export const monsterLineWords = (fight: 'calm' | 'tell' | 'thrash', warn: boolean, monster: Pick<LineMonster, 'reeling' | 'slack'>): string => {
+  if (fight === 'thrash') return !warn ? 'It is thrashing. Wait…' : monster.reeling ? 'Let go! No damage while it thrashes' : 'Good! Let it thrash…';
+  if (fight === 'tell' && warn) return 'Get ready to let go!';
+  if (monster.reeling) return 'Reeling it in: fill the bar!';
+  return monster.slack > 0.35 ? 'Reel! It is shaking the hook' : 'Reel! It is tired';
 };
 
 type RescueEvent = Extract<GameEvent, { type: 'rescue' }>;

@@ -17,6 +17,7 @@ interface PikeInfo {
   leaping: boolean;
   mouth: { x: number; y: number; z: number };
   open: boolean;
+  tiring: boolean;
   shrugging: boolean;
   x: number;
   y: number;
@@ -89,7 +90,7 @@ test.describe('on the keyboard', () => {
     await expect.poll(async () => (await fishingState(page)).across, { timeout: 30_000 }).toBeLessThan(-1.2);
     await page.keyboard.up('ArrowLeft');
     await page.keyboard.down('ArrowUp');
-    await expect.poll(async () => (await fishingState(page)).out, { timeout: 30_000 }).toBeGreaterThan(13.5);
+    await expect.poll(async () => (await fishingState(page)).out, { timeout: 30_000 }).toBeGreaterThan(15.5);
     await page.keyboard.up('ArrowUp');
     // Wait for its shadow to come round to the ring, as a player would: on Easy a cast within 5 m of it is a cast at it (it circles 4.5 m from the middle).
     await expect
@@ -117,7 +118,10 @@ test.describe('on the keyboard', () => {
     const lineBox = (await page.locator('#line').boundingBox())!;
     const bossBox = (await page.locator('#boss').boundingBox())!;
     expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(bossBox.y);
-    expect((await pike(page)).clip).toBe('thrash');
+    // While it tires it glows gold and the bar for the next hit fills; the words over it say what to do.
+    await expect(page.locator('#line-work')).toBeVisible();
+    await expect(page.locator('#line-warn')).toBeVisible();
+    await expect.poll(async () => (await pike(page)).tiring, { timeout: 30_000 }).toBe(true);
     // Through a thrash it leaps: drawn in the air, well over the water, while the rules still have it thrashing on the line.
     const leap = await page.waitForFunction(
       () => {

@@ -305,16 +305,17 @@ export class FishingView {
   event(event: FishingEvent, state: FishingState): void {
     const at = fishingPoint(this.spot, state.out, state.across);
     if (event.what === 'plop') this.water?.splash(at.x, at.z, 0.25);
-    else if (event.what === 'nibble') {
+    else if (event.what === 'nibble' || event.what === 'bump') {
       this.twitch = 0.3;
-      this.water?.ring(at.x, at.z, 0.7, 0.7);
-    } else if (event.what === 'bite') this.water?.splash(at.x, at.z, 0.5);
+      this.water?.ring(at.x, at.z, event.what === 'bump' ? 1.6 : 0.7, 0.7);
+    } else if (event.what === 'spooked') this.water?.splash(at.x, at.z, 0.7);
+    else if (event.what === 'bite') this.water?.splash(at.x, at.z, 0.5);
     else if (event.what === 'tell') {
       // The warning before a thrash: the water boils over the fish.
       this.water?.splash(at.x, at.z, 0.6);
       this.water?.ring(at.x, at.z, 1.4, 0.9);
     } else if (event.what === 'thrash') this.water?.splash(at.x, at.z, 0.8);
-    else if (event.what === 'landed' || event.what === 'snapped') this.water?.splash(at.x, at.z, 0.6);
+    else if (event.what === 'landed' || event.what === 'snapped' || event.what === 'thrown') this.water?.splash(at.x, at.z, 0.6);
   }
 
   private viewFor(fish: Fish): FishView | null {
@@ -498,7 +499,9 @@ export class FishingView {
         continue;
       }
       view.sized(fish.size);
-      view.root.visible = fish.mood !== 'landed' || Boolean(shown);
+      // While the monster is fought the others hide: down out of sight, and back up after it.
+      const hidden = shown ? 0 : state.hidden;
+      view.root.visible = (fish.mood !== 'landed' || Boolean(shown)) && hidden < 1;
       if (!view.root.visible || shown) view.shadeAt(0, 0, 0, 0, false);
       if (!view.root.visible) continue;
       if (shown) {
@@ -511,12 +514,12 @@ export class FishingView {
       const where = fishingPoint(spot, fish.out, fish.across);
       const thrashing = fish.mood === 'hooked' && state.fight === 'thrash';
       const depth = fish.mood === 'hooked' ? (thrashing ? 0.05 : 0.25) : fish.mood === 'nibbling' || fish.mood === 'biting' ? 0.3 : FISHING.depth;
-      view.root.position.set(where.x, spot.surface - depth, where.z);
+      view.root.position.set(where.x, spot.surface - depth - hidden * 2.6, where.z);
       // The models face +z; `heading` is measured from `ahead`, turning to the right.
       const facing = Math.atan2(spot.ahead.x, spot.ahead.z) - fish.heading;
       view.root.rotation.set(0, facing, 0);
       // The shadow fades out as a fish comes to the top to fight.
-      view.shadeAt(where.x, spot.surface, where.z, facing, !thrashing);
+      view.shadeAt(where.x, spot.surface, where.z, facing, !thrashing && hidden < 0.25);
       view.play(thrashing ? 'thrash' : fish.mood === 'idle' || fish.mood === 'nibbling' || fish.mood === 'biting' ? 'idle' : 'swim', dt);
       if (thrashing && this.water && Math.random() < dt * 5) this.water.ring(where.x, where.z, 1.2, 0.8);
     }

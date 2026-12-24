@@ -893,11 +893,11 @@ export const buildStorySolids = (level: Level, materials: StoryMaterials, first:
   for (const s of level.solids) {
     const shape = new Group();
     if (s.motion?.kind === 'float') shape.visible = false;
-    else if (s.motion?.kind === 'sink' && others.sink) {
+    else if ((s.motion?.kind === 'sink' || s.motion?.kind === 'lower') && others.sink) {
       const made = others.sink(s, random);
       shape.add(made.shape);
       moving.push(made.view);
-    } else if (s.motion && s.motion.kind !== 'sink') {
+    } else if (s.motion && s.motion.kind !== 'sink' && s.motion.kind !== 'lower') {
       const made = s.motion.kind === 'tip' ? tippingLog(s, materials, random) : s.motion.kind === 'crumble' ? mossPad(s, materials) : windyBough(s, materials, random);
       shape.add(made.shape);
       moving.push(made.view);

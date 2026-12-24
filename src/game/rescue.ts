@@ -13,6 +13,9 @@ export const RESCUE = {
   /** His log drifts round a circle this wide, once in this many seconds. */
   drift: 0.7,
   driftTime: 16,
+  /** It turns as it drifts, so a swimmer is kept this far from its middle, unless they are this deep under the water. */
+  logRadius: 1.05,
+  logDeep: 1.7,
   /** How high over the water he sits on it. */
   sits: 0.3,
   /** Freed, he cheers this long before he sets off. */

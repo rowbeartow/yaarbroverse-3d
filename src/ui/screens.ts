@@ -2,6 +2,7 @@
 // the "turn sideways" card and the short messages while playing. Plain web
 // page elements over the canvas, so text stays sharp and screen readers work.
 
+import { monsterLineWords, type LineMonster } from './pike-words';
 import type { Species } from '../game/fishing';
 import { biggestWords, catchWords } from './fishing-words';
 import { showControls } from './controls-help';
@@ -358,22 +359,50 @@ export class Screens {
    * what the fish is doing, or null to hide the bar. `warn`: the line can
    * snap, so a thrash coming or on is said in big letters over the bar.
    */
-  setLine(line: { strain: number; fight: 'calm' | 'tell' | 'thrash'; warn: boolean } | null): void {
+  setLine(line: { strain: number; fight: 'calm' | 'tell' | 'thrash'; warn: boolean; monster?: LineMonster } | null): void {
     const bar = el('#line');
     if (line === null) {
-      if (!bar.hidden) bar.hidden = true;
+      if (!bar.hidden) {
+        bar.hidden = true;
+        this.linePips = 0;
+        this.liftMessage();
+      }
       return;
     }
+    const opening = bar.hidden;
     bar.hidden = false;
     el('#line-strain').style.transform = `scaleX(${Math.max(0.06, Math.min(1, line.strain)).toFixed(3)})`;
     bar.classList.toggle('tell', line.fight === 'tell');
     bar.classList.toggle('thrash', line.fight === 'thrash');
-    const warning = line.warn && line.fight !== 'calm';
-    el('#line-warn').hidden = !warning;
-    if (warning) el('#line-warn').textContent = line.fight === 'tell' ? 'Let go! It is about to thrash' : 'Let go! It is thrashing';
+    const { monster } = line;
+    const words = monster ? monsterLineWords(line.fight, line.warn, monster) : line.warn && line.fight !== 'calm' ? (line.fight === 'tell' ? 'Let go! It is about to thrash' : 'Let go! It is thrashing') : null;
+    const warning = el('#line-warn');
+    warning.hidden = words === null;
+    if (words !== null && warning.textContent !== words) warning.textContent = words;
+    // With nothing to be afraid of (Easy), or with reeling to be done, the words are gold and still.
+    warning.classList.toggle('good', monster !== undefined && (line.fight === 'calm' || !line.warn));
+    const work = el('#line-work');
+    work.hidden = !monster;
+    if (monster) {
+      el('#line-work-fill').style.transform = `scaleX(${Math.max(0, Math.min(1, monster.work)).toFixed(3)})`;
+      bar.classList.toggle('counting', monster.reeling && line.fight !== 'thrash');
+      bar.classList.toggle('wasting', monster.reeling && line.fight === 'thrash');
+      if (monster.pips < this.linePips) {
+        const hit = el('#line-hit');
+        hit.hidden = false;
+        hit.classList.remove('pop');
+        void hit.offsetWidth;
+        hit.classList.add('pop');
+      }
+      this.linePips = monster.pips;
+    }
+    if (opening) this.liftMessage();
     bar.setAttribute('aria-label', line.fight === 'thrash' ? 'The fish is thrashing: let the line run' : line.fight === 'tell' ? 'The fish is about to thrash: let go' : 'The fish is tiring: reel');
     bar.dataset.fight = line.fight;
   }
+
+  /** How many pips the monster on the line had when last drawn, to see one go. */
+  private linePips = 0;
 
   /** The controls on the pause screen, for this device and hero. */
   setControls(hero: HeroName, fishing = false): void {
@@ -447,7 +476,10 @@ export class Screens {
       this.message.style.bottom = '';
       return;
     }
-    const clear = holder.getBoundingClientRect().bottom - this.boss.getBoundingClientRect().top;
+    // With the monster on the line, its bar and the words over it stand above the boss's: clear of them too.
+    const line = el('#line');
+    const top = Math.min(this.boss.getBoundingClientRect().top, ...(line.hidden ? [] : [line, el('#line-warn')].filter((each) => !each.hidden).map((each) => each.getBoundingClientRect().top)));
+    const clear = holder.getBoundingClientRect().bottom - top;
     this.message.style.bottom = `${Math.round(clear + 10)}px`;
   }
 

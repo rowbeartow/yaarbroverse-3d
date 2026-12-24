@@ -602,7 +602,10 @@ describe('the Open Water, rebuilt', () => {
     const second = booms(level, 2);
     const west = (list: Solid[]): number => Math.min(...list.map((s) => s.x - s.halfX));
     const east = (list: Solid[]): number => Math.max(...list.map((s) => s.x + s.halfX));
-    expect(west(first)).toBeCloseTo(pool.minX, 5);
+    // It runs in among the rocks of the reef down the west side, and the second one's gap is clear of them.
+    const rocks = level.pillars!.filter((p) => p.kind === 'rock' && Math.abs(p.x - pool.minX) < 8);
+    const reefAt = (z: number): number => Math.max(...rocks.filter((p) => Math.abs(p.z - z) < 1.5).map((p) => p.x + p.radius));
+    expect(west(first)).toBeLessThan(reefAt(first[0].z));
     // Where the wooded island stands in the pool's east side, the water ends at its west face.
     const wooded = byId(level, 'wooded-island');
     const shore = (z: number): number => (z > wooded.z - wooded.halfZ && z < wooded.z + wooded.halfZ ? Math.min(pool.maxX, wooded.x - wooded.halfX) : pool.maxX);
@@ -610,7 +613,8 @@ describe('the Open Water, rebuilt', () => {
     // The gap is open water: no solid stands in it.
     const gapX = shore(first[0].z) - gap / 2;
     expect(level.solids.filter((s) => !s.id.startsWith('boom-') && Math.abs(gapX - s.x) < s.halfX && Math.abs(first[0].z - s.z) < s.halfZ && s.top > -1).map((s) => s.id)).toEqual([]);
-    expect(west(second)).toBeCloseTo(pool.minX + gap, 5);
+    expect(west(second) - reefAt(second[0].z)).toBeGreaterThan(gap - 0.3);
+    expect(west(second) - reefAt(second[0].z)).toBeLessThan(gap + 3);
     expect(east(second)).toBeCloseTo(shore(second[0].z), 5);
     for (const piece of [...first, ...second]) {
       // Nobody climbs onto one from the water, and there is room to swim under it.
@@ -842,6 +846,9 @@ describe('the ways out of the pier’s water', () => {
         for (let i = 1; i < tops.length; i += 1) expect(tops[i] - tops[i - 1]).toBeLessThanOrEqual(1.5);
         const game = new Game(level, difficulty, hero);
         for (const enemy of game.enemies) Object.assign(enemy, { phase: 'defeated', timer: 99 });
+        // They hang folded until a hero has been on the landing.
+        game.startOn('landing');
+        for (let i = 0; i < 2 / STEP; i += 1) game.step(IDLE);
         game.startOn('dock-step-1');
         for (let i = 1; i < steps.length; i += 1) {
           hopTo(game, `dock-step-${i + 1}`);

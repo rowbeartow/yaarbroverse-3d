@@ -5,10 +5,11 @@
 // painting of Caputo Mountain. Plain scenery: the rules never read any of it.
 //
 // As in the first look (../lake.ts), it lays itself out from the level's own
-// pools: the shore rises just outside them on three sides, the north is open,
-// and a log boom floats along every edge where the swimming stops.
+// pools: the shore rises just outside them on three sides and the north is
+// open. Where the swimming stops there is always something to see: the shore
+// itself, a rock face, or a reef (reef.ts).
 
-import { AdditiveBlending, BufferGeometry, CircleGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Mesh, Object3D, Points, PointsMaterial, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
+import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Mesh, Object3D, Points, PointsMaterial, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three';
 import type { Level, Solid } from '../../game/level';
 import type { Forest } from '../forest';
 import { LAKE_LOOK, linesOfSight, waterBounds } from '../lake';
@@ -21,6 +22,7 @@ import type { StoryMaterials } from './materials';
 import { mountains, onFoothill } from './mountains';
 import type { Plants } from './plants';
 import { sheet } from './sheet';
+import { reefs } from './reef';
 import { storySky } from './sky';
 import { post, wetLine } from './solids';
 import { boulderShape } from './plants';
@@ -29,6 +31,14 @@ const TAU = Math.PI * 2;
 
 /** The evening sunlight on the lake. */
 export const LAKE_SUNLIGHT = { color: 0xffcf9a, strength: 4.6 };
+
+/**
+ * How far outside a pool's edge the shore's waterline runs, and how far in and
+ * out it wanders; how steeply the ground drops away into the water from it; and
+ * how round an island's corners are cut. All small, so a swimmer is stopped by
+ * the land they see and not by the water in front of it.
+ */
+const SHORE = { out: 0.45, wander: 0.4, slope: 5, corner: 2.4 };
 
 /** Metres across a piece of ground, near the lake and far from it. */
 const NEAR_PIECE = 36;
@@ -52,7 +62,7 @@ export const buildStoryLake = (level: Level, materials: StoryMaterials, plants: 
   const hidesView = linesOfSight(level);
 
   // ---------- The shape of the ground ----------
-  const wander = (along: number, seed: number): number => LAKE_LOOK.shoreOut + LAKE_LOOK.shoreWander * rough(along * 0.045, seed, 0, 3);
+  const wander = (along: number, seed: number): number => SHORE.out + SHORE.wander * rough(along * 0.045, seed, 0, 3);
   const opening = (z: number): number => 110 * smooth(water.minZ - 6, water.minZ - 150, z) ** 1.5;
   /** How far inland a spot is: more than 0 on land, less in the water. */
   const inlandAt = (x: number, z: number): number =>
@@ -60,9 +70,9 @@ export const buildStoryLake = (level: Level, materials: StoryMaterials, plants: 
   /** How far inside an island's edge a spot is, less than 0 outside. */
   const insideOf = (s: Solid, x: number, z: number): number => {
     // Corners cut round, so it is a shape and not a box.
-    const dx = Math.abs(x - s.x) - (s.halfX - 7);
-    const dz = Math.abs(z - s.z) - (s.halfZ - 7);
-    const edge = dx > 0 && dz > 0 ? 7 - Math.hypot(dx, dz) : 7 - Math.max(dx, dz);
+    const dx = Math.abs(x - s.x) - (s.halfX - SHORE.corner);
+    const dz = Math.abs(z - s.z) - (s.halfZ - SHORE.corner);
+    const edge = SHORE.corner - (dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz));
     return edge + 0.55 * rough(x * 0.21, z * 0.21, 2.4, 3) - 0.1;
   };
   /** The bed: gentle hollows, never higher than a swimmer can go. */
@@ -81,7 +91,7 @@ export const buildStoryLake = (level: Level, materials: StoryMaterials, plants: 
       const tall = (south ? 0.5 : 1.5) + (south ? 1.1 : 2.6) * noise(x * 0.06 + 4, z * 0.06, 2.7) ** 1.4;
       const fade = 1 - smooth(water.minZ - 30, water.minZ - 150, z);
       const hill = (LAKE_LOOK.hills + 8) * fade * smooth(9, 95, inland) * (0.5 + 0.6 * rough(x * 0.014, z * 0.014, 4.2, 3));
-      const land = inland < 0 ? surface + inland * 1.7 : surface + bluff(x, z, inland, tall) + inland * 0.16 * (1 - smooth(10, 40, inland) * 0.6) + hill;
+      const land = inland < 0 ? surface + inland * SHORE.slope : surface + bluff(x, z, inland, tall) + inland * 0.16 * (1 - smooth(10, 40, inland) * 0.6) + hill;
       height = Math.max(height, land);
     }
     for (const s of islands) {
@@ -410,61 +420,9 @@ export const buildStoryLake = (level: Level, materials: StoryMaterials, plants: 
     }
   }
 
-  // ---------- The log booms ----------
-  const booms: Array<{ x: number; z: number; alongX: boolean }> = [];
-  const seen = new Set<string>();
-  const boomAt = (x: number, z: number, alongX: boolean): void => {
-    const key = `${Math.round(x * 2)}:${Math.round(z * 2)}:${alongX}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    if (landAt(x, z) > -1.2) return;
-    if (level.solids.some((s) => Math.abs(s.x - x) < s.halfX + 0.6 && Math.abs(s.z - z) < s.halfZ + 0.6 && s.top > surface - 0.5 && s.bottom < surface)) return;
-    booms.push({ x, z, alongX });
-  };
-  const close = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
-  for (const p of pools) {
-    const acrossCount = Math.max(1, Math.round((p.maxX - p.minX) / LAKE_LOOK.boomLog));
-    const alongCount = Math.max(1, Math.round((p.maxZ - p.minZ) / LAKE_LOOK.boomLog));
-    for (let i = 0; i < acrossCount; i += 1) {
-      const x = p.minX + ((i + 0.5) / acrossCount) * (p.maxX - p.minX);
-      boomAt(x, p.minZ, true);
-      if (!close(p.maxZ, water.maxZ)) boomAt(x, p.maxZ, true);
-    }
-    for (let i = 0; i < alongCount; i += 1) {
-      const z = p.minZ + ((i + 0.5) / alongCount) * (p.maxZ - p.minZ);
-      if (!close(p.minX, water.minX)) boomAt(p.minX, z, false);
-      if (!close(p.maxX, water.maxX)) boomAt(p.maxX, z, false);
-    }
-  }
-  const long = LAKE_LOOK.boomLog - 0.3;
-  const count = Math.max(booms.length, 1);
-  const boom = new InstancedMesh(post(materials, 0.33, 0.37, -long / 2, long / 2, 7.7, { moss: 0 }), materials.drift, count);
-  const ends = new CircleGeometry(0.35, 14);
-  ends.rotateX(-Math.PI / 2);
-  const caps = [1, -1].map((end) => new InstancedMesh(end > 0 ? ends.clone().translate(0, long / 2 - 0.01, 0) : ends.clone().rotateX(Math.PI).translate(0, -long / 2 + 0.01, 0), materials.rings, count));
-  for (const mesh of [boom, ...caps]) {
-    mesh.count = booms.length;
-    mesh.frustumCulled = false;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-  boom.name = 'lake-boom';
-  mirrored(boom);
-  const bobs = booms.map(() => random() * TAU);
-  const placeBooms = (time: number): void => {
-    booms.forEach((each, i) => {
-      const drift = Math.sin(i * 1.7) * 0.2;
-      place.position.set(each.x + (each.alongX ? 0 : drift), surface + 0.06 + Math.sin(time * 1.1 + bobs[i]) * 0.05, each.z + (each.alongX ? drift : 0));
-      const roll = Math.sin(time * 0.8 + bobs[i]) * 0.03 + Math.sin(i * 2.3) * 0.05;
-      if (each.alongX) place.rotation.set(0, roll, Math.PI / 2);
-      else place.rotation.set(Math.PI / 2, 0, roll);
-      place.scale.setScalar(1);
-      place.updateMatrix();
-      for (const mesh of [boom, ...caps]) mesh.setMatrixAt(i, place.matrix);
-    });
-    for (const mesh of [boom, ...caps]) mesh.instanceMatrix.needsUpdate = true;
-  };
-  placeBooms(0);
+  // ---------- The reefs ----------
+  // Rocks standing out of the water wherever the swimming stops and there is no shore.
+  if (level.pillars) group.add(reefs(level.pillars, surface, water.floor, materials, plants));
 
   // ---------- Motes of evening light ----------
   const moteCount = 170;
@@ -501,6 +459,10 @@ export const buildStoryLake = (level: Level, materials: StoryMaterials, plants: 
       ground: groundAt,
       clear: (x, z) => {
         let least = 9;
+        for (const p of level.pillars ?? []) {
+          const [dx, dz] = [Math.abs(x - p.x), Math.abs(z - p.z)];
+          if (dx < p.radius + 4 && dz < p.radius + 4) least = Math.min(least, Math.hypot(dx, dz) - p.radius);
+        }
         for (const s of breaks) {
           const away = s.shape === 'round' ? Math.hypot(x - s.x, z - s.z) - s.halfX : Math.hypot(Math.max(0, Math.abs(x - s.x) - s.halfX), Math.max(0, Math.abs(z - s.z) - s.halfZ));
           least = Math.min(least, away);
@@ -522,7 +484,6 @@ export const buildStoryLake = (level: Level, materials: StoryMaterials, plants: 
     fog: LAKE_LOOK.haze,
     update(time, heroZ, heroX = 0) {
       firs.show(heroX, heroZ, light);
-      placeBooms(time);
       if (motes.visible) {
         const at = moteShape.getAttribute('position');
         const wrap = (value: number, middle: number, size: number): number => middle - size / 2 + ((((value - middle + size / 2) % size) + size) % size);

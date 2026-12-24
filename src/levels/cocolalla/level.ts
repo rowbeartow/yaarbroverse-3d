@@ -16,7 +16,8 @@ export const COCOLALLA: LevelEntry = {
   heroes: ['Yaarbro'],
   build: (difficulty) => buildLake(difficulty),
   scenery: 'lake',
-  // The monster pike stands before the leaf since milestone eleven, part two: times from before it are not ones to beat.
-  course: 2,
+  // Times from before the monster pike stood before the leaf (the second course), and from when the posts could be swum
+  // past (before the third, 2026-12-24), are not ones to beat.
+  course: 3,
   music: 'lakeMusic',
 };

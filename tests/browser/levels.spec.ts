@@ -48,7 +48,7 @@ test.describe('the level list', () => {
       });
       return names;
     });
-    expect([...new Set(named)].sort()).toEqual(['lake-bed', 'lake-boom', 'lake-floor', 'lake-island', 'lake-mountains', 'lake-shore', 'lake-water']);
+    expect([...new Set(named)].sort()).toEqual(['lake-bed', 'lake-floor', 'lake-island', 'lake-mountains', 'lake-reef', 'lake-shore', 'lake-water']);
     // Stand on the fishing dock: the pier runs east, and the camera looks north there, so the leaf is to the right.
     // The dock's scout is the rule tests' business (the bot beats it there): here it is out of the way.
     await page.evaluate(() => {

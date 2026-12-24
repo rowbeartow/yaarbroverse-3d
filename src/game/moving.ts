@@ -49,12 +49,19 @@
 //             Only for pieces with deep water under them: a hero who goes
 //             down with one swims.
 //
+//   lower     Steps folded up against the side of a deck, out of a swimmer's
+//             reach. The first time a hero stands on one of the solids named in
+//             `by` (the deck itself), they swing down in `time` seconds and
+//             stay down for good: a way back up that is won by getting there
+//             once. Folded up, or on their way down, they are not there.
+//
 // Where a hero can stand is always where the piece is now: its top moves, or
 // tilts, and `topAt` in level.ts gives the height at any point. The drawing
 // reads the same numbers every frame, so its edge and the rules' edge agree.
 //
 // When a hero is sent back to a safe bank, tipping and crumbling pieces are
-// put back as they started. Swaying ones keep their rhythm, which is the wind's.
+// put back as they started. Swaying ones keep their rhythm, which is the wind's,
+// and lowered steps stay down.
 
 import type { Solid } from './level';
 
@@ -63,6 +70,7 @@ export type Motion =
   | { kind: 'crumble'; tell: number; falls: boolean; sag: number; back: number }
   | { kind: 'sway'; rise: number; rest: number; move: number; tell: number; start: number }
   | { kind: 'sink'; tell: number; sinks: boolean; bob: number; depth: number; down: number; back: number }
+  | { kind: 'lower'; by: string[]; time: number }
   | {
       kind: 'float';
       wake: number;
@@ -148,7 +156,7 @@ const SINK_UP = 1.2;
 const SINK_UNDER = 0.25;
 
 export const newPiece = (s: Solid): Piece => ({
-  phase: s.motion?.kind === 'sway' ? swayPhase(s.motion, 0).phase : s.motion?.kind === 'float' ? 'gone' : 'rest',
+  phase: s.motion?.kind === 'sway' ? swayPhase(s.motion, 0).phase : s.motion?.kind === 'float' || s.motion?.kind === 'lower' ? 'gone' : 'rest',
   clock: s.motion?.kind === 'float' ? -1 : 0,
   baseTop: s.top,
   thickness: s.top - s.bottom,
@@ -228,12 +236,12 @@ const place = (s: Solid): void => {
   } else if (m.kind === 'crumble' || m.kind === 'float' || m.kind === 'sink') {
     // `dip` is how far it has sagged or fallen, or how far under a crocodile's back is.
     top = p.baseTop - p.dip;
-  } else {
+  } else if (m.kind === 'sway') {
     top = p.baseTop + m.rise * swayPhase(m, p.clock).lift;
   }
   s.top = top;
   s.bottom = top - p.thickness;
-  s.gone = p.phase === 'gone' || (m.kind === 'float' && p.dip > FLOAT_UNDER) || (m.kind === 'sink' && p.dip > m.depth - SINK_UNDER);
+  s.gone = p.phase === 'gone' || (m.kind === 'lower' && p.phase !== 'rest') || (m.kind === 'float' && p.dip > FLOAT_UNDER) || (m.kind === 'sink' && p.dip > m.depth - SINK_UNDER);
 };
 
 /**
@@ -395,6 +403,17 @@ export const stepPieces = (solids: Solid[], standing: string | null, forward: nu
         say('snap');
         p.onFor = 0;
       }
+    } else if (m.kind === 'lower') {
+      p.clock += dt;
+      if (p.phase === 'gone' && standing !== null && m.by.includes(standing)) {
+        p.phase = 'sink';
+        p.clock = 0;
+        say('move');
+      } else if (p.phase === 'sink' && p.clock >= m.time) {
+        p.phase = 'rest';
+        p.clock = 0;
+        say('back');
+      }
     } else {
       p.clock += dt;
       const now = swayPhase(m, p.clock);
@@ -408,10 +427,10 @@ export const stepPieces = (solids: Solid[], standing: string | null, forward: nu
   return events;
 };
 
-/** Puts tipping and crumbling pieces back as they started. Swaying ones keep the wind's rhythm. */
+/** Puts tipping and crumbling pieces back as they started. Swaying ones keep the wind's rhythm, and steps once let down stay down. */
 export const resetPieces = (solids: Solid[]): void => {
   for (const s of solids) {
-    if (!s.piece || !s.motion || s.motion.kind === 'sway') continue;
+    if (!s.piece || !s.motion || s.motion.kind === 'sway' || s.motion.kind === 'lower') continue;
     const float = s.motion.kind === 'float';
     s.piece.phase = float ? 'gone' : 'rest';
     s.piece.clock = float ? -1 : 0;
@@ -426,6 +445,9 @@ export const resetPieces = (solids: Solid[]): void => {
     place(s);
   }
 };
+
+/** How far down steps that swing down are: 0 folded up, 1 all the way. */
+export const loweredBy = (s: Solid): number => (s.motion?.kind !== 'lower' || !s.piece ? 1 : s.piece.phase === 'rest' ? 1 : s.piece.phase === 'sink' ? smooth(Math.min(1, s.piece.clock / s.motion.time)) : 0);
 
 /**
  * How many seconds a piece will stay at the height it is now: as long as

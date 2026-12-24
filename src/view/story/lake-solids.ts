@@ -8,6 +8,7 @@
 
 import { AdditiveBlending, BoxGeometry, BufferGeometry, CircleGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
 import type { Level, Solid } from '../../game/level';
+import { LEG, legsOf } from '../../game/reef';
 import type { Rope } from '../../game/rope';
 import { noise, rough, seeded, smooth } from '../noise';
 import { glowPicture } from '../pictures';
@@ -209,13 +210,18 @@ const deck = (s: Solid, materials: StoryMaterials, level: Level): Group => {
     wood.push(plank(0.18, 0.26, long - 0.1, random, 0.75).translate(side * (half - 0.28), s.top - 0.24, 0));
   }
   const posts: BufferGeometry[] = [];
-  const count = Math.max(2, Math.round(long / 2.6) + 1);
+  // Its posts stand where the rules have them, so a swimmer bumps into the ones they see: a pair at each beam, but for
+  // any that the next deck's legs stand in for.
+  const legs = legsOf(s);
+  const stands = (leg: { x: number; z: number }): boolean => !level.pillars || level.pillars.some((p) => p.kind === 'leg' && Math.hypot(p.x - leg.x, p.z - leg.z) < 0.05);
+  const count = legs.length / 2;
   for (let i = 0; i < count; i += 1) {
-    const z = -long / 2 + 0.24 + (i / (count - 1)) * (long - 0.48);
+    const z = -long / 2 + LEG.inEnd + (i / (count - 1)) * (long - LEG.inEnd * 2);
     // A cross beam at each pair of posts.
     wood.push(plank(half * 2 + 0.3, 0.2, 0.18, random, 0.7).translate(0, s.top - 0.46, z));
     for (const side of [-1, 1]) {
-      const radius = 0.15 + random() * 0.04;
+      if (!stands(legs[i * 2 + (side > 0 ? 1 : 0)])) continue;
+      const radius = LEG.radius * (0.86 + random() * 0.14);
       const shape = post(materials, radius, radius * 1.12, foot, s.top - 0.16, i * 3.3 + side, { lean: (random() - 0.5) * 0.02 });
       // Wet at the waterline, green just over it.
       const wear = shape.getAttribute('wear');
@@ -225,11 +231,11 @@ const deck = (s: Solid, materials: StoryMaterials, level: Level): Group => {
         wear.setX(k, 0.7 * smooth(0.55, 0.3, over) * smooth(-0.1, 0.12, over));
         wear.setY(k, wear.getY(k) * wetLine(over));
       }
-      posts.push(shape.translate(side * (half - 0.28), 0, z));
+      posts.push(shape.translate(side * (half - LEG.inSide), 0, z));
     }
     // A brace from post to post, above the water.
     if (s.top - water > 2 && i + 1 < count) {
-      const gap = (long - 0.48) / (count - 1);
+      const gap = (long - LEG.inEnd * 2) / (count - 1);
       for (const side of [-1, 1]) {
         const reach = Math.hypot(gap, 1.5);
         const brace = plank(0.07, 0.13, reach, random, 0.6);
@@ -254,8 +260,40 @@ const floating = (s: Solid, materials: StoryMaterials, random: () => number): Gr
   return group;
 };
 
+/**
+ * A step that swings down from a deck's edge: boards on two battens, hinged at
+ * its back, with a rope from each front corner up to the deck. Folded, it
+ * hangs flat against the deck's side.
+ */
+const loweredStep = (s: Solid, materials: StoryMaterials, level: Level): { shape: Group; view: MovingView } => {
+  const random = seeded(Math.round(Math.abs(s.x * 53)) + 11);
+  const by = s.motion?.kind === 'lower' ? s.motion.by : [];
+  const from = Math.max(...level.solids.filter((each) => by.includes(each.id)).map((each) => each.top));
+  const wood: BufferGeometry[] = [];
+  const boards = Math.max(3, Math.round((s.halfZ * 2) / 0.3));
+  const wide = (s.halfZ * 2) / boards;
+  for (let i = 0; i < boards; i += 1) wood.push(plank(s.halfX * 2 - 0.06, 0.09, wide - 0.025, random, 0.85 + random() * 0.15).translate(0, -0.05, (i + 0.5) * wide));
+  for (const side of [-1, 1]) wood.push(plank(0.14, 0.14, s.halfZ * 2 - 0.1, random, 0.7).translate(side * (s.halfX - 0.25), -0.16, s.halfZ));
+  const shape = new Group();
+  const holder = new Group();
+  const body = new Group();
+  body.add(solid(joined(wood), materials.wood));
+  // The ropes, a metre long as made and stretched to reach.
+  const ropes = [-1, 1].map((side) => {
+    const rope = solid(post(materials, 0.028, 0.028, 0, 1, side * 2.3, { moss: 0 }), materials.drift);
+    shape.add(rope);
+    return rope;
+  });
+  holder.add(body);
+  shape.add(holder);
+  const view = { solid: s, holder, body, hung: { from, ropes } };
+  placeMoving(view, 0);
+  return { shape, view };
+};
+
 /** A log or post that sinks: the piece as it stands, moved whole. */
 export const sinkingPiece = (s: Solid, materials: StoryMaterials, random: () => number, level: Level): { shape: Group; view: MovingView } => {
+  if (s.motion?.kind === 'lower') return loweredStep(s, materials, level);
   const shape = new Group();
   const holder = new Group();
   let body: Group;
