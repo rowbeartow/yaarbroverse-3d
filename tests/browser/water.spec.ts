@@ -36,11 +36,14 @@ test('the pool is drawn, a hero dropping in splashes, and underwater the picture
   await overPool(page, 3, 6);
   await expect.poll(async () => (await water(page))!.drops).toBeGreaterThan(5);
   expect((await water(page))!.rings).toBeGreaterThan(0);
+  // The plunge itself is not a dive: the picture stays above the water.
+  expect((await water(page))!.underwater).toBe(0);
   // Under: the picture takes on the underwater look.
   await page.evaluate(() => {
     const { game } = (window as unknown as { __grove: { game: any } }).__grove;
     const pool = game.level.water[0];
-    Object.assign(game, { y: pool.floor + 0.3, vy: 0 });
+    // As if the player had dived: the plunge of a jump in keeps the view from above.
+    Object.assign(game, { y: pool.floor + 0.3, vy: 0, swimming: true, waterId: pool.id, under: true, dived: true });
   });
   await expect.poll(async () => (await water(page))!.underwater).toBeGreaterThan(0.9);
   // Back up at the surface (the swimmer drifts up on its own), the look goes.
@@ -72,7 +75,7 @@ test('underwater the camera is behind the swimmer, looking where they head with 
   await page.evaluate(() => {
     const { game } = (window as unknown as { __grove: { game: any } }).__grove;
     const pool = game.level.water[0];
-    Object.assign(game, { y: pool.floor + 0.3, vy: 0, facing: 0, under: true, dived: true });
+    Object.assign(game, { y: pool.floor + 0.3, vy: 0, facing: 0, swimming: true, waterId: pool.id, under: true, dived: true });
   });
   await expect.poll(async () => (await swimView(page)).share).toBeGreaterThan(0.99);
   // The camera has come round behind them: it looks the way they head, from a few metres back, with them drawn in front of it.
