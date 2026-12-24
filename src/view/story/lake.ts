@@ -31,8 +31,8 @@ const TAU = Math.PI * 2;
 export const LAKE_SUNLIGHT = { color: 0xffcf9a, strength: 4.6 };
 
 /** Metres across a piece of ground, near the lake and far from it. */
-const NEAR_PIECE = 26;
-const FAR_PIECE = 78;
+const NEAR_PIECE = 36;
+const FAR_PIECE = 72;
 
 export interface StoryLake extends Forest {
   dispose(): void;
@@ -109,14 +109,18 @@ export const buildStoryLake = (level: Level, materials: StoryMaterials, plants: 
     const uvs = new Float32Array(wide * wide * 2);
     const wear = new Float32Array(wide * wide * 3);
     const e = size / n;
+    // The ground's heights over the square and one step past it, so its slopes can be read off without asking again.
+    const heights = new Float32Array((n + 3) * (n + 3));
+    for (let k = 0; k < n + 3; k += 1) for (let i = 0; i < n + 3; i += 1) heights[k * (n + 3) + i] = groundAt(x0 + (i - 1) * e, z0 + (k - 1) * e);
+    const heightAt = (i: number, k: number): number => heights[(k + 1) * (n + 3) + i + 1];
     for (let k = 0; k <= n; k += 1) {
       for (let i = 0; i <= n; i += 1) {
         const at = k * wide + i;
         const x = x0 + i * e;
         const z = z0 + k * e;
-        const y = groundAt(x, z);
-        const dx = groundAt(x + e * 0.5, z) - groundAt(x - e * 0.5, z);
-        const dz = groundAt(x, z + e * 0.5) - groundAt(x, z - e * 0.5);
+        const y = heightAt(i, k);
+        const dx = (heightAt(i + 1, k) - heightAt(i - 1, k)) / 2;
+        const dz = (heightAt(i, k + 1) - heightAt(i, k - 1)) / 2;
         const long = Math.hypot(dx, e, dz);
         const steep = 1 - e / long;
         const over = y - surface;
@@ -165,10 +169,7 @@ export const buildStoryLake = (level: Level, materials: StoryMaterials, plants: 
       mesh.receiveShadow = true;
       const onIsland = islands.some((s) => Math.abs(x0 + size / 2 - s.x) < s.halfX && Math.abs(z0 + size / 2 - s.z) < s.halfZ);
       mesh.name = name === 'lake-shore' && onIsland ? 'lake-island' : name;
-      if (name === 'lake-shore') {
-        mesh.castShadow = size === NEAR_PIECE;
-        mirrored(mesh);
-      }
+      if (name === 'lake-shore') mirrored(mesh);
       group.add(mesh);
     }
   };
@@ -192,7 +193,7 @@ export const buildStoryLake = (level: Level, materials: StoryMaterials, plants: 
     return low < 6 && high > -3;
   };
   for (let x = nearBox.minX; x < nearBox.maxX - 1; x += NEAR_PIECE) {
-    for (let z = nearBox.minZ; z < nearBox.maxZ - 1; z += NEAR_PIECE) pieceOf(x, z, NEAR_PIECE, hasShore(x, z, NEAR_PIECE) ? (simple ? 14 : 38) : simple ? 6 : 13);
+    for (let z = nearBox.minZ; z < nearBox.maxZ - 1; z += NEAR_PIECE) pieceOf(x, z, NEAR_PIECE, hasShore(x, z, NEAR_PIECE) ? (simple ? 18 : 50) : simple ? 8 : 16);
   }
   // Far ground, coarser, and a little lower where it runs in under the near ground.
   for (let x = nearBox.minX - FAR_PIECE * 2; x < nearBox.maxX + FAR_PIECE * 2; x += FAR_PIECE) {

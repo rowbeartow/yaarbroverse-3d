@@ -12,7 +12,7 @@ import { firLeaves, firTrunk } from './trees';
 const TAU = Math.PI * 2;
 const KINDS = 3;
 /** Metres across a square of trees. */
-const CELL = 30;
+const CELL = 44;
 
 interface Square {
   x: number;
@@ -106,22 +106,22 @@ export class Firs {
       flat.computeBoundingSphere();
       flat.boundingSphere!.radius += 6;
       flat.frustumCulled = true;
+      // Close by, the picture gives way to the tree itself.
       this.group.add(...full, flat);
       this.squares.push({ x: (i + 0.5) * CELL, z: (k + 0.5) * CELL, full, flat });
     }
+    // What the water mirrors is every tree's picture, in one draw.
+    const image = this.standIns.plant(this.trees);
+    image.layers.set(MIRROR);
+    this.group.add(image);
   }
 
   /** `plain` true draws every tree as its picture. */
   show(x: number, z: number, plain: boolean): void {
     for (const square of this.squares) {
-      const close = !plain && square.full.length > 0 && Math.hypot(square.x - x, square.z - z) < 40;
+      const close = !plain && square.full.length > 0 && Math.hypot(square.x - x, square.z - z) < 34;
       for (const mesh of square.full) mesh.visible = close;
-      // Close by, the picture is only for the water to mirror.
-      if (close) square.flat.layers.set(MIRROR);
-      else {
-        square.flat.layers.set(0);
-        square.flat.layers.enable(MIRROR);
-      }
+      square.flat.visible = !close;
     }
   }
 

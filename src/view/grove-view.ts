@@ -397,7 +397,7 @@ export class GroveView {
     if (this.storybook(scenery)) {
       const materials = this.story();
       const onLake = scenery === 'lake';
-      const plants = new Plants(onLake ? 24 : null);
+      const plants = new Plants(onLake ? 36 : null);
       solids = buildStorySolids(
         level,
         materials,

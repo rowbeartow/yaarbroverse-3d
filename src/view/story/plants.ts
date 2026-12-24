@@ -488,11 +488,12 @@ export class Plants {
         const column = Math.round(index / 4096);
         const x = (column + 0.5) * this.cell;
         const z = (index - column * 4096 + 0.5) * this.cell;
-        const away = Math.hypot(x - heroX, z - heroZ) - this.cell * 0.7;
-        stretch.group.visible = away < 150;
+        // How far off its near side is.
+        const away = Math.hypot(Math.max(0, Math.abs(x - heroX) - this.cell / 2), Math.max(0, Math.abs(z - heroZ) - this.cell / 2));
+        stretch.group.visible = away < 130;
         for (const each of stretch.meshes) {
-          const seen = away < (EXTRAS.has(each.kind) || each.kind === 'weed' ? 34 : each.kind === 'boulder' || each.kind === 'gold' || each.kind === 'bush' ? 150 : 85);
-          const full = away < 20;
+          const seen = away < (EXTRAS.has(each.kind) || each.kind === 'weed' ? 30 : each.kind === 'boulder' || each.kind === 'gold' || each.kind === 'bush' ? 130 : 62);
+          const full = away < 5;
           each.mesh.visible = seen && (full || !each.far);
           if (each.far) each.far.visible = seen && !full;
         }

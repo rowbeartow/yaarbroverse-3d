@@ -118,7 +118,7 @@ export interface LakeShape {
 
 /** Seen from above: how deep the water is, and how near something stands in it. */
 const bedPicture = (lake: LakeShape): DataTexture => {
-  const cell = 0.5;
+  const cell = 0.7;
   const wide = Math.ceil((lake.maxX - lake.minX) / cell);
   const long = Math.ceil((lake.maxZ - lake.minZ) / cell);
   const data = new Uint8Array(wide * long * 2);
@@ -288,7 +288,7 @@ void main() {
 	float round = smoothstep( 0.36, 0.06, beside + lap * 0.7 + ( wash - 0.5 ) * 0.42 );
 	// A second, thinner line further out, coming and going.
 	float line = smoothstep( 0.10, 0.0, abs( deep - 0.75 - lap * 2.0 - ( wash - 0.5 ) * 0.5 ) ) * 0.35;
-	float foam = clamp( max( max( edge, round ) * 0.75, line ), 0.0, 1.0 ) * smoothstep( 110.0, 40.0, away );
+	float foam = clamp( max( max( edge, round ) * 0.62, line ), 0.0, 1.0 ) * smoothstep( 110.0, 40.0, away );
 
 	// The brightest of what is mirrored is held back, so the gold keeps its colour and what floats in it still shows.
 	image = image / ( 1.0 + 0.42 * max( image.r, max( image.g, image.b ) ) ) * 1.12;

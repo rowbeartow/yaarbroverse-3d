@@ -160,7 +160,7 @@ void main() {
 }`,
   });
   RANGES.forEach((range, i) => {
-    const mesh = new Mesh(rangeShape(range, simple ? 150 : 420, simple ? 5 : 12), look);
+    const mesh = new Mesh(rangeShape(range, simple ? 150 : 320, simple ? 5 : 9), look);
     mesh.renderOrder = -9 + i * 0.1;
     mesh.frustumCulled = false;
     group.add(mesh);
