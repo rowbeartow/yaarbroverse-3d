@@ -432,6 +432,12 @@ const boot = (): void => {
     screens.setBoss(boss && shown ? { name: boss.spot.name, health: boss.health, of: boss.spot.numbers.health, open: bossOpen(boss) && boss.phase !== 'intro' } : null);
   };
 
+  /** True when the hero has just come up to the first place that lets these steps down. Anywhere past it (a preview page can start there) there is nothing to tell. */
+  const reachedTop = (step: string): boolean => {
+    const motion = level.solids.find((s) => s.id === step)?.motion;
+    return motion?.kind === 'lower' && motion.by[0] === game.groundId;
+  };
+
   /** What the rules reported this step, turned into messages. */
   const narrate = (events: GameEvent[]): void => {
     let safe = false;
@@ -449,7 +455,7 @@ const boot = (): void => {
         const words = fishingNews(event, isTouchDevice(), level.fishing?.numbers.snap === Infinity, biggest);
         if (words) news(words.text, words.seconds);
       } else if (event.type === 'fall') screens.say('Back to safety…', 2);
-      else if (event.type === 'piece' && event.kind === 'lower' && event.what === 'move' && !seen.has('lowered') && level.stepHints) {
+      else if (event.type === 'piece' && event.kind === 'lower' && event.what === 'move' && !seen.has('lowered') && level.stepHints && reachedTop(event.id)) {
         seen.add('lowered');
         news(level.stepHints.lowered, 4);
       } else if (event.type === 'piece' && event.what === 'snap') news('Snap! Do not stand on a crocodile too long.', 2.5);
