@@ -30,11 +30,14 @@
 //      dock and the golden leaf. The camera turns north again. Right.
 //      (The monster pike fight goes on the dock in a later milestone.)
 //
-// The water is seven pools, each a box. The sides of a pool hold a swimmer
-// in, and a solid stands across every place where the route passes from one
-// pool to the next, so nobody swims past a section: the scenery floats a log
-// boom along every open pool edge. Two pools are swum across on the route;
-// the others are only where a missed jump lands.
+// The water is seven pools, each a box, and one water where two touch. What
+// keeps a swimmer from passing a section is always something to see: land, a
+// rock face, or a reef of rocks standing over the water (reef.ts). Anything
+// made of logs can be got past, round or under. Two pools are swum across on
+// the route; the others are only where a missed jump lands.
+//
+// The way up onto the pier is the posts: the steps at the dock hang folded up
+// under its edge until a hero has reached the landing once, and then stay down.
 //
 // Heights: the lake's surface is at 0. A shore no higher than 0.35 is walked
 // out on from the water; anything up to 1.35 is climbed onto; higher than
@@ -46,6 +49,7 @@ import type { Difficulty } from '../../game/difficulty';
 import type { EnemySpot } from '../../game/enemy';
 import type { FishingSpot } from '../../game/fishing';
 import type { PikeSpot } from '../../game/pike';
+import { pierLegs, reefAlong, type Pillar } from '../../game/reef';
 import type { RescueSpot } from '../../game/rescue';
 import type { Level, Section, Solid } from '../../game/level';
 import type { Motion } from '../../game/moving';
@@ -68,8 +72,14 @@ export const LAKE_HINTS: Record<string, string> = {
   'cove-beach': 'Up the posts to the old pier!',
   landing: 'Along the boardwalk to the fishing dock!',
   dock: 'Walblum is stranded on a log, and something huge is circling him. Fish for it from the jetty!',
-  jetty: 'Cast at the big shadow!',
+  jetty: 'Cast just in front of the big shadow!',
   'pike-log': 'When its jaws open, step away. When it lies still, jump on it!',
+};
+
+/** Shown when a swimmer comes to the dock's steps while they hang folded, and when they swing down. */
+export const LAKE_STEP_HINTS = {
+  folded: 'These steps are folded up. The way onto the pier is over the posts!',
+  lowered: 'The steps at the dock swing down. Now you can climb out there too.',
 };
 
 export const LAKE_GOAL_LINE = 'Walblum is safe, and the golden leaf is yours!';
@@ -202,7 +212,7 @@ export const LAKE_SHAPE = {
   gravelBarTop: 1.6,
   gravelBarHalfX: 4,
   /** The reed bar at the end of the long swim: how far west of the gravel bar its middle is, its middle (z), and half its size. */
-  reedBarWest: 22,
+  reedBarWest: 24,
   reedBarZ: -4,
   reedBarHalfX: 5,
   reedBarHalfZ: 3,
@@ -249,6 +259,16 @@ export const LAKE_SHAPE = {
   dockStepRise: 1.3,
   dockStepSize: 1.8,
   dockStepIn: 2.6,
+  /** How many seconds the dock's steps take to swing down once a hero has reached the pier. */
+  dockStepLower: 1.4,
+  /** How far to the shore's side the reef by the grassy point stands at its north end, clear of the first crocodile. */
+  reefAside: 1.8,
+  /** How deep the reef down the open water's west side is, from its line to the furthest rock: the open water's crocodiles, weed and booms' gaps keep clear of it. Its line lies this far west of where the two waters meet, or as near the dock as this. */
+  reefOut: 4.6,
+  reefBack: 2.6,
+  reefFromDock: 0.9,
+  /** How far the long reefs wind in and out. */
+  reefBend: 1.6,
   /**
    * The fishing jetty off the dock's north side: its size, how far in from its end the fishing spot is and how wide,
    * and the water a cast can reach: from this near to this far out, and this far to either side.
@@ -266,7 +286,7 @@ export const LAKE_SHAPE = {
    * (clear of the water a cast can reach), from how far out to how far out it lies, its width and how high its top floats
    * (low enough to climb onto from the water). And how far from the pool's edges the pike keeps.
    */
-  pikeHomeOut: 15,
+  pikeHomeOut: 18.5,
   pikeHomeAside: -1.5,
   pikeCircle: 4.5,
   pikeLogAside: -9.5,
@@ -275,6 +295,8 @@ export const LAKE_SHAPE = {
   pikeLogWidth: 2,
   pikeLogTop: 0.4,
   pikeMargin: 2.5,
+  /** Nothing in the water comes nearer the middle of Walblum's log than this: the fish, a lure, and the pike itself. */
+  walblumClear: 2.4,
   /** Walblum waits this far west of the golden leaf, on the dock. */
   walblumBeside: 1.1,
   fallY: -6,
@@ -537,12 +559,13 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
   // The fishing jetty: a short walk out from the dock's north side, off the scouts' ground, with the lake open in front of it.
   // The jetty leaves the dock's west end and the golden leaf is at its far east end, so going fishing never ends the level by accident.
   const dockX = x - shape.dockLength + shape.jettyFromWest;
-  // Steps up out of the water on the dock's south side, away from the fishing: the pier's way out, and the way back after the pike.
+  // Steps up out of the water on the dock's south side, away from the fishing: the pier's way out, and the way back after the
+  // pike. They hang folded up until a hero has come up the posts once, so the posts are the way to the dock.
   const stepCount = Math.max(1, Math.ceil((deck - shape.dockStepTop) / shape.dockStepRise));
   for (let i = 0; i < stepCount; i += 1) {
     const top = shape.dockStepTop + ((deck - shape.dockStepTop) * i) / stepCount;
     const east = x - shape.dockStepIn - i * shape.dockStepSize;
-    box(`dock-step-${i + 1}`, 'deck', east - shape.dockStepSize, east, pierZ + shape.dockHalfWidth, pierZ + shape.dockHalfWidth + shape.dockStepSize, top, top - 0.4, {}, false);
+    box(`dock-step-${i + 1}`, 'deck', east - shape.dockStepSize, east, pierZ + shape.dockHalfWidth, pierZ + shape.dockHalfWidth + shape.dockStepSize, top, top - 0.4, { motion: { kind: 'lower', by: ['landing', 'boardwalk', 'dock'], time: shape.dockStepLower } }, false);
     sections[sections.length - 1].solids.push(`dock-step-${i + 1}`);
   }
   const jettyNorth = pierZ - shape.dockHalfWidth - shape.jettyLength;
@@ -560,6 +583,8 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
     near: shape.fishingNear,
     far: shape.fishingFar,
     halfWidth: shape.fishingHalfWidth,
+    // Walblum's log lies in that water: no fish, no lure and no pike goes through it.
+    keepOff: { out: shape.pikeHomeOut, across: shape.pikeHomeAside, radius: shape.walblumClear },
     numbers: n.fishing,
   };
   // THE MONSTER PIKE (see pike.ts). It circles a drifting log out in the fishing water, where a cast reaches it. West of
@@ -568,7 +593,7 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
   box('pike-log', 'log', logX - shape.pikeLogWidth / 2, logX + shape.pikeLogWidth / 2, fishing.z - shape.pikeLogTo, fishing.z - shape.pikeLogFrom, shape.surface + shape.pikeLogTop, shape.surface - 0.5, {}, false);
   sections[sections.length - 1].solids.push('pike-log');
 
-  // The water. Each pool's edge that is not shore or rock is where a log boom floats.
+  // The water.
   pool('shore-water', -shape.westOfBeach, channelWest, shape.woodedSouth, shape.shoreZ);
   pool('channel-water', channelWest, channelEast, northEdge, shape.shoreZ);
   pool('cove-water', headlandX, channelWest, northEdge, woodedNorth);
@@ -577,6 +602,9 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
   pool('tunnel-water', westEdge, reedX, shape.rockNorth, shape.shoreZ);
   pool('pier-water', westEdge, reedX, northEdge, shape.rockNorth);
   const pierWater = water[water.length - 1];
+  // Between the open water and the pier's lies a reef, as far back from the open water as the dock leaves room for.
+  const reefX = Math.max(reedX - shape.reefBack, x + shape.reefFromDock);
+  const reefEast = reefX + shape.reefOut;
   const pike: PikeSpot = {
     id: 'monster-pike',
     name: LAKE_PIKE_NAME,
@@ -587,9 +615,48 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
     log: 'pike-log',
     ahead: fishing.ahead,
     // North of the jetty only: it never comes in under the dock.
-    patch: { minX: pierWater.minX + shape.pikeMargin, maxX: pierWater.maxX - shape.pikeMargin, minZ: pierWater.minZ + shape.pikeMargin, maxZ: jettyNorth - shape.pikeMargin },
+    patch: { minX: pierWater.minX + shape.pikeMargin, maxX: Math.min(pierWater.maxX, reefX) - shape.pikeMargin, minZ: pierWater.minZ + shape.pikeMargin, maxZ: jettyNorth - shape.pikeMargin },
     numbers: n.pike,
   };
+
+  // THE REEFS (see reef.ts): rocks wherever the swimming stops and there is no land or rock face to stop it.
+  const pillars: Pillar[] = [];
+  {
+    const reef = (fromX: number, fromZ: number, toX: number, toZ: number, keep?: { x: number; z: number }, bend = 0): void => {
+      pillars.push(...reefAlong({ x: fromX, z: fromZ }, { x: toX, z: toZ }, shape.surface, 41 + pillars.length, keep, bend));
+    };
+    const north = { x: 0, z: -1 };
+    const west = { x: -1, z: 0 };
+    const east = { x: 1, z: 0 };
+    const south = shape.shoreZ + 0.6;
+    // Right across the lake, where it opens to the mountains. It winds, but not where the tipping log reaches out to it.
+    reef(barX, northEdge, westEdge - 1, northEdge, north, shape.reefBend);
+    reef(barX, northEdge, headlandX, northEdge, north);
+    reef(headlandX, northEdge, channelEast + 1, northEdge, north, shape.reefBend);
+    // Out from the beach's west side, and off the wooded island's far corner: past them the water is nobody's.
+    reef(-shape.westOfBeach, shape.woodedSouth - 0.4, -shape.westOfBeach, south, west, 1);
+    reef(barX, shape.woodedSouth - 0.4, barX, south, east, 1);
+    // Each of these starts where it meets the land, so it is always closed there and never reaches over it.
+    // Either side of the grassy point, so the way north is the crocodiles.
+    const pointSide = channelWest - 0.8;
+    reef(pointSide, shape.pathZ - shape.pointHalfWidth, channelWest - shape.reefAside, shape.woodedSouth - 0.4);
+    reef(pointSide, shape.pathZ + shape.pointHalfWidth, pointSide, south);
+    // Either side of the rock island, on the cove's side of it, clear of the crocodiles' backs.
+    reef(channelWest - 0.6, lineZ - shape.islandHalfZ, channelWest - 0.6, northEdge, west);
+    reef(channelWest - 0.6, lineZ + shape.islandHalfZ, channelWest - 0.6, woodedNorth + 0.4, west);
+    // Off the headland's end, out to the north.
+    reef(headlandX, lineZ - shape.headlandNorth, headlandX, northEdge);
+    // Down the lake between the pier's water and the open water, on the open water's side, clear of the dock; and from
+    // the rocky point across to it: the way on is the tunnel.
+    reef(reefX, shape.rockNorth, reefX, northEdge, east, -shape.reefBend);
+    reef(reedX + 1, shape.rockNorth - 0.4, reefX, shape.rockNorth - 0.4, north);
+    reef(rockEast, shape.rockNorth, reedX + 1, shape.rockNorth, { x: 0, z: 1 });
+    // Either side of the reed bar.
+    reef(reedX, shape.reedBarZ - shape.reedBarHalfZ, reedX, shape.rockNorth - 1);
+    reef(reedX, shape.reedBarZ + shape.reedBarHalfZ, reedX, south);
+    // The pier's own legs. Its steps hang from the dock and have none.
+    pillars.push(...pierLegs(['landing', 'dock', 'boardwalk', 'jetty'].map((id) => solids.find((s) => s.id === id)!)));
+  }
 
   // The crocodiles: spread along the long swim, each `crocAside` to the side of the way down, taking turns west and east.
   const enemies: EnemySpot[] = [];
@@ -599,7 +666,7 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
     const share = (i + 1) / (n.crocCount + 1);
     const side = i % 2 === 0 ? 1 : -1;
     // West and a little north of the way down is open lake; east of it is the wooded island.
-    const cx = Math.max(reedX + 2, Math.min(woodedWest - 2, openSwim.x0 + (openSwim.x1 - openSwim.x0) * share - along.z * side * n.crocAside));
+    const cx = Math.max(reefEast + 1, Math.min(woodedWest - 2, openSwim.x0 + (openSwim.x1 - openSwim.x0) * share - along.z * side * n.crocAside));
     const cz = Math.max(northEdge + 2, openSwim.z0 + (openSwim.z1 - openSwim.z0) * share + along.x * side * n.crocAside);
     // Its water reaches this far up and down the lake from where it waits. One that hunts has all the open water;
     // one that does not never has the whole swim, so on Easy it can be passed wide.
@@ -612,7 +679,7 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
       z: cz,
       // Its water: inside the open water, clear of the bars at either end.
       arena: {
-        minX: Math.max(reedX + 1, cx - (n.crocHunt ? swimLength : n.crocPatch)),
+        minX: Math.max(reefEast + 0.6, cx - (n.crocHunt ? swimLength : n.crocPatch)),
         maxX: Math.min(woodedWest - 1, cx + (n.crocHunt ? swimLength : n.crocPatch)),
         minZ: Math.max(northEdge + 1, cz - half),
         maxZ: Math.min(openSwim.z1 - 2, cz + half),
@@ -652,7 +719,7 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
     // They float too low to stand under and cannot be climbed onto: round through the gap, or dive under.
     shape.boomAt.forEach((share, index) => {
       const z = at(share).z;
-      const west = open.minX + (index === 1 ? n.boomGap : 0);
+      const west = index === 1 ? reefEast + n.boomGap : reefX + shape.reefOut / 2;
       const east = openEast(z) - (index === 0 ? n.boomGap : 0);
       const pieces = Math.max(1, Math.round((east - west) / shape.boomPiece));
       const each = (east - west) / pieces;
@@ -663,7 +730,7 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
     // Beds of weed across the straight line, before the first boom and after the second.
     open.weeds = shape.weedAt.map((share) => {
       const middle = at(share);
-      return { minX: Math.max(open.minX, middle.x - shape.weedHalfX), maxX: Math.min(open.maxX, middle.x + shape.weedHalfX), minZ: middle.z - shape.weedHalfZ, maxZ: middle.z + shape.weedHalfZ };
+      return { minX: Math.max(reefEast, middle.x - shape.weedHalfX), maxX: Math.min(open.maxX, middle.x + shape.weedHalfX), minZ: middle.z - shape.weedHalfZ, maxZ: middle.z + shape.weedHalfZ };
     });
     // The rest rock, half way and a little off the line, low enough to climb onto.
     if (n.restRock !== 'none') {
@@ -678,7 +745,7 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
       const home = at((from + to) / 2);
       enemies.push({
         id: `mosquito-open-${i + 1}`, kind: 'mosquito', x: home.x, y: shape.surface + shape.mosquitoHover, z: home.z,
-        arena: { minX: open.minX + 1, maxX: open.maxX - 1, minZ: at(from).z + 1.5, maxZ: at(to).z - 1.5 },
+        arena: { minX: reefEast, maxX: open.maxX - 1, minZ: at(from).z + 1.5, maxZ: at(to).z - 1.5 },
         floor: shape.surface + shape.mosquitoFloor, ceiling: shape.surface + shape.mosquitoCeiling,
       });
     }
@@ -742,11 +809,10 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
   // 5. The Open Water: a trail through each boom's gap and one under each boom on the straight line; and the hidden leaf
   // deep down past a crocodile (on Easy beside its water, not in it).
   {
-    const open = water.find((w) => w.id === 'open-water')!;
     const lineX = (z: number): number => openSwim.x0 + ((openSwim.x1 - openSwim.x0) * (z - openSwim.z0)) / (openSwim.z1 - openSwim.z0);
     shape.boomAt.forEach((share, index) => {
       const z = openSwim.z0 + (openSwim.z1 - openSwim.z0) * share;
-      const gapX = index === 0 ? openEast(z) - n.boomGap / 2 : open.minX + n.boomGap / 2;
+      const gapX = index === 0 ? openEast(z) - n.boomGap / 2 : reefEast + n.boomGap / 2;
       [-2.2, 0, 2.2].forEach((dz, k) => {
         berry(`gap-${index + 1}-${k + 1}`, gapX, afloat, z + dz);
         berry(`under-${index + 1}-${k + 1}`, lineX(z + dz), dz === 0 ? shape.surface - shape.boomHalf - 1.3 : shape.surface - 1.2, z + dz);
@@ -814,6 +880,7 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
     leaf,
     rescue,
     water,
+    pillars,
     ropes,
     ropeHelp: n.ropeHelp,
     fishing,
@@ -831,6 +898,7 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
     route,
     sections,
     hints: LAKE_HINTS,
+    stepHints: LAKE_STEP_HINTS,
     goalLine: LAKE_GOAL_LINE,
   };
 }

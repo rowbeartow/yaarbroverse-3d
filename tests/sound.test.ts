@@ -9,6 +9,7 @@ import { buildSandbox } from '../src/levels/sandbox/layout';
 import { MUTE_KEY, Sound, type Memory, type PlayOptions, type Speaker } from '../src/audio/mix';
 import { VOICE, type SoundName } from '../src/audio/sounds';
 import { Game } from '../src/game/game';
+import { lineNumbers } from '../src/game/pike';
 import { buildGrove } from '../src/levels/bouncing-grove/layout';
 import { JUMP, RIGHT, hold, solid, yard } from './helpers/yard';
 
@@ -713,7 +714,7 @@ describe("the hooked pike's leap", () => {
     const at = (into: number): string[] => {
       speaker.played.length = 0;
       game.events = [];
-      Object.assign(fishing, { phase: 'hooked', fight: 'thrash', fightFor: thrash - into, monster: { pips: 3, pull: 4, calm: 2.4, thrash, run: 1, heavy: 0.3 } });
+      Object.assign(fishing, { phase: 'hooked', fight: 'thrash', fightFor: thrash - into, fightLasts: thrash, monster: lineNumbers(pike.spot.numbers) });
       sounds.step(game);
       return speaker.names();
     };

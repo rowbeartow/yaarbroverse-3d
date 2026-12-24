@@ -242,8 +242,8 @@ export const pikeInput = (state: PikeFighter, game: Game): Input => {
       state.idle = 0;
       return pike.sulk > 0 ? rest() : press();
     case 'aim': {
-      // A little ahead of the shadow on its circle: it swims onto the lure.
-      const here = Math.atan2(pike.x - pike.spot.home.x, pike.z - pike.spot.home.z) + 0.75;
+      // Well ahead of the shadow on its circle: it swims up to the lure and finds it in front of its nose.
+      const here = Math.atan2(pike.x - pike.spot.home.x, pike.z - pike.spot.home.z) + 1.2;
       const x = pike.spot.home.x + Math.sin(here) * pike.spot.circle;
       const z = pike.spot.home.z + Math.cos(here) * pike.spot.circle;
       const out = (x - spot.x) * spot.ahead.x + (z - spot.z) * spot.ahead.z;

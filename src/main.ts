@@ -444,10 +444,15 @@ const boot = (): void => {
       if (event.type === 'fishing') {
         // The catch is already on the run's record: everything before its last fish is "earlier".
         const biggest = event.what === 'landed' && isBiggestYet(who, game.catches.slice(0, -1), { species: event.species, size: event.size });
+        // With the monster on the line the words over its bars say what to do, moment by moment.
+        if (game.pike?.phase === 'hooked' && (event.what === 'tell' || event.what === 'thrash' || event.what === 'calm' || event.what === 'wasted')) continue;
         const words = fishingNews(event, isTouchDevice(), level.fishing?.numbers.snap === Infinity, biggest);
         if (words) news(words.text, words.seconds);
       } else if (event.type === 'fall') screens.say('Back to safety…', 2);
-      else if (event.type === 'piece' && event.what === 'snap') news('Snap! Do not stand on a crocodile too long.', 2.5);
+      else if (event.type === 'piece' && event.kind === 'lower' && event.what === 'move' && !seen.has('lowered') && level.stepHints) {
+        seen.add('lowered');
+        news(level.stepHints.lowered, 4);
+      } else if (event.type === 'piece' && event.what === 'snap') news('Snap! Do not stand on a crocodile too long.', 2.5);
       else if (event.type === 'hurt' && event.left > 0) news(`Oof! ${event.left} of ${level.hearts} hearts left.`, 2.5);
       else if (event.type === 'hurt') news('Out of hearts. Back to safety!', 2.5);
       else if (event.type === 'breathless') news('Out of breath! Back to safety.', 2.5);
@@ -494,6 +499,12 @@ const boot = (): void => {
     // Each part of the level has one short prompt, shown the first time you
     // stand there. It waits its turn behind any news.
     if (game.seconds < newsUntil) return;
+    // A swimmer at steps that hang folded is told where the way up is.
+    if (game.swimming && level.stepHints && !seen.has('folded') && game.level.solids.some((s) => s.motion?.kind === 'lower' && s.gone && Math.hypot(s.x - game.x, s.z - game.z) < 4)) {
+      seen.add('folded');
+      screens.say(level.stepHints.folded, 5);
+      return;
+    }
     const hint = game.groundId && !seen.has(game.groundId) ? level.hints?.[game.groundId] : undefined;
     if (hint && game.groundId) seen.add(game.groundId);
     if (safe && hint) screens.say(`Safe on the mossy bank. ${hint}`, 5);
@@ -570,7 +581,16 @@ const boot = (): void => {
       screens.setSwimArrow(mode === 'playing' ? (view.swimGuide()?.arrow ?? null) : null);
       if (atSpot && !wasAtSpot && game.fishing?.phase === 'off' && game.seconds >= newsUntil) screens.say(fishingHint(isTouchDevice()), 4);
       wasAtSpot = atSpot;
-      screens.setLine(game.fishing?.phase === 'hooked' ? { strain: game.fishing.strain, fight: game.fishing.fight, warn: canSnap } : null);
+      const onLine = game.fishing?.phase === 'hooked' ? game.fishing : null;
+      const fought = onLine && game.pike?.phase === 'hooked' ? onLine.monster : null;
+      screens.setLine(
+        onLine
+          ? {
+              strain: onLine.strain, fight: onLine.fight, warn: canSnap,
+              ...(fought ? { monster: { work: onLine.work, pips: onLine.pips, reeling: onLine.reeling, slack: fought.slack === Infinity ? 0 : onLine.loose / fought.slack } } : {}),
+            }
+          : null,
+      );
       screens.setBreath(Number.isFinite(game.maxBreath) && (game.under || game.breath < game.maxBreath) ? game.breath / game.maxBreath : null);
       showBoss();
       screens.setFound(level.pickups?.length ? { berries: game.berries, berriesIn: toFind.berry, leaves: game.leaves, leavesIn: toFind.leaf } : null);

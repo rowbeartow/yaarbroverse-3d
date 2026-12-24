@@ -55,7 +55,7 @@ export function pikeLeap(into: number, lasts: number): Leap | null {
 /** The thrash the hooked pike is in: seconds into it and how long it lasts. Null when it is not thrashing on the line. */
 export function pikeThrash(pike: Pike | null, fishing: FishingState | null): { into: number; lasts: number } | null {
   if (!pike || !fishing || pike.phase !== 'hooked' || fishing.phase !== 'hooked' || fishing.fight !== 'thrash' || !fishing.monster) return null;
-  const lasts = fishing.monster.thrash;
+  const lasts = fishing.fightLasts;
   return { into: lasts - fishing.fightFor, lasts };
 }
 

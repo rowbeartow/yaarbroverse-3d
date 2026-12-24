@@ -31,6 +31,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { Game, GameEvent } from '../game/game';
 import { MOVE, type HeroName } from '../game/hero';
+import { touchesPillar } from '../game/reef';
 import { SWIM } from '../game/swim';
 import { surfaceBelow, topAt, type Level } from '../game/level';
 import { loadAssets, type Assets } from './assets';
@@ -541,7 +542,10 @@ export class GroveView {
         if (this.climbingOut) this.hero?.react('out');
         this.climbingOut = false;
       } else if (event.type === 'climb') this.climbingOut = true;
-      else if (event.type === 'fishing') this.fishingEvents.push(event);
+      else if (event.type === 'fishing') {
+        this.fishingEvents.push(event);
+        if (event.what === 'wasted') this.levelView?.pike?.shrugOff();
+      }
       else if (event.type === 'piece' && event.what === 'snap') this.levelView?.stones?.snap(event.id);
       else if (event.type === 'piece') this.levelView?.stones?.event(event.id, event.what);
       else if (event.type === 'rope' && event.what === 'grab') {
@@ -710,7 +714,7 @@ export class GroveView {
     // The hooked pike's leap through a long thrash: looks only, and the line goes up with it.
     const leap = leapOf(game.pike, game.fishing);
     // The pike first: while it is on the line, the line runs to its mouth, wherever this frame has it.
-    if (levelView.pike && game.pike) levelView.pike.update(game.pike, { x, z }, dt, leap);
+    if (levelView.pike && game.pike) levelView.pike.update(game.pike, { x, z }, dt, leap, game.pike.phase === 'hooked' ? (game.fishing?.fight ?? null) : null);
     if (levelView.fishing && game.fishing) {
       for (const event of this.fishingEvents) levelView.fishing.event(event, game.fishing);
       const hook = game.pike?.phase === 'hooked' ? (levelView.pike?.mouth() ?? null) : null;
@@ -893,15 +897,18 @@ export class GroveView {
       const ahead = forwardOf(this.swim.yaw);
       const pivot = { x: at.x, y: Math.min(at.y + SWIM_CAMERA.pivot, underwaterCeiling(pool, level.solids, at.x, at.z, UNDERWATER.below) - 0.1), z: at.z };
       const wanted = { x: pivot.x - ahead.x * SWIM_CAMERA.back, y: pivot.y + SWIM_CAMERA.up, z: pivot.z - ahead.z * SWIM_CAMERA.back };
-      // Never in rock, under the bed, over the surface (or an arch's underside) or outside the pool: it pulls in toward the swimmer instead.
+      const wet = (x: number, z: number): boolean => (level.water ?? []).some((w) => x >= w.minX && x <= w.maxX && z >= w.minZ && z <= w.maxZ);
+      const reefAt = (p: { x: number; z: number }): boolean => (level.pillars ?? []).some((each) => each.kind === 'rock' && touchesPillar(each, p.x, p.z, SWIM_CAMERA.clear));
+      // Never in rock, under the bed, over the surface (or an arch's underside) or outside the water: it pulls in toward the swimmer instead.
       const blocked = (p: { x: number; y: number; z: number }): boolean =>
         p.y < pool.floor + SWIM_CAMERA.clear ||
         p.y > underwaterCeiling(pool, level.solids, p.x, p.z, UNDERWATER.below) ||
-        p.x < pool.minX + SWIM_CAMERA.clear ||
-        p.x > pool.maxX - SWIM_CAMERA.clear ||
-        p.z < pool.minZ + SWIM_CAMERA.clear ||
-        p.z > pool.maxZ - SWIM_CAMERA.clear ||
-        insideSolid(level.solids, p.x, p.y, p.z, SWIM_CAMERA.clear);
+        !wet(p.x - SWIM_CAMERA.clear, p.z) ||
+        !wet(p.x + SWIM_CAMERA.clear, p.z) ||
+        !wet(p.x, p.z - SWIM_CAMERA.clear) ||
+        !wet(p.x, p.z + SWIM_CAMERA.clear) ||
+        insideSolid(level.solids, p.x, p.y, p.z, SWIM_CAMERA.clear) ||
+        reefAt(p);
       // The surface is the commonest thing in the way: first the camera comes down under it, then pulls in for what is left.
       // It comes down under the lowest roof anywhere along its way (the surface, or a tunnel's underside part of the way back).
       let roof = Infinity;

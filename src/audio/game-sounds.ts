@@ -156,13 +156,18 @@ export class GameSounds {
         else if (event.what === 'tell') sound.play('fishSplash');
         else if (event.what === 'thrash') sound.play('fishSplash', { volume: 0.6 });
         else if (event.what === 'landed') sound.play('fishLanded');
+        else if (event.what === 'bump') sound.play('fishSplash', { volume: 0.3 });
+        else if (event.what === 'spooked') sound.play('fishSplash', { volume: 0.7 });
+        // The monster on the line has the fight's own two sounds: the chime when reeling begins to count, and the clonk when it does not.
+        else if (event.what === 'calm' && game.pike?.phase === 'hooked') sound.play('pikeOpen');
+        else if (event.what === 'wasted') sound.play('pikeShrug');
       }
       else if (event.type === 'strike') sound.play(event.kind === 'crocodile' ? 'crocHit' : 'strike');
       else if (event.type === 'pike') {
         // The monster pike. Until its own recordings are picked on the sound board it borrows the crocodile's, which
         // the owner picked for a big thing in the water: the growl as a warning, the chomp, the heavy splash, the thump.
         if (event.what === 'dragged') sound.play('crocSplash');
-        else if (event.what === 'hit') sound.play('crocHit', event.how === 'line' ? { volume: 0.6 } : undefined);
+        else if (event.what === 'hit') sound.play('crocHit');
         // A hit that does not count clonks off it, whether it was a landing (which bounces the hero) or a roll or pounce (which does nothing).
         else if (event.what === 'blocked' || event.what === 'glanced') sound.play('pikeShrug');
         else if (event.what === 'beaten') sound.play('bossBeaten');
@@ -199,6 +204,8 @@ export class GameSounds {
         // A log or post that sinks: the creak of wood as its tell, and a soft splash as it goes under and as it comes back up.
         else if (event.kind === 'sink' && event.what === 'tell') sound.play('creak', { volume });
         else if (event.kind === 'sink' && (event.what === 'fall' || event.what === 'back')) sound.play('surfacing', { volume: volume * 0.8 });
+        // Steps swinging down from a deck: the creak of wood, once for the whole flight.
+        else if (event.kind === 'lower' && event.what === 'move' && events.find((each) => each.type === 'piece' && each.kind === 'lower') === event) sound.play('creak');
         // A crocodile stepping stone: a quiet splash as it comes up or goes under, its growl as its hold runs out, its bite if it snaps.
         else if (event.kind === 'float' && event.what === 'tell') sound.play('crocTell', { volume: volume * 0.8 });
         else if (event.kind === 'float' && event.what === 'snap') sound.play('crocBite', { volume });

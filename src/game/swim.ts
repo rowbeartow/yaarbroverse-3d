@@ -11,7 +11,10 @@
 //     neither the hero drifts gently back up to the surface.
 //   - At the surface, Jump next to something low enough to reach climbs out
 //     onto it. Something no higher than the water (a shore) is walked out on.
-//   - The sides of a pool hold a swimmer in: the only way out is to climb.
+//   - The sides of a pool hold a swimmer in, but where another pool lies
+//     against it the water is one: a swimmer passes from pool to pool. Where a
+//     level wants the swimming to stop it puts something there to see: land, a
+//     rock face, or a reef (see reef.ts).
 //   - A pool can have beds of weed (`weeds`): a swimmer at the surface in one
 //     is slowed. Round it or under it is quicker.
 //   - A solid marked `noClimb` (a floating log boom) cannot be climbed onto
@@ -84,6 +87,24 @@ export const SWIM = {
 export const waterAt = (waters: readonly Water[] | undefined, x: number, z: number): Water | null => {
   for (const water of waters ?? []) if (x >= water.minX && x <= water.maxX && z >= water.minZ && z <= water.maxZ) return water;
   return null;
+};
+
+/**
+ * Keeps a swimmer's (x, z) in the water: held `radius` in from the pool's
+ * sides, but not from a side another pool lies against. Returns the pool they
+ * are in then, which may be the next one.
+ */
+export const keepInWater = (waters: readonly Water[], pool: Water, x: number, z: number, radius: number): { x: number; z: number; pool: Water } => {
+  const now = waters.find((w) => w !== pool && w.surface === pool.surface && (x < pool.minX || x > pool.maxX || z < pool.minZ || z > pool.maxZ) && x >= w.minX && x <= w.maxX && z >= w.minZ && z <= w.maxZ) ?? pool;
+  const inX = Math.max(now.minX, Math.min(now.maxX, x));
+  const inZ = Math.max(now.minZ, Math.min(now.maxZ, z));
+  const open = (px: number, pz: number): boolean => waters.some((w) => w !== now && w.surface === now.surface && px >= w.minX && px <= w.maxX && pz >= w.minZ && pz <= w.maxZ);
+  const off = 1e-3;
+  if (x < now.minX + radius && !open(now.minX - off, inZ)) x = now.minX + radius;
+  if (x > now.maxX - radius && !open(now.maxX + off, inZ)) x = now.maxX - radius;
+  if (z < now.minZ + radius && !open(inX, now.minZ - off)) z = now.minZ + radius;
+  if (z > now.maxZ - radius && !open(inX, now.maxZ + off)) z = now.maxZ - radius;
+  return { x, z, pool: now };
 };
 
 /** True when (x, z) is in one of the pool's beds of weed. */

@@ -5,10 +5,10 @@
 import { pikeNews } from '../src/ui/pike-words';
 import { describe, expect, it } from 'vitest';
 import { DIFFICULTIES, type Difficulty } from '../src/game/difficulty';
-import { MONSTER_ID, monsterOf, newFishing, setMonster, stepFishing, type FishingEvent, type FishingInput, type FishingSpot, type FishingState, type MonsterNumbers, MONSTER_HELP } from '../src/game/fishing';
+import { MONSTER_ID, SPECIES, fishingPoint, monsterOf, newFishing, setMonster, stepFishing, type FishingEvent, type FishingInput, type FishingSpot, type FishingState, type MonsterNumbers, MONSTER_HELP } from '../src/game/fishing';
 import { Game, IDLE, type GameEvent, type Input } from '../src/game/game';
 import { HEROES, MOVE, STEP, type HeroName } from '../src/game/hero';
-import { PIKE, linePips, newPike, pikeOpen, stepPike, strikePike, type Pike, type PikeHero } from '../src/game/pike';
+import { PIKE, lineNumbers, linePips, newPike, pikeOpen, stepPike, strikePike, type Pike, type PikeHero } from '../src/game/pike';
 import { SWIM } from '../src/game/swim';
 import { LAKE_DIFFICULTY } from '../src/levels/cocolalla/difficulty';
 import { buildLake } from '../src/levels/cocolalla/layout';
@@ -86,13 +86,22 @@ describe('the monster pike on the lake', () => {
     expect(easy.pike.aimLine).toBe(true);
     expect(easy.pike.snapTell).toBeGreaterThanOrEqual(2);
     expect(easy.pike.rest).toBeGreaterThanOrEqual(4);
-    expect(easy.pike.run).toBe(0);
+    // Nothing on the line is lost by holding the button all the way, or by letting it go.
+    expect(easy.pike.line).toMatchObject({ run: 0, drain: 0, snap: Infinity, slack: Infinity, biteWindow: Infinity, wary: false });
     for (const [gentle, tough] of [[easy, normal], [normal, hard]] as const) {
       expect(tough.pike.health).toBeGreaterThan(gentle.pike.health);
       expect(tough.pike.snapTell).toBeLessThan(gentle.pike.snapTell);
       expect(tough.pike.rest).toBeLessThan(gentle.pike.rest);
       expect(tough.pike.chargeSpeed).toBeGreaterThan(gentle.pike.chargeSpeed);
       expect(tough.pike.snapReach).toBeGreaterThan(gentle.pike.snapReach);
+      // And on the line: quicker to break free, and harder to tempt.
+      expect(tough.pike.line.snap).toBeLessThan(gentle.pike.line.snap);
+      expect(tough.pike.line.slack).toBeLessThan(gentle.pike.line.slack);
+      expect(tough.pike.line.drain).toBeGreaterThan(gentle.pike.line.drain);
+      expect(tough.pike.line.biteWindow).toBeLessThan(gentle.pike.line.biteWindow);
+      expect(tough.pike.line.sight).toBeLessThanOrEqual(gentle.pike.line.sight);
+      expect(tough.pike.line.bumps[1]).toBeGreaterThan(gentle.pike.line.bumps[1]);
+      expect(tough.pike.line.wary).toBe(true);
     }
     expect(hard.pike.guarded).toBe(true);
     // Half its pips go on the line.
@@ -104,19 +113,17 @@ describe('the tug of war', () => {
   const NOTHING: FishingInput = { button: false, out: 0, across: 0 };
   const BUTTON: FishingInput = { ...NOTHING, button: true };
   const numbersOn = (difficulty: Difficulty): MonsterNumbers => {
-    const n = LAKE_DIFFICULTY[difficulty].pike;
-    return { pips: linePips(n), pull: n.pull, calm: n.calm, thrash: n.thrash, run: n.run, heavy: n.heavy };
+    return lineNumbers(LAKE_DIFFICULTY[difficulty].pike);
   };
-  /** The monster hooked, 16 m out, on a difficulty. */
+  /** The monster hooked, about 16 m out, on a difficulty. */
   const hooked = (difficulty: Difficulty): { state: FishingState; spot: FishingSpot } => {
     const spot = buildLake(difficulty).fishing!;
     const state = newFishing(spot);
-    setMonster(state, numbersOn(difficulty), 16, 0);
+    setMonster(state, numbersOn(difficulty), 17, 0);
+    monsterOf(state)!.heading = Math.PI;
     // The lure is put on its nose by hand, and it takes it.
     Object.assign(state, { phase: 'wait', out: 16, across: 0, timer: 0 });
-    let events: FishingEvent[] = [];
-    for (let i = 0; i < 5 / STEP && state.phase !== 'bite'; i += 1) events = stepFishing(state, spot, NOTHING, true, STEP);
-    expect(events.some((event) => event.what === 'nibble')).toBe(false);
+    for (let i = 0; i < 8 / STEP && state.phase !== 'bite'; i += 1) stepFishing(state, spot, NOTHING, true, STEP);
     expect(state.taker).toBe(MONSTER_ID);
     stepFishing(state, spot, BUTTON, true, STEP);
     expect(state.phase).toBe('hooked');
@@ -133,21 +140,74 @@ describe('the tug of war', () => {
     return all;
   };
 
-  it('takes the lure before any other fish, with no nibble, and is never landed', () => {
+  it('takes the lure before any other fish, and is never landed', () => {
     const { state, spot } = hooked('normal');
     const events = pull(state, spot, () => state.fight !== 'thrash', ['dragged', 'landed', 'snapped']);
     expect(events.some((event) => event.what === 'landed')).toBe(false);
     expect(events[events.length - 1]).toEqual({ what: 'dragged' });
   });
 
-  it('tiring: reeling while it is calm wins line, and every stretch of line won takes a pip', () => {
+  it('tiring: reeling fills the bar, a full bar is a hit, and it is angry at once', () => {
     const { state, spot } = hooked('normal');
     const start = state.line;
-    const events = pull(state, spot, () => state.fight !== 'thrash', ['pip']);
-    expect(events[events.length - 1]).toEqual({ what: 'pip', left: numbersOn('normal').pips - 1 });
-    expect(start - state.line).toBeGreaterThan(1.5);
-    // It is heavy: the line comes in slower than an ordinary fish's.
-    expect(numbersOn('normal').heavy).toBeLessThan(1);
+    let reeled = 0;
+    let most = 0;
+    const events = pull(state, spot, () => {
+      const reel = state.fight !== 'thrash';
+      if (reel) reeled += STEP;
+      most = Math.max(most, state.work);
+      return reel;
+    }, ['pip']);
+    expect(most).toBeGreaterThan(0.95);
+    expect(reeled).toBeCloseTo(numbersOn('normal').fill, 1);
+    expect(events.find((event) => event.what === 'pip')).toEqual({ what: 'pip', left: numbersOn('normal').pips - 1 });
+    // The bar starts again, the next thing is a warning, and the pike is that much nearer.
+    expect(state.work).toBe(0);
+    expect(state.fight).toBe('tell');
+    expect(events[events.length - 1].what).toBe('tell');
+    expect(start - state.line).toBeGreaterThan(0.8);
+  });
+
+  it('nothing is won while it thrashes: the bar never fills, and what is in it is kept by letting go and lost by reeling', () => {
+    for (const difficulty of ['normal', 'hard'] as const) {
+      for (const reeling of [false, true]) {
+        const { state, spot } = hooked(difficulty);
+        Object.assign(state, { fight: 'thrash', fightFor: 1.1, fightLasts: 1.1, work: 0.6, strain: 0, walkFor: 0, told: false });
+        const all: FishingEvent[] = [];
+        for (let i = 0; i < 0.6 / STEP; i += 1) all.push(...stepFishing(state, spot, reeling ? BUTTON : NOTHING, true, STEP));
+        expect(state.phase).toBe('hooked');
+        if (reeling) expect(state.work).toBeLessThan(0.55);
+        else expect(state.work).toBe(0.6);
+        // Said once, so the player is told why nothing happens.
+        expect(all.filter((event) => event.what === 'wasted')).toHaveLength(reeling ? 1 : 0);
+      }
+    }
+  });
+
+  it('on Normal and Hard a line left slack while it tires lets it shake the hook; on Easy never', () => {
+    for (const difficulty of DIFFICULTIES) {
+      const { state, spot } = hooked(difficulty);
+      Object.assign(state, { fight: 'calm', fightFor: 10, fightLasts: 10 });
+      const events = pull(state, spot, () => false, ['thrown'], 8);
+      const slack = numbersOn(difficulty).slack;
+      if (slack === Infinity) expect(events).toEqual([]);
+      else {
+        expect(events[events.length - 1]).toEqual({ what: 'thrown' });
+        expect(monsterOf(state)?.mood).toBe('idle');
+        // Long enough to see that it tires and take the button up again.
+        expect(slack).toBeGreaterThanOrEqual(0.35 * 3);
+      }
+    }
+  });
+
+  it('while it is fought every other fish hides, and none takes a lure', () => {
+    const { state, spot } = hooked('normal');
+    state.scatter = true;
+    pull(state, spot, () => false, [], 1.5);
+    expect(state.hidden).toBe(1);
+    state.scatter = false;
+    pull(state, spot, () => false, [], 1.5);
+    expect(state.hidden).toBe(0);
   });
 
   it('thrashing: it warns, then thrashes; a line let run gives line back and holds', () => {
@@ -194,6 +254,73 @@ describe('the tug of war', () => {
   });
 });
 
+describe('tempting it', () => {
+  const NOTHING: FishingInput = { button: false, out: 0, across: 0 };
+  /** The monster 16 m out, heading to the right, and a lure that lands `ahead` metres in front of it and `aside` further out. */
+  const cast = (difficulty: Difficulty, ahead: number, aside = 0): { state: FishingState; spot: FishingSpot; events: FishingEvent[] } => {
+    const spot = { ...buildLake(difficulty).fishing!, keepOff: undefined };
+    const state = newFishing(spot);
+    setMonster(state, lineNumbers(LAKE_DIFFICULTY[difficulty].pike), 16, 0);
+    monsterOf(state)!.heading = Math.PI / 2;
+    Object.assign(state, { phase: 'cast', out: 16 + aside, across: ahead, timer: 1 });
+    return { state, spot, events: stepFishing(state, spot, NOTHING, true, STEP) };
+  };
+  const wait = (state: FishingState, spot: FishingSpot, seconds: number, until: FishingEvent['what'][], press: (event: FishingEvent | undefined) => boolean = () => false): FishingEvent[] => {
+    const all: FishingEvent[] = [];
+    for (let i = 0; i < seconds / STEP; i += 1) {
+      const events = stepFishing(state, spot, { ...NOTHING, button: press(all[all.length - 1]) }, true, STEP);
+      all.push(...events);
+      if (events.some((event) => until.includes(event.what))) break;
+    }
+    return all;
+  };
+
+  it.each(['normal', 'hard'] as const)('on %s it takes a lure in front of its nose, and not one behind it or on its head', (difficulty) => {
+    const front = cast(difficulty, 2);
+    expect(wait(front.state, front.spot, 6, ['bite']).some((event) => event.what === 'bite')).toBe(true);
+    expect(front.state.taker).toBe(MONSTER_ID);
+    const behind = cast(difficulty, -2);
+    expect(behind.events).toContainEqual({ what: 'unseen' });
+    expect(behind.state.taker).not.toBe(MONSTER_ID);
+    const head = cast(difficulty, 0.5);
+    expect(head.events).toContainEqual({ what: 'spooked', why: 'head' });
+    expect(head.state.taker).not.toBe(MONSTER_ID);
+  });
+
+  it('on Easy it takes any lure near it, wherever it faces', () => {
+    for (const ahead of [2, 0.5, -2]) {
+      const { state, spot } = cast('easy', ahead);
+      expect(wait(state, spot, 6, ['bite']).map((event) => event.what)).toEqual(['bite']);
+    }
+  });
+
+  it('on Hard it bumps the lure before it takes it: a press on a bump frightens it, and so does a bite let go by', () => {
+    const early = cast('hard', 2);
+    const told = wait(early.state, early.spot, 8, ['spooked', 'bite'], (event) => event?.what === 'bump');
+    expect(told.slice(-2)).toEqual([{ what: 'bump' }, { what: 'spooked', why: 'bump' }]);
+    const late = cast('hard', 2);
+    expect(wait(late.state, late.spot, 10, ['spooked']).slice(-1)).toEqual([{ what: 'spooked', why: 'late' }]);
+  });
+
+  it('nothing in the water goes through Walblum\'s log: not the ring, not a fish, not the pike on the line or in a charge', () => {
+    for (const difficulty of DIFFICULTIES) {
+      const { game, bot } = atPier(difficulty);
+      const spot = game.level.fishing!;
+      const home = game.level.pike!.home;
+      const off = spot.keepOff!;
+      const middle = fishingPoint(spot, off.out, off.across);
+      expect(Math.hypot(middle.x - home.x, middle.z - home.z)).toBeLessThan(0.01);
+      for (let i = 0; i < 150 / STEP && game.pike!.phase !== 'beaten'; i += 1) {
+        game.step(bot.input(game));
+        expect(Math.hypot(game.pike!.x - home.x, game.pike!.z - home.z)).toBeGreaterThan(off.radius - 0.15);
+        for (const fish of game.fishing!.fish) if (!fish.monster && fish.mood !== 'landed') expect(Math.hypot(fish.out - off.out, fish.across - off.across)).toBeGreaterThan(off.radius - 0.15);
+      }
+      // And the small fish keep out of the pike's round.
+      for (const species of SPECIES) expect(spot.numbers.species[species].zone[1] + 1.2).toBeLessThan(off.out - game.level.pike!.circle);
+    }
+  });
+});
+
 describe('hooked from the jetty', () => {
   it('the ring first shows clear of the pike: a first cast, made without moving it, is never a cast at the monster, even with help', () => {
     for (const difficulty of DIFFICULTIES) {
@@ -225,7 +352,7 @@ describe('hooked from the jetty', () => {
     // Reel through everything until the line goes.
     const events = play(game, { ...IDLE, move: true }, 30);
     expect(events.some((event) => event.type === 'fishing' && event.what === 'snapped')).toBe(true);
-    expect(events).toContainEqual({ type: 'pike', id: 'monster-pike', what: 'away' });
+    expect(events).toContainEqual({ type: 'pike', id: 'monster-pike', what: 'away', told: true });
     expect(events).toContainEqual({ type: 'pike', id: 'monster-pike', what: 'reset', healed: true });
     expect(game.pike!.phase).toBe('lurking');
     expect(game.pike!.health).toBe(LAKE_DIFFICULTY.normal.pike.health);

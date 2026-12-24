@@ -5,8 +5,10 @@
 //
 // What shows what the rules are doing:
 //   circling     a long dark shape under the water, going round its log.
-//   on the line  thrashing at the surface at the end of the line, and through a
-//                long thrash leaping clear of the water (pike-leap.ts).
+//   on the line  glowing gold while reeling counts (it tires), and red while
+//                it does not: thrashing at the surface at the end of the line,
+//                and through a long thrash leaping clear of the water
+//                (pike-leap.ts).
 //   a charge     its back and fin out of the water, a wake ahead of it, and
 //                on Easy a line along the way it will come.
 //   beside the   its head up out of the water with its jaws open (the tell),
@@ -56,6 +58,8 @@ const FLASH = new Color(1, 0.86, 0.6);
 /** The gold it glows while a hit would count, and the cold blue of a hit that bounces off. */
 const OPEN = new Color(1, 0.74, 0.16);
 const SHRUG = new Color(0.5, 0.74, 1);
+/** The red it burns through a thrash on the line: reel now and nothing is won. */
+const ANGRY = new Color(1, 0.16, 0.08);
 /** Seconds a bounce-off shows. */
 const SHRUG_TIME = 0.4;
 /** It is neither moved nor drawn when the hero is further than this from its log. */
@@ -101,6 +105,7 @@ export class PikeView {
   private readonly clang: Mesh;
   /** How far into the opening's look it is (0 to 1), and seconds of a bounce-off left to show. */
   private opened = 0;
+  private angry = 0;
   private shrug = 0;
   private flash = 0;
   private clock = 0;
@@ -218,8 +223,8 @@ export class PikeView {
     this.shrug = SHRUG_TIME;
   }
 
-  /** Puts it where the rules have it. `hero` is where the hero is, for leaving it alone when far off; `leap` lifts it out of the water on the line. */
-  update(pike: Pike, hero: { x: number; z: number }, dt: number, leap: Leap | null = null): void {
+  /** Puts it where the rules have it. `hero` is where the hero is, for leaving it alone when far off; `leap` lifts it out of the water on the line; `line` is what it is doing on the line, or null off it. */
+  update(pike: Pike, hero: { x: number; z: number }, dt: number, leap: Leap | null = null, line: 'calm' | 'tell' | 'thrash' | null = null): void {
     const { spot } = this;
     const n = spot.numbers;
     this.clock += dt;
@@ -241,8 +246,8 @@ export class PikeView {
     this.lastPhase = pike.phase;
 
     const up = pikeUp(pike);
-    const thrashing = pike.phase === 'hooked' || pike.phase === 'stagger';
-    this.play(CLIP_FOR[pike.phase], dt);
+    const thrashing = pike.phase === 'stagger' || (pike.phase === 'hooked' && line !== 'calm');
+    this.play(line === 'calm' ? 'swim' : CLIP_FOR[pike.phase], dt);
     // Beside the log its head comes up out of the water; beaten, it rolls belly up.
     this.lift += ((pike.phase === 'gape' || pike.phase === 'snap' ? 1 : 0) - this.lift) * (1 - Math.exp(-9 * dt));
     this.roll += ((pike.phase === 'beaten' ? 1 : 0) - this.roll) * (1 - Math.exp(-2.5 * dt));
@@ -277,17 +282,19 @@ export class PikeView {
     this.flash = Math.max(0, this.flash - dt);
     const lit = this.flash > 0 && Math.floor(this.flash * 20) % 2 === 0;
     // The opening: it glows gold, beating, for as long as a hit would count. A hit that bounces off: cold blue, fading.
-    const open = pikeOpen(pike);
+    const open = pikeOpen(pike) || line === 'calm' || line === 'tell';
+    this.angry += ((line === 'thrash' ? 1 : 0) - this.angry) * (1 - Math.exp(-14 * dt));
     this.opened += ((open ? 1 : 0) - this.opened) * (1 - Math.exp(-14 * dt));
     this.shrug = Math.max(0, this.shrug - dt);
     const beat = 0.5 + 0.5 * Math.sin(this.clock * 9);
     for (const skin of this.skins) {
       if (lit) skin.emissive.copy(FLASH).multiplyScalar(0.6);
       else if (this.shrug > 0) skin.emissive.copy(SHRUG).multiplyScalar(0.55 * (this.shrug / SHRUG_TIME));
-      else skin.emissive.copy(OPEN).multiplyScalar(this.opened * (0.22 + 0.3 * beat));
+      else skin.emissive.copy(OPEN).multiplyScalar(this.opened * (0.22 + 0.3 * beat)).lerp(ANGRY, this.angry * 0.5);
     }
     this.halo.visible = this.opened > 0.02;
-    this.arrow.visible = this.halo.visible;
+    // The arrow says where to land: on the line there is nothing to land on.
+    this.arrow.visible = this.halo.visible && line === null;
     if (this.halo.visible) {
       this.halo.position.set(pike.x, spot.surface + 0.07, pike.z);
       this.halo.scale.setScalar((PIKE.radius + 0.5) * (1 + 0.08 * beat) * this.opened);
@@ -339,7 +346,7 @@ export class PikeView {
   }
 
   /** What is on screen, for the browser checks. */
-  info(): { visible: boolean; clip: string; shade: boolean; flashing: boolean; aim: boolean; leaping: boolean; mouth: { x: number; y: number; z: number }; open: boolean; shrugging: boolean; x: number; y: number; z: number; long: number } {
+  info(): { visible: boolean; clip: string; shade: boolean; flashing: boolean; aim: boolean; leaping: boolean; mouth: { x: number; y: number; z: number }; open: boolean; tiring: boolean; shrugging: boolean; x: number; y: number; z: number; long: number } {
     const size = new Box3().setFromObject(this.body).getSize(new Vector3());
     return {
       visible: this.group.visible,
@@ -350,6 +357,7 @@ export class PikeView {
       leaping: this.airborne,
       mouth: (({ x, y, z }) => ({ x, y, z }))(this.mouth()),
       open: this.halo.visible && this.arrow.visible,
+      tiring: this.halo.visible && !this.arrow.visible,
       shrugging: this.clang.visible,
       x: this.body.position.x,
       y: this.body.position.y,
