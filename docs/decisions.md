@@ -1030,3 +1030,7 @@ Cocolalla Lake drawn in the look he approved for the grove, above and below the 
 - **Under the water** colours go blue-green with depth, threads of sunlight move over sand and pebbles, and the water closes in at about 20 metres, as far as it did before.
 - **The camera looks a little higher on the lake** (1.5 m at the place it looks at), so the mountains show. Not where it pulls back over the long swim, where the water in front of the hero is what counts.
 - **The lake's shape in the rules is untouched**: the same tops, pools, booms and weed. Weed beds are lily pads now, in the same boxes. Cattails keep off the way between one piece of the route and the next.
+
+## 2026-12-24: The owner's OK on the lake's new look
+
+The owner's words, after playing the lake on its preview page: "Frame rate stayed consistent." Then: "Yes, I like the new look. There's parts of the gameplay that are off, but the look of it is great." Asked whether to publish the look now or hold it until the gameplay is fixed: "Publish the look now." So the storybook look goes live at Cocolalla Lake, and the gameplay fixes come on their own, once he has said what felt off.
