@@ -5,8 +5,9 @@
 //
 // What shows what the rules are doing:
 //   circling     a long dark shape under the water, going round its log.
-//   on the line  glowing gold while reeling counts (it tires), and red while
-//                it does not: thrashing at the surface at the end of the line,
+//   on the line  glowing gold while reeling counts (it tires), and its own
+//                dark self while it does not (never red: the owner's word;
+//                the bar on the line says that): thrashing at the surface at the end of the line,
 //                and through a long thrash leaping clear of the water
 //                (pike-leap.ts).
 //   a charge     its back and fin out of the water, a wake ahead of it, and
@@ -58,8 +59,6 @@ const FLASH = new Color(1, 0.86, 0.6);
 /** The gold it glows while a hit would count, and the cold blue of a hit that bounces off. */
 const OPEN = new Color(1, 0.74, 0.16);
 const SHRUG = new Color(0.5, 0.74, 1);
-/** The red it burns through a thrash on the line: reel now and nothing is won. */
-const ANGRY = new Color(1, 0.16, 0.08);
 /** Seconds a bounce-off shows. */
 const SHRUG_TIME = 0.4;
 /** It is neither moved nor drawn when the hero is further than this from its log. */
@@ -105,7 +104,6 @@ export class PikeView {
   private readonly clang: Mesh;
   /** How far into the opening's look it is (0 to 1), and seconds of a bounce-off left to show. */
   private opened = 0;
-  private angry = 0;
   private shrug = 0;
   private flash = 0;
   private clock = 0;
@@ -283,14 +281,13 @@ export class PikeView {
     const lit = this.flash > 0 && Math.floor(this.flash * 20) % 2 === 0;
     // The opening: it glows gold, beating, for as long as a hit would count. A hit that bounces off: cold blue, fading.
     const open = pikeOpen(pike) || line === 'calm' || line === 'tell';
-    this.angry += ((line === 'thrash' ? 1 : 0) - this.angry) * (1 - Math.exp(-14 * dt));
     this.opened += ((open ? 1 : 0) - this.opened) * (1 - Math.exp(-14 * dt));
     this.shrug = Math.max(0, this.shrug - dt);
     const beat = 0.5 + 0.5 * Math.sin(this.clock * 9);
     for (const skin of this.skins) {
       if (lit) skin.emissive.copy(FLASH).multiplyScalar(0.6);
       else if (this.shrug > 0) skin.emissive.copy(SHRUG).multiplyScalar(0.55 * (this.shrug / SHRUG_TIME));
-      else skin.emissive.copy(OPEN).multiplyScalar(this.opened * (0.22 + 0.3 * beat)).lerp(ANGRY, this.angry * 0.5);
+      else skin.emissive.copy(OPEN).multiplyScalar(this.opened * (0.22 + 0.3 * beat));
     }
     this.halo.visible = this.opened > 0.02;
     // The arrow says where to land: on the line there is nothing to land on.

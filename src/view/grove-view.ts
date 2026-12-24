@@ -52,7 +52,7 @@ import { leapOf } from './pike-leap';
 import { RescueView, WALBLUM_MODEL } from './rescue';
 import { PickupsView } from './pickups';
 import { WeedBeds } from './weed-beds';
-import { ROUTE_CAMERA, cameraFor, followsRoute, forwardOf, placesCamera, turnToward } from './route-camera';
+import { ROUTE_CAMERA, cameraFor, followsRoute, forwardOf, placesCamera } from './route-camera';
 import { ENEMY_MODELS, EnemyView, modelFileFor, modelFilesOf } from './enemies';
 import { enemiesInSight } from './sight';
 import { HERO_MODEL_FILES, buildHero, type HeroView, type Pose } from './heroes';
@@ -61,7 +61,7 @@ import { Materials, WIND } from './materials';
 import { seeded } from './noise';
 import { MIST_COLOR } from './pictures';
 import { SwimBeacon } from './swim-beacon';
-import { SWIM_CAMERA, SwimView, easeOut, mixFacing, pullIn } from './swim-camera';
+import { PictureTurn, SWIM_CAMERA, easeOut, mixFacing, pullIn } from './swim-camera';
 import { guideArrow, swimTarget, type SwimTarget } from './swim-guide';
 import { UnderwaterView } from './underwater';
 import { UNDERWATER_FOG, WaterView, insideSolid, sightBlocked, underwaterCeiling, underwaterDepth } from './water';
@@ -242,10 +242,8 @@ export class GroveView {
   private climbingOut = false;
   /** Hangs the hero from a rope (see ropes.ts). */
   private readonly hanger = new Hanger();
-  /** How far into the underwater look the picture is, 0 to 1. */
-  private under = 0;
-  /** Which way the swimmer's own view looks while the picture is underwater. */
-  private readonly swim = new SwimView();
+  /** Which way the picture faces: the route's way, or the swimmer's through a dive. */
+  private readonly turn = new PictureTurn();
   /** How far out along its way from the swimmer the chase camera is, 0 to 1: less than 1 while rock or the surface is in the way. */
   private chaseOut = 1;
   /** Where the swimmer is drawn this frame: the underwater view is from their eyes. */
@@ -268,7 +266,6 @@ export class GroveView {
   /** The camera that follows the route (route-camera.ts): whether this level turns it, the solid the hero last stood on, and where the camera has eased to. */
   private turns = false;
   private lastStood: string | null = null;
-  private yaw = 0;
   private pull = 1;
 
   /**
@@ -478,7 +475,7 @@ export class GroveView {
     this.fishingEvents = [];
     this.levelView = { ...solids, root, forest, scatter, release, lake, water, ropes, stones, under, pickups, weeds, fishing, pike, rescue };
     this.swimEvents = [];
-    this.under = 0;
+    this.turn.snap(this.turn.yaw);
     this.routeStood = null;
     this.guide = null;
     this.scene.add(this.beacon.group);
@@ -749,18 +746,16 @@ export class GroveView {
     // Camera: follow smoothly, slower up and down so jumps do not shake the view,
     // and never chase a falling hero into the mist.
     // A swimmer underwater is followed down: the camera dips under the surface with it.
-    const headUnder = game.swimming && game.under;
-    // Going under, the swimmer's view starts from the way the camera faces now, so nothing jumps.
-    if (headUnder && this.under === 0) {
-      this.swim.begin(this.yaw);
-      this.chaseOut = 1;
-    }
-    if (headUnder) this.swim.step(game.facing, Math.hypot(game.vx, game.vz), game.vy, dt);
     this.beaconDt = dt;
-    this.under = Math.max(0, Math.min(1, this.under + (headUnder ? dt * SWIM_CAMERA.in : -dt * SWIM_CAMERA.out)));
+    // The camera turns to follow the route, from the solid the hero stands on or last stood on; a dive turns it to the swimmer's own view.
+    if (this.turns && game.groundId && placesCamera(level, game.groundId)) this.lastStood = game.groundId;
+    const wanted = this.turns ? cameraFor(level, this.lastStood) : null;
+    if (this.turn.share === 0) this.chaseOut = 1;
+    this.turn.step({ diving: game.diving, heading: game.facing, across: Math.hypot(game.vx, game.vz), up: game.vy }, wanted?.facing ?? null, dt);
+    if (wanted) this.pull = ease(this.pull, wanted.pull, ROUTE_CAMERA.pull, dt);
     this.swimmer = { x, y, z, heading: game.facing };
     if (game.groundId && level.route.includes(game.groundId)) this.routeStood = game.groundId;
-    const followY = this.under > 0 ? y : Math.max(y, this.lowestGround - 0.5);
+    const followY = this.turn.share > 0 ? y : Math.max(y, this.lowestGround - 0.5);
     // While a boss fight is on, the camera follows a point between the hero and the middle of the arena.
     const fighting = game.boss !== null && bossFighting(game.boss);
     this.fight = Math.max(0, Math.min(1, this.fight + (fighting ? dt / FIGHT_CAMERA.easeIn : -dt / FIGHT_CAMERA.easeOut)));
@@ -768,13 +763,6 @@ export class GroveView {
     this.follow.x = ease(this.follow.x, aim.x, 7, dt);
     this.follow.z = ease(this.follow.z, aim.z, 7, dt);
     this.follow.y = ease(this.follow.y, followY, game.grounded || game.swimming ? 5 : 2.6, dt);
-    // The camera turns to follow the route, from the solid the hero stands on or last stood on.
-    if (this.turns) {
-      if (game.groundId && placesCamera(level, game.groundId)) this.lastStood = game.groundId;
-      const wanted = cameraFor(level, this.lastStood);
-      this.yaw = turnToward(this.yaw, wanted.facing, dt);
-      this.pull = ease(this.pull, wanted.pull, ROUTE_CAMERA.pull, dt);
-    }
     this.aimCamera();
     this.aimUnderwater(game);
     if (this.eye) {
@@ -809,19 +797,19 @@ export class GroveView {
     this.turns = followsRoute(game.level);
     this.lastStood = game.groundId;
     const wanted = this.turns ? cameraFor(game.level, this.lastStood) : { facing: 0, pull: 1 };
-    this.yaw = wanted.facing;
+    this.turn.snap(wanted.facing);
     this.pull = wanted.pull;
     if (this.hero) this.hero.root.rotation.y = game.facing;
   }
 
   /** Which way the camera faces now, in degrees seen from above (0 looks along -z). The stick follows it. */
   get facing(): number {
-    return this.under > 0 ? mixFacing(this.yaw, this.swim.yaw, this.viewShare()) : this.yaw;
+    return this.turn.facing;
   }
 
   /** True while the picture is the chase view behind a swimmer, or on its way in or out (see `StickFrame` in swim-camera.ts). */
   get swimView(): boolean {
-    return this.under > 0;
+    return this.turn.share > 0;
   }
 
   /**
@@ -836,7 +824,7 @@ export class GroveView {
     const flat = Math.hypot(aim.x, aim.z) || 1;
     const level = this.level;
     return {
-      share: this.viewShare(),
+      share: this.turn.share,
       away: Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z),
       ahead: (aim.x * Math.sin(at.heading) + aim.z * Math.cos(at.heading)) / flat,
       heroDrawn: this.hero?.root.visible ?? false,
@@ -854,11 +842,6 @@ export class GroveView {
     return this.guide ? { ...this.guide, beacon: this.beacon.info().shown } : null;
   }
 
-  /** How far the picture is into the swimmer's view, 0 to 1, eased at both ends. */
-  private viewShare(): number {
-    return this.under * this.under * (3 - 2 * this.under);
-  }
-
   /** How far to the side of the route's own line the camera and its aim sit: a level whose camera never turns keeps the old lean toward the middle. */
   private lean(): { camera: number; look: number; sun: number } {
     return this.turns ? { camera: 1, look: 1, sun: 1 } : { camera: 0.85, look: 0.92, sun: 0.9 };
@@ -869,7 +852,7 @@ export class GroveView {
     // In a boss fight the camera sits further back and higher, so the whole arena shows (see boss-camera.ts).
     const { back, up } = fightView(this.fight, { x, z }, this.level?.boss);
     const lean = this.lean();
-    const ahead = forwardOf(this.yaw);
+    const ahead = forwardOf(this.turn.yaw);
     const behind = CAMERA.back * back * this.pull;
     this.camera.position.set(x * lean.camera - ahead.x * behind, y + CAMERA.up * up * this.pull, z - ahead.z * behind);
     // The storybook lake is looked at a little higher, so the mountains across the water show; not where the camera
@@ -889,12 +872,12 @@ export class GroveView {
     const level = this.level;
     const water = this.levelView?.water;
     if (!level || !water) return;
-    const share = this.viewShare();
+    const share = this.turn.share;
     const at = this.swimmer;
     const pool = game.water ?? level.water?.find((w) => at.x >= w.minX && at.x <= w.maxX && at.z >= w.minZ && at.z <= w.maxZ);
     if (share > 0 && pool) {
       // Behind the swimmer and a little above, the way the view has come round to, looking past them the way they head.
-      const ahead = forwardOf(this.swim.yaw);
+      const ahead = forwardOf(this.turn.swim.yaw);
       const pivot = { x: at.x, y: Math.min(at.y + SWIM_CAMERA.pivot, underwaterCeiling(pool, level.solids, at.x, at.z, UNDERWATER.below) - 0.1), z: at.z };
       const wanted = { x: pivot.x - ahead.x * SWIM_CAMERA.back, y: pivot.y + SWIM_CAMERA.up, z: pivot.z - ahead.z * SWIM_CAMERA.back };
       const wet = (x: number, z: number): boolean => (level.water ?? []).some((w) => x >= w.minX && x <= w.maxX && z >= w.minZ && z <= w.maxZ);
@@ -921,7 +904,7 @@ export class GroveView {
       pivot.y = Math.min(pivot.y, roof - 0.05);
       this.chaseOut = easeOut(this.chaseOut, pullIn(pivot, wanted, blocked), this.beaconDt);
       const chase = new Vector3(pivot.x + (wanted.x - pivot.x) * this.chaseOut, pivot.y + (wanted.y - pivot.y) * this.chaseOut, pivot.z + (wanted.z - pivot.z) * this.chaseOut);
-      const tilt = Math.tan((this.swim.tilt * Math.PI) / 180);
+      const tilt = Math.tan((this.turn.swim.tilt * Math.PI) / 180);
       const look = new Vector3(at.x + ahead.x * SWIM_CAMERA.lookAhead, at.y + SWIM_CAMERA.lookUp + tilt * SWIM_CAMERA.lookAhead, at.z + ahead.z * SWIM_CAMERA.lookAhead);
       // On the way in or out, the camera never looks at the swimmer through rock (an arch over the water):
       // where the spot between the two views cannot see them, it cuts to whichever end can, the nearer first.
@@ -986,7 +969,7 @@ export class GroveView {
    * moves in whole shadow-picture pixels, so shadow edges do not shimmer.
    */
   private aimSun(): void {
-    const ahead = forwardOf(this.yaw);
+    const ahead = forwardOf(this.turn.yaw);
     const middle = new Vector3(this.follow.x * this.lean().sun + ahead.x * 14, this.follow.y, this.follow.z + ahead.z * 14);
     if (this.tier.shadowSize > 0) {
       const right = new Vector3(0, 1, 0).cross(this.sunFrom).normalize();

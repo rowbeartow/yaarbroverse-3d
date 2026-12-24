@@ -100,9 +100,9 @@ const boot = (): void => {
   let mode: Mode = 'start';
   let before = { x: game.x, y: game.y, z: game.z };
   let owed = 0;
-  // The stick follows the camera; underwater, where the camera follows the swimmer, a held direction keeps its meaning.
+  // The stick follows the camera; in the water, where the camera may follow the swimmer, a held direction keeps its meaning from the splash on.
   const stickFrame = new StickFrame();
-  const steer = (input: Input): Input => (view ? stickToLevel(input, stickFrame.facing(input, view.facing, view.swimView)) : input);
+  const steer = (input: Input): Input => (view ? stickToLevel(input, stickFrame.facing(input, view.facing, view.swimView || game.swimming)) : input);
   let sinceGoal = 0;
   let turned = false;
   const seen = new Set<string>();

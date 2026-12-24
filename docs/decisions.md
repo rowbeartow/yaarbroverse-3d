@@ -1052,3 +1052,13 @@ What follows from it is Claude's calls. **None of it merges before he has played
 - **Best times at the lake start over** (its third course): the ones set by swimming past the posts could not be beaten.
 
 Supersedes: "a log boom floats along every open pool edge" (Cocolalla Lake as reshaped); the pike's `pull` and `heavy` (2026-11-25).
+
+## 2026-12-24: The owner's play of the gameplay fixes, and two changes
+
+The owner's words, after playing them: "It all is much better, although I don't want the pike to turn red when it jumps out of the water. When you jump in the water it reorients you and it auto changes direction in an awkward way."
+
+- **The pike is never red.** It glows gold while reeling counts and keeps its own dark colours through a thrash and a leap. The bar on the line still turns red when reeling does nothing.
+- **A jump into the water is not a dive.** The plunge used to bring the underwater view in behind the swimmer for a second and send it back again, and a key pressed in between was read against the turning picture. Now the view stays as it was until the player dives (or is held under a roof for longer than a plunge lasts), and a held direction keeps its meaning from the splash until the hero is out and it is let go.
+- **Real dives turn more gently**: the view comes round behind the swimmer no faster than 150 degrees a second, and comes back to the route's view no faster than 100.
+
+Supersedes: the red glow of the entry above ("red while it does not").

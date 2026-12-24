@@ -203,6 +203,9 @@ export class Game {
   waterId: string | null = null;
   /** Swimming with the head underwater. */
   under = false;
+  /** Seconds the head has been under this time, and whether the player asked for it (see `diving`). */
+  private sunk = 0;
+  private dived = false;
   /** Seconds of breath left underwater. Infinite where the level's breath never runs out. */
   breath: number;
   /** Seconds left of climbing out of the water, and where from and to. */
@@ -1124,6 +1127,11 @@ export class Game {
     this.events.push({ type: 'rope', id: state.rope.id, what: 'release' });
   }
 
+  /** Underwater because the player dived, not in the plunge of a jump into the water, which bobs back up by itself. */
+  get diving(): boolean {
+    return this.swimming && this.under && this.dived;
+  }
+
   /** Dropped into deep water: from now on the hero swims. */
   private enterWater(): void {
     if (this.grounded) return;
@@ -1131,6 +1139,8 @@ export class Game {
     if (!water || !inWater(water, this.y)) return;
     this.swimming = true;
     this.waterId = water.id;
+    this.sunk = 0;
+    this.dived = false;
     this.rolling = false;
     this.pouncing = 0;
     this.knocked = false;
@@ -1285,6 +1295,9 @@ export class Game {
     if (under && !this.under) this.events.push({ type: 'dive' });
     if (!under && this.under) this.events.push({ type: 'surface' });
     this.under = under;
+    // A dive is asked for: the plunge off a dock is not one, and neither is bobbing up from it.
+    this.sunk = under ? this.sunk + dt : 0;
+    this.dived = under && (this.dived || moveHeld || this.sunk > SWIM.plunge);
 
     // Breath: held underwater, filled again at the surface.
     if (this.under) {

@@ -70,6 +70,8 @@ export const SWIM = {
   verticalAccel: 12,
   /** Falling in, the water slows a plunge this hard. */
   plungeDrag: 7,
+  /** A plunge brings the head back up within this many seconds. A head under for longer (held down by a roof) is diving, asked for or not. */
+  plunge: 2.6,
   /** Feet stay this far above the floor. */
   aboveFloor: 0.1,
   /** Climbing out: the edge's top may be up to this far above the surface, and this close to the swimmer. */
