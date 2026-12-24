@@ -111,15 +111,16 @@ test.describe('full lighting', () => {
       // High is where a computer starts and medium where an iPad starts, so
       // high is checked on the Mac-sized screen only. It is the slowest check.
       test.skip(tier === 'high' && Boolean(hasTouch), 'High quality is checked on the Mac-sized screen');
-      test.setTimeout(240_000);
+      test.setTimeout(420_000);
       await page.setViewportSize({ width: 480, height: 360 });
       const problems = await open(page, `quality=${tier}`);
       await play(page);
       await frames(page, 3);
       expect(await stats(page)).toMatchObject({ tier, automatic: false });
       // A flat, empty picture compresses to almost nothing; a lit forest does not.
+      // GitHub's machines have no graphics card and can take over a minute to draw and hand over one frame of it.
       await page.locator('#hud').evaluate((element) => ((element as HTMLElement).hidden = true));
-      await expect.poll(async () => (await page.screenshot({ timeout: 60_000 })).byteLength, { timeout: 120_000 }).toBeGreaterThan(30_000);
+      await expect.poll(async () => (await page.screenshot({ timeout: 150_000 })).byteLength, { timeout: 300_000 }).toBeGreaterThan(30_000);
       expect(problems).toEqual([]);
     });
   }

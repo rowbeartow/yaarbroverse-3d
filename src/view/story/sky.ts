@@ -24,11 +24,15 @@ vec3 skyColor( vec3 ray ) {
 	vec3 haze = airTint( ray, uAirShape.z );
 	vec3 high = vec3( 0.16, 0.42, 0.78 );
 	vec3 color = mix( haze, high, 1.0 - exp( - up * 2.6 ) );
+	#ifndef PLAIN_SKY
 	vec2 at = ray.xz / ( up + 0.22 ) * 1.6 + uWindTime * 0.004;
 	float cloud = skyNoise( at ) * 0.55 + skyNoise( at * 2.1 + 4.0 ) * 0.28 + skyNoise( at * 4.3 ) * 0.17;
 	cloud = smoothstep( 0.5, 0.78, cloud ) * smoothstep( 0.02, 0.25, up );
+	#endif
 	float sun = max( dot( ray, uAirSun ), 0.0 );
+	#ifndef PLAIN_SKY
 	color = mix( color, mix( vec3( 0.95, 0.93, 0.9 ), vec3( 1.5, 1.15, 0.72 ), sun ), cloud * 0.75 );
+	#endif
 	color += vec3( 1.5, 1.0, 0.45 ) * ( pow( sun, 6.0 ) * 0.35 + pow( sun, 60.0 ) * 1.2 );
 	return color;
 }`;
@@ -48,9 +52,10 @@ void main() {
     fragmentShader: `${SKY_GLSL}\nvoid main() {\n${fragment}\n\t#include <tonemapping_fragment>\n\t#include <colorspace_fragment>\n}`,
   });
 
-/** The sky drawn behind everything. It follows the camera, so it is never reached. */
-export const storySky = (): Mesh => {
+/** The sky drawn behind everything. It follows the camera, so it is never reached. `plain` leaves out the clouds, for the slowest machines. */
+export const storySky = (plain = false): Mesh => {
   const sky = new Mesh(new SphereGeometry(430, 32, 20), material('\tgl_FragColor = vec4( skyColor( normalize( vRay ) ), 1.0 );'));
+  if (plain) sky.material.defines = { PLAIN_SKY: '' };
   sky.renderOrder = -10;
   sky.frustumCulled = false;
   return sky;

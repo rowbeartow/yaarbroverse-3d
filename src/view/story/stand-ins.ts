@@ -44,10 +44,12 @@ export class StandIns {
   private readonly shape: BufferGeometry;
   private readonly count: number;
 
-  /** `trees` are the shapes to picture, each standing at the origin and one unit tall. */
-  constructor(renderer: WebGLRenderer, trees: Group[], sunColor: number, sunStrength: number) {
+  /** `trees` are the shapes to picture, each standing at the origin and one unit tall. `size` below 1 makes smaller pictures. */
+  constructor(renderer: WebGLRenderer, trees: Group[], sunColor: number, sunStrength: number, size = 1) {
     this.count = trees.length;
-    this.target = new WebGLRenderTarget(TILE.wide * trees.length, TILE.high, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+    const wide = Math.round(TILE.wide * size);
+    const high = Math.round(TILE.high * size);
+    this.target = new WebGLRenderTarget(wide * trees.length, high, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
     const scene = new Scene();
     const sun = new DirectionalLight(sunColor, sunStrength);
     sun.position.copy(STORY_SUN);
@@ -63,8 +65,8 @@ export class StandIns {
     renderer.clear();
     trees.forEach((tree, i) => {
       scene.add(tree);
-      this.target.viewport.set(i * TILE.wide, 0, TILE.wide, TILE.high);
-      this.target.scissor.set(i * TILE.wide, 0, TILE.wide, TILE.high);
+      this.target.viewport.set(i * wide, 0, wide, high);
+      this.target.scissor.set(i * wide, 0, wide, high);
       this.target.scissorTest = true;
       renderer.setRenderTarget(this.target);
       renderer.render(scene, camera);

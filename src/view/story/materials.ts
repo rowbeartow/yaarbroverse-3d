@@ -37,6 +37,8 @@ interface SolidLook {
   doubleSided?: boolean;
 }
 
+/** Moss seen from too far off to make out: its picture's own average, as GLSL. */
+const MOSS_TONE = 'vec3( 0.248, 0.344, 0.034 )';
 /** Tiles of moss a metre. */
 const MOSS_SCALE = 0.42;
 
@@ -83,7 +85,13 @@ ${second ? 'uniform sampler2D uSecondMap;\nuniform sampler2D uSecondNormal;\nflo
             : ''
         }
 		vec3 up = normalize( vSolidUp );
-		// Moss lies flat on what faces the sky, and hangs down what does not.
+		${
+          simple
+            ? `// The slowest machines get moss of one colour: reading its picture for every point costs them more than it shows.
+		vec3 mossColor = ${MOSS_TONE};
+		float settled = ${settle.toFixed(2)} * smoothstep( 0.25, 0.8, up.y );
+		mossAmount = smoothstep( 0.42, 0.64, max( vWear.x, settled ) ) * 0.85;`
+            : `// Moss lies flat on what faces the sky, and hangs down what does not.
 		vec3 flatMoss = texture2D( uMossMap, vMossAt.xz * ${MOSS_SCALE} ).rgb;
 		vec3 sideMoss = texture2D( uMossMap, vMapUv * 0.9 ).rgb;
 		vec3 mossColor = mix( sideMoss, flatMoss, smoothstep( 0.45, 0.75, up.y ) );
@@ -91,7 +99,8 @@ ${second ? 'uniform sampler2D uSecondMap;\nuniform sampler2D uSecondNormal;\nflo
 		float patches = dot( texture2D( uMossMap, vec2( vMossAt.x + vMossAt.z, vMossAt.y ) * 0.031 ).rgb, vec3( 0.5, 0.6, 0.3 ) );
 		float settled = ${settle.toFixed(2)} * smoothstep( 0.25, 0.8, up.y );
 		float grain = mossColor.g * 0.9 - dot( diffuseColor.rgb, vec3( 0.55 ) );
-		mossAmount = smoothstep( 0.4, 0.62, max( vWear.x * ( 0.55 + patches ), settled ) + grain * 0.35 ) * step( 0.02, vWear.x + settled );
+		mossAmount = smoothstep( 0.4, 0.62, max( vWear.x * ( 0.55 + patches ), settled ) + grain * 0.35 ) * step( 0.02, vWear.x + settled );`
+        }
 		diffuseColor.rgb = mix( diffuseColor.rgb, mossColor, mossAmount );
 	}`,
       );

@@ -174,7 +174,7 @@ export const buildStoryForest = (level: Level, materials: StoryMaterials, plants
     tree.add(trunk, new Mesh(crownShapes[kind], materials.boughs));
     return tree;
   };
-  const standIns = new StandIns(renderer, Array.from({ length: FIR_KINDS }, (_, kind) => portrait(kind)), STORY_SUNLIGHT.color, STORY_SUNLIGHT.strength);
+  const standIns = new StandIns(renderer, Array.from({ length: FIR_KINDS }, (_, kind) => portrait(kind)), STORY_SUNLIGHT.color, STORY_SUNLIGHT.strength, simple ? 0.5 : 1);
 
   interface TreeStretch {
     near: number;
@@ -433,7 +433,7 @@ void main() {
   group.add(driftMesh);
   extras.push(driftMesh);
 
-  const sky = storySky();
+  const sky = storySky(simple);
   group.add(sky);
   /** True on the slowest machines, where every tree is its picture. */
   let light = simple;
