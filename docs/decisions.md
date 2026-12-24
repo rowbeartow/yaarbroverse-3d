@@ -1003,7 +1003,7 @@ The owner's words, after playing the lake: "The Caputo physics aren't quite righ
 
 Supersedes: for Cocolalla Lake only, "Both heroes swim, on the surface and underwater" (2026-11-13) and Caputo fishing from the jetty (2026-11-25).
 
-## 2026-12-23: The storybook look, starting with the Bouncing Grove (waits for the owner's OK)
+## 2026-12-23: The storybook look, starting with the Bouncing Grove
 
 The owner's words: "I want to go hard on this one. I understand that you have new 3d capabilities, and I'd like to see that applied to this game. Could you do an overhaul? Is it possible we could make the graphics substantially better?"
 
@@ -1015,3 +1015,7 @@ The order of work: the grove first, on a preview page with a switch back to the 
 - **Its textures are made here**, by scripts that build small scenes of leaves, stones and bark in Blender and photograph them from above (`tools/textures/`). Nothing is downloaded, so there is nobody to credit.
 - **The heroes and enemies are the same models.** They get a thin edge of light from the sun behind them, so they stand out from the darker wood.
 - **The lake keeps the look it had** until its turn.
+
+## 2026-12-23: The owner's OK on the grove's new look
+
+The owner's words, after playing the grove on its preview page: "Looks great", and, asked whether it held 60 on Hard and should be published: "It held 60, publish it." So the storybook look goes live in the Bouncing Grove. Cocolalla Lake is next, above and below the water, and waits for its own OK.

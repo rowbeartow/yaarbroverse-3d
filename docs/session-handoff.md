@@ -2,12 +2,12 @@
 
 Last updated: 2026-12-23. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. Milestone eleven, part two is otherwise where it was: the pike fight and the rescue are live; Walblum's kick, Claw Slash and seven sounds wait for his OK on their pages. Everything under "The record" is as earlier sessions wrote it.
 
-## The storybook look (2026-12-23, on the branch `claude/graphics-overhaul-7diss6`, not merged)
+## The storybook look (2026-12-23): the grove has it, the lake is next
 
-The owner asked for a graphics overhaul (`docs/decisions.md`, 2026-12-23). The whole Bouncing Grove is built in the new look on that branch. **It waits for his OK on its preview page; nothing of it merges before that.** Cocolalla Lake is untouched and comes next, above and below the water.
+The owner asked for a graphics overhaul (`docs/decisions.md`, 2026-12-23). The whole Bouncing Grove is in the new look: he played it, said "Looks great", and measured 60 frames a second on Hard on his Mac. Cocolalla Lake still has the first look and comes next, above and below the water, on the branch `claude/graphics-overhaul-7diss6`. **The lake's new look does not merge before his OK on it.**
 
-- **Where it is**: `src/view/story/`. `STORY` in `src/view/grove-view.ts` lists the surroundings drawn in it (only `forest`). The look the grove had before is still in the code, for the page's switch (`setFirstLook`); once the owner says OK, take out the parts of it the lake does not use.
-- **What is drawn** (high tier, Normal, counted in the test browser, before and now): bank-1 298 draw calls and 383,924 triangles, now 319 and 599,326; stump-3 296 and 400,616, now 317 and 593,610; bank-2 319 and 398,440, now 355 and 564,508; the most seen so far is tip-log-1, 365 and 717,762. It also draws soft shading in corners and its own glow, which triangles do not show. Only the owner's Mac can say what that is in frames a second; the page shows the count.
+- **Where it is**: `src/view/story/`. `STORY` in `src/view/grove-view.ts` lists the surroundings drawn in it (only `forest`). The look the grove had before is still in the code, for the page's switch (`setFirstLook`); once the lake is done too, take out what nothing uses.
+- **What is drawn** (high tier, Normal, counted in the test browser, before and now): bank-1 298 draw calls and 383,924 triangles, now 319 and 599,326; stump-3 296 and 400,616, now 317 and 593,610; bank-2 319 and 398,440, now 355 and 564,508; the most seen so far is tip-log-1, 365 and 717,762. It also draws soft shading in corners and its own glow, which triangles do not show. On the owner's Mac it held 60 on Hard, which is all his screen can show, so how much is to spare is not known.
 - **Its preview page**: `npm run assets`, then `node tools/preview/grove.mjs <folder>`. The L key switches looks on the spot.
 - **To make a texture again**: the top of `tools/textures/kit.py`.
 
