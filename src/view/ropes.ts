@@ -51,7 +51,8 @@ export class RopesView {
   private readonly looks: Material[] = [];
   private clock = 0;
 
-  constructor(level: Level, materials: Materials) {
+  /** `holder` draws what holds a rope up, `base` being where its foot goes down to. Left out, it is the plain snag. */
+  constructor(level: Level, materials: Materials, holder?: (rope: Rope, base: number) => Object3D) {
     const hemp = materials.simple ? new MeshLambertMaterial({ color: ROPE_COLOR }) : new MeshStandardMaterial({ color: ROPE_COLOR, roughness: 0.9 });
     this.looks.push(hemp);
     const piece = new CylinderGeometry(0.055, 0.055, 1, 6, 1, true);
@@ -72,6 +73,10 @@ export class RopesView {
       const foot = rope.foot ?? { x: rope.x, z: rope.z - 3 };
       const pool = level.water?.find((w) => foot.x >= w.minX && foot.x <= w.maxX && foot.z >= w.minZ && foot.z <= w.maxZ);
       const base = pool ? pool.floor - 0.3 : Math.min(...level.solids.map((s) => s.top)) - 6;
+      if (holder) {
+        this.group.add(holder(rope, base));
+        continue;
+      }
       const top = rope.y + 1.6;
       const trunk = new Mesh(new CylinderGeometry(0.22, 0.42, top - base, 9), materials.bark);
       trunk.position.set(foot.x, (top + base) / 2, foot.z);

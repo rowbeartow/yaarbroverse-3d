@@ -155,6 +155,122 @@ const tuftShape = (blades: number, steps: number): BufferGeometry => {
   return geometry;
 };
 
+/** Cattails: long upright leaves round a few stalks with brown heads, about two metres tall. */
+const cattailShape = (leaves: number): BufferGeometry => {
+  const random = seeded(31);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const colors: number[] = [];
+  const sways: number[] = [];
+  const lights: number[] = [];
+  const index: number[] = [];
+  const tone = new Color();
+  const add = (x: number, y: number, z: number, nx: number, nz: number, color: Color, sway: number, light: number): number => {
+    positions.push(x, y, z);
+    normals.push(nx, 0.75, nz);
+    colors.push(color.r, color.g, color.b);
+    sways.push(sway);
+    lights.push(light);
+    return positions.length / 3 - 1;
+  };
+  const low = new Color(0x3d5a1c);
+  const high = new Color(0xb9c257);
+  for (let k = 0; k < leaves; k += 1) {
+    const turn = k * 2.39996;
+    const out = 0.1 + 0.3 * random();
+    const tall = 1.25 + 0.75 * random();
+    const lean = 0.12 + 0.4 * random();
+    const face = random() * TAU;
+    let last: number[] = [];
+    for (let i = 0; i <= 4; i += 1) {
+      const a = i / 4;
+      const half = 0.032 * (1 - a ** 2.5) + 0.002;
+      const cx = Math.cos(turn) * (out + lean * a * a * a);
+      const cz = Math.sin(turn) * (out + lean * a * a * a);
+      tone.copy(low).lerp(high, a ** 1.4 * (0.7 + 0.3 * random()));
+      const pair = [-1, 1].map((side) => add(cx - Math.sin(face) * half * side, tall * a, cz + Math.cos(face) * half * side, Math.cos(turn) * 0.4, Math.sin(turn) * 0.4, tone, a * a, 0.45 + 0.55 * a));
+      if (last.length) index.push(last[0], last[1], pair[0], last[1], pair[1], pair[0]);
+      last = pair;
+    }
+  }
+  // Stalks, each a thin tube with a fat brown head and a spike over it.
+  const brown = new Color(0x5a3115);
+  const straw = new Color(0x8d8a4a);
+  for (let k = 0; k < Math.max(1, Math.round(leaves / 2.4)); k += 1) {
+    const turn = k * 2.1 + 0.6;
+    const x = Math.cos(turn) * 0.16;
+    const z = Math.sin(turn) * 0.16;
+    const tall = 1.45 + 0.4 * random();
+    const profile: [number, number, Color][] = [[0, 0.013, low], [tall - 0.02, 0.011, straw], [tall, 0.045, brown], [tall + 0.26, 0.045, brown], [tall + 0.28, 0.008, straw], [tall + 0.44, 0.002, straw]];
+    let last: number[] = [];
+    for (const [y, radius, color] of profile) {
+      const ring = [0, 1, 2, 3, 4].map((n) => {
+        const a = (n / 5) * TAU;
+        const sway = (y / 2) ** 2;
+        return add(x + Math.cos(a) * radius, y, z + Math.sin(a) * radius, Math.cos(a), Math.sin(a), color, sway, 0.85);
+      });
+      if (last.length) for (let n = 0; n < 5; n += 1) index.push(last[n], ring[n], last[(n + 1) % 5], last[(n + 1) % 5], ring[n], ring[(n + 1) % 5]);
+      last = ring;
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('sway', new Float32BufferAttribute(sways, 1));
+  geometry.setAttribute('light', new Float32BufferAttribute(lights, 1));
+  geometry.setIndex(index);
+  return geometry;
+};
+
+/** Water weed: long ribbons that curl as they rise, about a metre tall. */
+const weedShape = (ribbons: number): BufferGeometry => {
+  const random = seeded(47);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const colors: number[] = [];
+  const sways: number[] = [];
+  const lights: number[] = [];
+  const index: number[] = [];
+  const low = new Color(0x2b4f22);
+  const high = new Color(0x9ab04a);
+  const tone = new Color();
+  const steps = 5;
+  for (let k = 0; k < ribbons; k += 1) {
+    const turn = k * 2.39996;
+    const out = 0.05 + 0.2 * random();
+    const tall = 0.6 + 0.45 * random();
+    const curl = random() * TAU;
+    for (let i = 0; i <= steps; i += 1) {
+      const a = i / steps;
+      const half = 0.055 * Math.sin(Math.PI * (0.15 + 0.85 * a)) ** 0.6 + 0.004;
+      const face = turn + a * 1.6;
+      const cx = Math.cos(turn) * (out + 0.22 * a * a) + 0.07 * Math.sin(a * 5 + curl);
+      const cz = Math.sin(turn) * (out + 0.22 * a * a) + 0.07 * Math.cos(a * 5 + curl);
+      tone.copy(low).lerp(high, a);
+      for (const side of [-1, 1]) {
+        positions.push(cx - Math.sin(face) * half * side, tall * a, cz + Math.cos(face) * half * side);
+        normals.push(Math.cos(face) * 0.5, 0.8, Math.sin(face) * 0.5);
+        colors.push(tone.r, tone.g, tone.b);
+        sways.push(a * a * 1.6);
+        lights.push(0.5 + 0.5 * a);
+      }
+      if (i > 0) {
+        const b = positions.length / 3 - 4;
+        index.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      }
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('sway', new Float32BufferAttribute(sways, 1));
+  geometry.setAttribute('light', new Float32BufferAttribute(lights, 1));
+  geometry.setIndex(index);
+  return geometry;
+};
+
 /** A boulder about two metres across: worn, with flat faces, mossy where it faces the sky. */
 export const boulderShape = (seed: number, detail = 3): BufferGeometry => {
   // Flat-faced shapes carry a separate point for each face; the places match, so the lumps do too.
@@ -238,7 +354,7 @@ export const boulderShape = (seed: number, detail = 3): BufferGeometry => {
   return geometry;
 };
 
-export type PlantKind = 'fern' | 'bush' | 'gold' | 'berry' | 'reeds' | 'umbel' | 'daisy' | 'bell' | 'clover' | 'fiddle' | 'tuft' | 'boulder';
+export type PlantKind = 'weed' | 'cattail' | 'fern' | 'bush' | 'gold' | 'berry' | 'reeds' | 'umbel' | 'daisy' | 'bell' | 'clover' | 'fiddle' | 'tuft' | 'boulder';
 
 interface Placed {
   x: number;
@@ -265,8 +381,15 @@ export class Plants {
   private readonly stretches = new Map<number, PlantStretch>();
   private readonly shapes: BufferGeometry[] = [];
 
+  /**
+   * `cell` is for a route that winds: things are gathered in squares this many
+   * metres across and drawn by how far off they are, whichever way that is.
+   * Left out, they are gathered in stretches along a route that runs straight on.
+   */
+  constructor(private readonly cell: number | null = null) {}
+
   put(kind: PlantKind, x: number, y: number, z: number, size: number, turn: number, tint = 0xffffff, tall = 1): void {
-    const index = Math.floor(-z / STRETCH);
+    const index = this.cell ? Math.floor(x / this.cell) * 4096 + Math.floor(z / this.cell) : Math.floor(-z / STRETCH);
     let kinds = this.lists.get(index);
     if (!kinds) this.lists.set(index, (kinds = new Map()));
     const list = kinds.get(kind) ?? [];
@@ -288,6 +411,8 @@ export class Plants {
       clover: () => lying('clover'),
       fiddle: () => standing('fiddle', 2, 0.7, 1, 0.1, 12),
       tuft: () => tuftShape(6, 2),
+      cattail: () => cattailShape(simple ? 3 : 7),
+      weed: () => weedShape(simple ? 4 : 7),
       boulder: () => boulderShape(3, simple ? 1 : 2),
     };
     /** Lighter shapes for the same kinds further off. */
@@ -300,7 +425,7 @@ export class Plants {
     };
     const made = new Map<PlantKind, BufferGeometry>();
     const madeFar = new Map<PlantKind, BufferGeometry>();
-    const surface = (kind: PlantKind): Material => (kind === 'boulder' ? materials.rock : kind === 'tuft' ? materials.blades : materials.plants);
+    const surface = (kind: PlantKind): Material => (kind === 'boulder' ? materials.rock : kind === 'tuft' || kind === 'cattail' || kind === 'weed' ? materials.blades : materials.plants);
     const place = new Object3D();
     const tint = new Color();
     for (const [index, kinds] of this.lists) {
@@ -357,7 +482,24 @@ export class Plants {
   }
 
   /** Draws only what is near enough to the hero to be seen. */
-  show(heroZ: number): void {
+  show(heroZ: number, heroX = 0): void {
+    if (this.cell) {
+      for (const [index, stretch] of this.stretches) {
+        const column = Math.round(index / 4096);
+        const x = (column + 0.5) * this.cell;
+        const z = (index - column * 4096 + 0.5) * this.cell;
+        // How far off its near side is.
+        const away = Math.hypot(Math.max(0, Math.abs(x - heroX) - this.cell / 2), Math.max(0, Math.abs(z - heroZ) - this.cell / 2));
+        stretch.group.visible = away < 130;
+        for (const each of stretch.meshes) {
+          const seen = away < (EXTRAS.has(each.kind) || each.kind === 'weed' ? 30 : each.kind === 'boulder' || each.kind === 'gold' || each.kind === 'bush' ? 130 : 62);
+          const full = away < 5;
+          each.mesh.visible = seen && (full || !each.far);
+          if (each.far) each.far.visible = seen && !full;
+        }
+      }
+      return;
+    }
     for (const [index, stretch] of this.stretches) {
       const near = -index * STRETCH;
       stretch.group.visible = inView(near, near - STRETCH, heroZ);

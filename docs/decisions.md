@@ -1019,3 +1019,18 @@ The order of work: the grove first, on a preview page with a switch back to the 
 ## 2026-12-23: The owner's OK on the grove's new look
 
 The owner's words, after playing the grove on its preview page: "Looks great", and, asked whether it held 60 on Hard and should be published: "It held 60, publish it." So the storybook look goes live in the Bouncing Grove. Cocolalla Lake is next, above and below the water, and waits for its own OK.
+
+## 2026-12-23: The lake's storybook look, waiting for the owner's OK
+
+Cocolalla Lake drawn in the look he approved for the grove, above and below the water. **It does not merge before his OK.** Claude's calls, building it:
+
+- **What it aims at**: the painted lake of the 2D game, looked at and never copied. Evening, a low gold sun ahead on the right, water that goes from turquoise to deep blue, firs down to granite shores, the Selkirks with snow on them across the water.
+- **The water mirrors what is there**: the shore, the trees, the pier, the mountains and the hero are drawn a second time, upside down and at half the fineness, for the water to show. The slowest machines get a plain sky in it.
+- **Seeing what matters comes before a pretty surface**: near the hero the water stays clear enough to see a crocodile, a fish or a swimmer in it, the bed under the fishing is bare sand, and fish shadows lie over the waves.
+- **Under the water** colours go blue-green with depth, threads of sunlight move over sand and pebbles, and the water closes in at about 20 metres, as far as it did before.
+- **The camera looks a little higher on the lake** (1.5 m at the place it looks at), so the mountains show. Not where it pulls back over the long swim, where the water in front of the hero is what counts.
+- **The lake's shape in the rules is untouched**: the same tops, pools, booms and weed. Weed beds are lily pads now, in the same boxes. Cattails keep off the way between one piece of the route and the next.
+
+## 2026-12-24: The owner's OK on the lake's new look
+
+The owner's words, after playing the lake on its preview page: "Frame rate stayed consistent." Then: "Yes, I like the new look. There's parts of the gameplay that are off, but the look of it is great." Asked whether to publish the look now or hold it until the gameplay is fixed: "Publish the look now." So the storybook look goes live at Cocolalla Lake, and the gameplay fixes come on their own, once he has said what felt off.

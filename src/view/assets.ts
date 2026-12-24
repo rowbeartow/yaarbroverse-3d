@@ -27,6 +27,8 @@ const SETS = {
   groveRock: 'grove_rock',
   groveRoots: 'grove_roots',
   groveFloor: 'grove_floor',
+  lakeWood: 'lake_wood',
+  lakeBed: 'lake_bed',
 } as const;
 
 export type SetName = keyof typeof SETS;

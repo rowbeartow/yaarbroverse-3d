@@ -13,13 +13,13 @@ import {
   InstancedMesh,
   LinearFilter,
   LinearMipmapLinearFilter,
-
   MeshBasicMaterial,
   Object3D,
   OrthographicCamera,
   Scene,
   WebGLRenderTarget,
   Color,
+  type Vector3,
   type WebGLRenderer,
 } from 'three';
 import { WIND, patched, type Lit } from '../materials';
@@ -41,18 +41,19 @@ export interface FarTree {
 export class StandIns {
   private readonly target: WebGLRenderTarget;
   private readonly material: MeshBasicMaterial;
+  private distant: MeshBasicMaterial | null = null;
   private readonly shape: BufferGeometry;
   private readonly count: number;
 
   /** `trees` are the shapes to picture, each standing at the origin and one unit tall. `size` below 1 makes smaller pictures. */
-  constructor(renderer: WebGLRenderer, trees: Group[], sunColor: number, sunStrength: number, size = 1) {
+  constructor(renderer: WebGLRenderer, trees: Group[], sunColor: number, sunStrength: number, sunFrom: Vector3 = STORY_SUN, size = 1) {
     this.count = trees.length;
     const wide = Math.round(TILE.wide * size);
     const high = Math.round(TILE.high * size);
     this.target = new WebGLRenderTarget(wide * trees.length, high, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
     const scene = new Scene();
     const sun = new DirectionalLight(sunColor, sunStrength);
-    sun.position.copy(STORY_SUN);
+    sun.position.copy(sunFrom);
     scene.add(sun, new AmbientLight(0x8fb4c4, 0.9));
     // Seen from a little above, as the game's camera sees them.
     const camera = new OrthographicCamera(-REACH, REACH, 0.55, -0.55, 0.01, 10);
@@ -107,10 +108,16 @@ export class StandIns {
     });
   }
 
-  /** The far trees of one stretch, drawn together. */
-  plant(trees: FarTree[]): InstancedMesh {
+  /** The far trees of one stretch, drawn together. `across` is for those on the far side of a lake. */
+  plant(trees: FarTree[], across = false): InstancedMesh {
     const shape = this.shape.clone();
-    const mesh = new InstancedMesh(shape, this.material, Math.max(1, trees.length));
+    if (across && !this.distant) {
+      this.distant = this.material.clone();
+      this.distant.onBeforeCompile = this.material.onBeforeCompile;
+      this.distant.customProgramCacheKey = this.material.customProgramCacheKey;
+      this.distant.defines = { AIR_FAR: '' };
+    }
+    const mesh = new InstancedMesh(shape, across ? this.distant! : this.material, Math.max(1, trees.length));
     const place = new Object3D();
     const tint = new Color();
     const kinds = new Float32Array(Math.max(1, trees.length));
@@ -131,6 +138,7 @@ export class StandIns {
   dispose(): void {
     this.target.dispose();
     this.material.dispose();
+    this.distant?.dispose();
     this.shape.dispose();
   }
 }

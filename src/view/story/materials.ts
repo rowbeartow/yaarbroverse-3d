@@ -261,6 +261,16 @@ export class StoryMaterials {
   readonly side: Lit;
   /** The forest floor. One tile is 5 m. */
   readonly floor: Lit;
+  /** A lake's shore: forest floor, with rock where `blend` says. One tile is 5 m. */
+  readonly shore: Lit;
+  /** A lake's bed: sand and pebbles, with rock where `blend` says. One tile is 5 m. */
+  readonly bed: Lit;
+  /** A lake's boulders: pale worn granite. One tile is 3 m. */
+  readonly granite: Lit;
+  /** Bark that has lain in a lake: silvered, with little moss. One tile is 2 m. */
+  readonly drift: Lit;
+  /** Weathered boards, their grain running along the picture's height. One tile is 1.6 m. */
+  readonly wood: Lit;
   readonly rings: Lit;
   readonly cap: Lit;
   readonly gills: Lit;
@@ -303,6 +313,11 @@ export class StoryMaterials {
     this.rock = solid('groveRock', { bump: 1.1, roughness: 0.85, moss: 0.7 });
     this.side = solid('groveRoots', { bump: 1.2, roughness: 0.92, moss: 0.95, second: 'groveRock', secondScale: 0.56 });
     this.floor = solid('groveFloor', { bump: 1, roughness: 0.95 });
+    this.shore = solid('groveFloor', { bump: 1, roughness: 0.93, moss: 0.35, second: 'groveRock', secondScale: 1.1 });
+    this.bed = solid('lakeBed', { bump: 1, roughness: 0.95, second: 'groveRock', secondScale: 1.1 });
+    this.granite = solid('groveRock', { bump: 1, roughness: 0.8, moss: 0.12, color: 0xfff0e2 });
+    this.drift = solid('groveBark', { bump: 1.2, moss: 0.1, color: 0xe9e2d6 });
+    this.wood = solid('lakeWood', { bump: 1.1, roughness: 0.82 });
 
     const plain = (map: Texture, roughness: number, doubleSided = false): Lit =>
       simple
@@ -330,7 +345,7 @@ export class StoryMaterials {
 
   /** Every material, for settings that apply to all of them. */
   all(): Lit[] {
-    return [this.bark, this.moss, this.rock, this.side, this.floor, this.rings, this.cap, this.gills, this.stem, this.boughs, this.plants, this.hanging, this.beards, this.blades];
+    return [this.bark, this.moss, this.rock, this.side, this.floor, this.shore, this.bed, this.granite, this.drift, this.wood, this.rings, this.cap, this.gills, this.stem, this.boughs, this.plants, this.hanging, this.beards, this.blades];
   }
 
   /** Whether leaf edges are blended by the samples of each pixel, or simply cut. */
