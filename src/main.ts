@@ -511,6 +511,9 @@ const boot = (): void => {
       screens.say(level.stepHints.folded, 5);
       return;
     }
+    // The fishing spot's prompt is about casting: not for a line that is out, nor once the monster has been hooked.
+    if (level.fishing && game.pike && game.pike.fights > 0) seen.add(level.fishing.solid);
+    if (game.fishing && game.fishing.phase !== 'off' && game.fishing.phase !== 'aim') return;
     const hint = game.groundId && !seen.has(game.groundId) ? level.hints?.[game.groundId] : undefined;
     if (hint && game.groundId) seen.add(game.groundId);
     if (safe && hint) screens.say(`Safe on the mossy bank. ${hint}`, 5);
