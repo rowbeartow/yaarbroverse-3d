@@ -429,7 +429,7 @@ export interface Forest {
    * Mist sheets, dust and light, moved a little each frame. Only the stretches
    * of forest near the hero (at `heroZ`) are drawn.
    */
-  update(time: number, heroZ: number): void;
+  update(time: number, heroZ: number, heroX?: number): void;
   setDetail(share: number): void;
   /** True when the surroundings draw the lake bed under the level's pools, so the pools leave out their own rock basins. */
   lakeBed?: boolean;

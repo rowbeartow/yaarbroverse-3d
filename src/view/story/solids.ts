@@ -25,7 +25,7 @@ const TAU = Math.PI * 2;
 /** How far down shapes go: out of sight in the valley's haze. */
 export const UNDER = -34;
 
-const solid = (geometry: BufferGeometry, material: Material, fine = false): Mesh => {
+export const solid = (geometry: BufferGeometry, material: Material, fine = false): Mesh => {
   const mesh = new Mesh(geometry, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -43,7 +43,7 @@ const FRINGE = { long: 4.4, drop: 0.74 };
  * the way out from it. Two layers: a long one against the side, and a short
  * bright one over it. Each leaves the edge going down.
  */
-const fringe = (leaves: Leaves, length: number, edge: (along: number) => { x: number; y: number; z: number; outX: number; outZ: number }, options: { long?: number; closed?: boolean; seed?: number } = {}): void => {
+export const fringe = (leaves: Leaves, length: number, edge: (along: number) => { x: number; y: number; z: number; outX: number; outZ: number }, options: { long?: number; closed?: boolean; seed?: number } = {}): void => {
   const seed = options.seed ?? 0;
   for (const layer of [
     { out: 0.05, drop: 1, repeat: 1, shift: 0, light: 0.72 },
@@ -124,12 +124,28 @@ const carpet = (s: Solid, outline: BankOutline, plants: Plants, random: () => nu
   }
 };
 
-const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () => number): Group => {
+export interface BankShape {
+  /** How far down its side goes. */
+  under: number;
+  /** How much its crag spreads and steps on the way down: 1 in the deep valley, less beside water a hero swims in. */
+  spread: number;
+  /** How far the moss hangs over its edge: 1 is full length. */
+  hang: number;
+  /** How far down the earth gives way to rock. Left out: as deep as the grove's. */
+  rock?: number;
+  /** The height of the water it stands in: nothing grows below it, and the rock is dark where it is wet. */
+  water?: number;
+}
+
+/** How dark rock is `over` metres above the water it stands in: wet just over the line and under it. */
+export const wetLine = (over: number): number => 1 - 0.5 * smooth(0.3, 0.08, over);
+
+export const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () => number, shape: BankShape = { under: UNDER, spread: 1, hang: 1 }): Group => {
   const group = new Group();
   const seed = bankSeed(s.x, s.z);
   const outline = bankOutline(s.halfX, s.halfZ, MOVE.footRadius, seed);
   const around = Math.max(44, Math.round(outline.length / (materials.simple ? 0.7 : 0.34)));
-  const height = s.top - UNDER;
+  const height = s.top - shape.under;
 
   // The top: flat, its picture laid in world metres, a little worn along the middle.
   group.add(
@@ -171,7 +187,7 @@ const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () =>
     const stepAt = depth * 0.3 + 3.4 * noise(wx * 0.2, wz * 0.2, 3.3);
     const ledge = (Math.floor(stepAt) + smooth(0.6, 0.95, stepAt - Math.floor(stepAt)) - 1.7) * 0.8 * smooth(2.4, 4.5, depth);
     const lumps = 0.34 * rough(wx * 0.62 + seed, y * 0.62, wz * 0.62) * smooth(0.3, 1.6, depth);
-    const out = tuck + buttress + ledge + lumps + 0.004 * depth * depth;
+    const out = tuck + (buttress + ledge + 0.004 * depth * depth) * shape.spread + lumps;
     x += edge.outX * out;
     z += edge.outZ * out;
     return { x, y, z, outX: edge.outX, outZ: edge.outZ, hollow: smooth(-0.9, 0.5, buttress + lumps * 1.6) };
@@ -191,10 +207,17 @@ const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () =>
           point.s = across * tiles;
           // The crag widens as it drops, so its picture is let out downward by as much: blocks grow, and never stretch.
           point.t = (tiles / 1.57) * Math.log(1 + (1.57 * depth) / outline.length);
-          point.blend = smooth(1.7, 3.6, depth + 1.1 * rough(at.x * 0.5 + seed, at.z * 0.5, 7));
+          point.blend =
+            shape.rock === undefined
+              ? smooth(1.7, 3.6, depth + 1.1 * rough(at.x * 0.5 + seed, at.z * 0.5, 7))
+              : smooth(shape.rock * 0.5, shape.rock, depth + 0.3 * rough(at.x * 0.5 + seed, at.z * 0.5, 7));
           const patches = smooth(0.52, 0.78, noise(at.x * 0.42 + seed, at.y * 0.3, at.z * 0.42));
           point.moss = Math.max(patches * 0.8, 0.9 * (1 - smooth(0.15, 0.7, depth)));
           point.light = (0.3 + 0.7 * smooth(0.1, 2.2, depth)) * (0.5 + 0.5 * at.hollow);
+          if (shape.water !== undefined) {
+            point.light = (0.62 + 0.38 * at.hollow) * wetLine(at.y - shape.water);
+            if (at.y < shape.water + 0.12) point.moss *= 0.3;
+          }
         },
         { closed: true },
       ),
@@ -202,7 +225,7 @@ const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () =>
     ),
   );
 
-  if (!materials.simple) {
+  if (!materials.simple && shape.water === undefined) {
     // Roots as thick as an arm, out from under the moss and down the earth.
     const rootCount = Math.round(outline.length / 1.7);
     const roots: BufferGeometry[] = [];
@@ -268,7 +291,7 @@ const bank = (s: Solid, materials: StoryMaterials, plants: Plants, random: () =>
         const edge = outline.at(along / outline.length);
         return { x: edge.x, y: s.top, z: edge.z, outX: edge.outX, outZ: edge.outZ };
       },
-      { seed },
+      { seed, long: shape.hang },
     );
     const moss = new Mesh(leaves.build(), materials.hanging);
     moss.receiveShadow = true;
@@ -306,10 +329,12 @@ interface LogOptions {
   thickness?: number;
   /** Plants on it are drawn with the level's; a piece that moves carries none. */
   plants?: Plants;
+  /** Driftwood: a log that has lain in a lake, silvered on top, with moss only here and there. */
+  drift?: boolean;
 }
 
 /** A log with its top at `s.top`, its middle at x = z = 0. */
-const log = (s: Solid, materials: StoryMaterials, random: () => number, options: LogOptions = {}): Group => {
+export const log = (s: Solid, materials: StoryMaterials, random: () => number, options: LogOptions = {}): Group => {
   const group = new Group();
   const thickness = options.thickness ?? s.top - s.bottom;
   const length = s.halfZ * 2 + (options.extend ?? 0);
@@ -341,12 +366,12 @@ const log = (s: Solid, materials: StoryMaterials, random: () => number, options:
       point.t = z / 2;
       const shoulder = smooth(0.4, 0.95, Math.abs(section.x) / s.halfX);
       const patch = smooth(0.3, 0.6, noise(z * 0.5 + seed, across * 2.5));
-      point.moss = smooth(-0.1, 0.3, section.up) * Math.min(1, 0.35 + shoulder * 0.7 + patch * 0.6);
+      point.moss = smooth(-0.1, 0.3, section.up) * (options.drift ? 0.9 * smooth(0.45, 0.7, patch * (0.4 + shoulder * 0.7)) : Math.min(1, 0.35 + shoulder * 0.7 + patch * 0.6));
       point.light = (0.4 + 0.6 * smooth(-1, 0.1, section.up)) * (section.up > 0.2 ? 1 : 0.42 + 0.58 * rope ** 0.6);
     },
     { closed: true, flip: true },
   );
-  group.add(solid(body, materials.bark));
+  group.add(solid(body, options.drift ? materials.drift : materials.bark));
 
   for (const end of [-1, 1]) {
     const cap = sheet(
@@ -366,6 +391,7 @@ const log = (s: Solid, materials: StoryMaterials, random: () => number, options:
     group.add(solid(cap, materials.rings));
   }
 
+  if (options.drift) return group;
   // Moss spilling down both sides, and lichen under it.
   const leaves = new Leaves();
   const lichen = new Leaves();
@@ -408,7 +434,7 @@ const log = (s: Solid, materials: StoryMaterials, random: () => number, options:
 };
 
 /** An upright trunk with rope bark, from `bottom` to `top`, its middle at x = z = 0. */
-const post = (materials: StoryMaterials, radiusTop: number, radiusBottom: number, bottom: number, top: number, seed: number, options: { moss?: number; lean?: number } = {}): BufferGeometry => {
+export const post = (materials: StoryMaterials, radiusTop: number, radiusBottom: number, bottom: number, top: number, seed: number, options: { moss?: number; lean?: number } = {}): BufferGeometry => {
   const height = top - bottom;
   const rope = ropeTrunk(seed, 1, Math.max(7, Math.round(radiusTop * 9)), 0.12);
   const middle = (radiusTop + radiusBottom) / 2;
@@ -574,11 +600,11 @@ const shelf = (s: Solid, materials: StoryMaterials, plants: Plants, random: () =
 };
 
 /** An old stump: rope bark, a pale cut top to aim a jump at, and moss round its rim. */
-const stump = (s: Solid, materials: StoryMaterials, random: () => number, plants?: Plants): Group => {
+export const stump = (s: Solid, materials: StoryMaterials, random: () => number, plants?: Plants, under = UNDER): Group => {
   const group = new Group();
   const seed = s.x * 1.7 + s.z * 0.31;
   const outline = (angle: number): number => s.halfX * (1.02 + 0.03 * Math.sin(angle * 3 + seed) + 0.018 * Math.sin(angle * 7 + seed * 1.9));
-  const height = s.top - UNDER;
+  const height = s.top - under;
   const ropes = Math.max(9, Math.round(s.halfX * 11));
   const rope = ropeTrunk(seed, 1, ropes, 0.1);
   const around = materials.simple ? 20 : 40;
@@ -730,7 +756,7 @@ const mushroom = (s: Solid, materials: StoryMaterials, plants: Plants, random: (
 // ---------- Pieces that move ----------
 
 /** A log balanced on a snag at its middle, its top at the holder's origin, where the rules tilt it. */
-const tippingLog = (s: Solid, materials: StoryMaterials, random: () => number): { shape: Group; view: MovingView } => {
+export const tippingLog = (s: Solid, materials: StoryMaterials, random: () => number): { shape: Group; view: MovingView } => {
   const shape = new Group();
   const holder = new Group();
   const body = log({ ...s, x: 0, z: 0, top: 0, bottom: s.bottom - s.top }, materials, random);
@@ -851,8 +877,14 @@ const windyBough = (s: Solid, materials: StoryMaterials, random: () => number): 
   return { shape, view };
 };
 
-/** Draws every solid of a level in the storybook look. Kinds that only the lake has are drawn by scenery.ts. */
-export const buildStorySolids = (level: Level, materials: StoryMaterials, first: Materials, plants: Plants, lakeKinds: (s: Solid) => Group | null): LevelSolids => {
+/** Draws what the grove's own shapes do not cover: a lake's kinds of solid, and pieces that sink. */
+export interface OtherKinds {
+  solid(s: Solid, random: () => number): Group | null;
+  sink?(s: Solid, random: () => number): { shape: Group; view: MovingView };
+}
+
+/** Draws every solid of a level in the storybook look. `others` is asked first, so surroundings can draw a kind their own way. */
+export const buildStorySolids = (level: Level, materials: StoryMaterials, first: Materials, plants: Plants, others: OtherKinds): LevelSolids => {
   const group = new Group();
   const mushrooms = new Map<string, MushroomView>();
   const moving: MovingView[] = [];
@@ -861,21 +893,25 @@ export const buildStorySolids = (level: Level, materials: StoryMaterials, first:
   for (const s of level.solids) {
     const shape = new Group();
     if (s.motion?.kind === 'float') shape.visible = false;
-    else if (s.motion && s.motion.kind !== 'sink') {
+    else if (s.motion?.kind === 'sink' && others.sink) {
+      const made = others.sink(s, random);
+      shape.add(made.shape);
+      moving.push(made.view);
+    } else if (s.motion && s.motion.kind !== 'sink') {
       const made = s.motion.kind === 'tip' ? tippingLog(s, materials, random) : s.motion.kind === 'crumble' ? mossPad(s, materials) : windyBough(s, materials, random);
       shape.add(made.shape);
       moving.push(made.view);
-    } else if (s.kind === 'mushroom') {
-      const made = mushroom(s, materials, plants, random);
-      shape.add(made.group);
-      mushrooms.set(s.id, made.view);
-    } else if (s.kind === 'bank') shape.add(bank(s, materials, plants, random));
-    else if (s.kind === 'stump') shape.add(stump(s, materials, random, plants));
-    else if (s.kind === 'shelf') shape.add(shelf(s, materials, plants, random));
-    else if (s.kind === 'bough') shape.add(s.id === level.route[level.route.length - 1] ? greatBough(s, materials, plants, random) : limb(s, materials, random, level));
-    else {
-      const other = lakeKinds(s);
+    } else {
+      const other = others.solid(s, random);
       if (other) shape.add(other);
+      else if (s.kind === 'mushroom') {
+        const made = mushroom(s, materials, plants, random);
+        shape.add(made.group);
+        mushrooms.set(s.id, made.view);
+      } else if (s.kind === 'bank') shape.add(bank(s, materials, plants, random));
+      else if (s.kind === 'stump') shape.add(stump(s, materials, random, plants));
+      else if (s.kind === 'shelf') shape.add(shelf(s, materials, plants, random));
+      else if (s.kind === 'bough') shape.add(s.id === level.route[level.route.length - 1] ? greatBough(s, materials, plants, random) : limb(s, materials, random, level));
       else shape.add(lyingLog(s, materials, plants, random, level));
     }
     group.add(shape);

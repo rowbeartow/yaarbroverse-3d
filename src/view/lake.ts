@@ -65,7 +65,7 @@ export const LAKE_LOOK = {
 } as const;
 
 /** The water a level's pools make together, seen from above. */
-const waterBounds = (level: Level): { minX: number; maxX: number; minZ: number; maxZ: number; surface: number; floor: number } => {
+export const waterBounds = (level: Level): { minX: number; maxX: number; minZ: number; maxZ: number; surface: number; floor: number } => {
   const pools = level.water ?? [];
   if (!pools.length) return { minX: -18, maxX: 18, minZ: -200, maxZ: -10, surface: 0, floor: -4 };
   return {
@@ -139,6 +139,30 @@ const mountains = (): Mesh => {
   // After the sky, before everything else: the far range first, then the nearer one over it.
   mesh.renderOrder = -9;
   return mesh;
+};
+
+/**
+ * Where no tree may stand: within `clearOfView` of a line from the camera to
+ * any place on the route. `spare` asks about another distance.
+ */
+export const linesOfSight = (level: Level): ((x: number, z: number, spare?: number) => boolean) => {
+  const sights: Array<{ ax: number; az: number; bx: number; bz: number }> = [];
+  for (const id of level.route) {
+    const s = level.solids.find((solid) => solid.id === id);
+    if (!s) continue;
+    const view = cameraFor(level, id);
+    const ahead = forwardOf(view.facing);
+    // The camera sits about 12 m behind the hero, times the section's pull; allow for a swim's width either side.
+    const back = 14 * view.pull;
+    sights.push({ ax: s.x, az: s.z, bx: s.x - ahead.x * back, bz: s.z - ahead.z * back });
+  }
+  return (x, z, spare = LAKE_LOOK.clearOfView) =>
+    sights.some(({ ax, az, bx, bz }) => {
+      const lx = bx - ax;
+      const lz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * lx + (z - az) * lz) / (lx * lx + lz * lz || 1)));
+      return Math.hypot(x - ax - lx * t, z - az - lz * t) < spare;
+    });
 };
 
 export const buildLake = (level: Level, materials: Materials, decor: Decor, random: () => number): Forest => {
@@ -276,23 +300,7 @@ export const buildLake = (level: Level, materials: Materials, decor: Decor, rand
   }
 
   // ---------- Where no pine may stand: between the camera and the route ----------
-  const sights: Array<{ ax: number; az: number; bx: number; bz: number }> = [];
-  for (const id of level.route) {
-    const s = level.solids.find((solid) => solid.id === id);
-    if (!s) continue;
-    const view = cameraFor(level, id);
-    const ahead = forwardOf(view.facing);
-    // The camera sits about 12 m behind the hero, times the section's pull; allow for a swim's width either side.
-    const back = 14 * view.pull;
-    sights.push({ ax: s.x, az: s.z, bx: s.x - ahead.x * back, bz: s.z - ahead.z * back });
-  }
-  const inView = (x: number, z: number): boolean =>
-    sights.some(({ ax, az, bx, bz }) => {
-      const lx = bx - ax;
-      const lz = bz - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * lx + (z - az) * lz) / (lx * lx + lz * lz || 1)));
-      return Math.hypot(x - ax - lx * t, z - az - lz * t) < LAKE_LOOK.clearOfView;
-    });
+  const inView = linesOfSight(level);
 
   // Rocks and reeds along the waterline, and reeds round the edges of the low banks out in the lake.
   const waterline = (x: number, z: number, step: (dx: number, dz: number) => void): void => {

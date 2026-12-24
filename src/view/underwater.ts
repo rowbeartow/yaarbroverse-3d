@@ -194,8 +194,13 @@ export class UnderwaterView {
   private readonly bubbleHome: Float32Array;
   private readonly materials: Material[] = [];
 
-  constructor(private readonly waters: readonly Water[], simple: boolean) {
+  /** `tints` are the water's own colour and the sky's seen through the surface, where the surroundings have theirs. */
+  constructor(private readonly waters: readonly Water[], simple: boolean, tints: { deep: Color; window: Color; shafts: Color } | null = null) {
     this.ceilingLook = ceilingMaterial();
+    if (tints) {
+      (this.ceilingLook.uniforms.uDeep.value as Color).copy(tints.deep);
+      (this.ceilingLook.uniforms.uWindow.value as Color).copy(tints.window);
+    }
     this.materials.push(this.ceilingLook);
     // Wide enough that its edge is always lost in the murk.
     this.ceiling = new Mesh(new PlaneGeometry(600, 600), this.ceilingLook);
@@ -205,6 +210,7 @@ export class UnderwaterView {
     this.group.add(this.ceiling);
 
     this.shaftLook = new MeshBasicMaterial({ map: shaftPicture(), color: 0xc6f1e4, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false });
+    if (tints) this.shaftLook.color.copy(tints.shafts);
     this.materials.push(this.shaftLook);
     const across = simple ? 3 : UNDERWATER_LOOK.shaftsAcross;
     // One draw for all of them.

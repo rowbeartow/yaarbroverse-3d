@@ -50,7 +50,7 @@ export const waveAt = (x: number, z: number, time: number): number => {
   return y;
 };
 
-const wavesGlsl = (): string =>
+export const wavesGlsl = (): string =>
   WAVES.map((w) => {
     const size = Math.hypot(w.x, w.z);
     const k = ((Math.PI * 2) / w.length).toFixed(4);
@@ -188,8 +188,11 @@ export class WaterView {
   private readonly materials: Material[] = [];
   private readonly scratch = { m: new Matrix4(), q: new Quaternion(), p: new Vector3(), s: new Vector3() };
 
-  /** `basins` false leaves out each pool's rock floor and sides, for surroundings that draw a lake bed of their own. */
-  constructor(waters: readonly Water[], materials: Materials, private readonly simple: boolean, basins = true) {
+  /**
+   * `basins` false leaves out each pool's rock floor and sides, for surroundings that draw a lake bed of their own,
+   * and `sheets` false leaves out the surface, for surroundings that draw their own water.
+   */
+  constructor(waters: readonly Water[], materials: Materials, private readonly simple: boolean, basins = true, sheets = true) {
     const surfaceLook = surfaceMaterial(simple);
     this.materials.push(surfaceLook);
     for (const water of waters) {
@@ -203,7 +206,7 @@ export class WaterView {
       surface.position.set(middle.x, water.surface, middle.z);
       surface.renderOrder = 2;
       surface.name = `water:${water.id}`;
-      this.group.add(surface);
+      if (sheets) this.group.add(surface);
       // The basin: a floor and four sides of rock, holding the water in.
       if (basins) {
         const rock = basinMaterial(materials.rock, water.surface);

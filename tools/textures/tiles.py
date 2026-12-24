@@ -298,7 +298,94 @@ def floor(size):
     return shaded(color, shade, deep=(0.3, 0.32, 0.36), curve=1.15), normal
 
 
-ALL = {'grove_bark': bark, 'grove_moss': moss, 'grove_roots': roots, 'grove_rock': rock, 'grove_floor': floor}
+# ---------- Weathered boards ----------
+
+
+def wood(size):
+    """One stretch of old board, its grain running up the picture. Boards are cut from it by the game."""
+    r = np.random.default_rng(88)
+    y, x = np.mgrid[0:size, 0:size] / size
+    # The grain wanders, and goes round a few knots.
+    drift = (value_noise(size, 3, 1, 3) - 0.5) * 0.05
+    push, knots = np.zeros((size, size)), np.zeros((size, size))
+    for _ in range(9):
+        cx, cy, wide = r.random(), r.random(), 0.008 + 0.012 * r.random()
+        dx, dy = (x - cx + 0.5) % 1 - 0.5, (y - cy + 0.5) % 1 - 0.5
+        away = np.sqrt((dx / wide) ** 2 + (dy / (wide * 2.6)) ** 2)
+        push += np.sign(dx) * wide * 1.5 * np.exp(-((away / 2.6) ** 2)) * np.minimum(np.abs(dx) / wide, 1)
+        knots = np.maximum(knots, np.exp(-((away / 1.0) ** 2)))
+    at = x + drift - push
+
+    def lines(count, seed):
+        table = np.random.default_rng(seed).random(count)
+        u = (at % 1) * count
+        i, f = np.floor(u).astype(int), u - np.floor(u)
+        f = f * f * (3 - 2 * f)
+        return table[i % count] * (1 - f) + table[(i + 1) % count] * f
+
+    grain = 0.5 * lines(46, 2) + 0.32 * lines(120, 3) + 0.18 * lines(300, 4)
+    along = blur_along(value_noise(size, 60, 5, 3), size / 14)
+    along = (along - along.mean()) / along.std()
+    # Cracks: thin dark lines along the grain, each open for part of its length.
+    crack = np.zeros((size, size))
+    for k in range(16):
+        off = np.abs((at - (k + 0.7 * r.random()) / 16 + 0.5) % 1 - 0.5)
+        middle, long = r.random(), 0.1 + 0.22 * r.random()
+        wide = 0.0012 + 0.0034 * np.clip(1 - np.abs((y - middle + 0.5) % 1 - 0.5) / long, 0, 1)
+        crack = np.maximum(crack, step(1.0, 0.35, off / wide) * step(long, long * 0.7, np.abs((y - middle + 0.5) % 1 - 0.5)))
+    old = value_noise(size, 5, 12, 4)[..., None]
+    color = mix(mix(srgb('#6d5640'), srgb('#c2a47c'), grain[..., None]), mix(srgb('#6f6f6c'), srgb('#bdb6a6'), grain[..., None]), 0.25 + 0.5 * step(0.35, 0.65, old))
+    color = color * (1 + 0.07 * along[..., None])
+    color = mix(color, srgb('#4a3121'), (knots * 0.8)[..., None])
+    color = mix(color, srgb('#22180f'), (crack * 0.85)[..., None])
+    return color, slopes(grain * 0.9 - crack * 1.6 - knots * 0.4, 1.9)
+
+
+# ---------- A lake's bed ----------
+
+
+def pebbles(size):
+    """Pale sand with soft ripples, and pebbles washed into drifts on it. Rounded stones only, laid one by one."""
+    r = np.random.default_rng(417)
+    y, x = np.mgrid[0:size, 0:size] / size
+    drift = value_noise(size, 4, 3, 3)
+    bend = value_noise(size, 3, 8, 2)
+    # Ripples left by waves, fading in and out. Whole ones to the tile, so it joins up.
+    ripple = 0.5 + 0.5 * np.sin(TAU * (9 * y + 2 * x + 1.1 * bend))
+    ripple = ripple**1.6 * step(0.65, 0.4, drift)
+    grain = r.random((size, size))
+    height = 0.010 * ripple + 0.0016 * blur(grain, 1.1) * 3
+    color = mix(srgb('#a98f68'), srgb('#e6d3a8'), np.clip(0.25 + 0.55 * ripple + 0.5 * (value_noise(size, 30, 5, 3) - 0.5) + 0.25 * (grain - 0.5), 0, 1)[..., None])
+    shade = np.ones((size, size))
+    tones = [srgb(c) for c in ('#8d8f92', '#b9ab95', '#6e6a66', '#c9bfae', '#9a7a62', '#7f8a8c', '#d8cdb8', '#9a705a')]
+    # Big ones first, so little ones lie against and over them.
+    sizes = np.sort(0.006 + 0.030 * r.random(1500) ** 3.2)[::-1]
+    for radius in sizes:
+        cx, cy = r.random(2)
+        if drift[int(cy * size) % size, int(cx * size) % size] < 0.42 + 0.2 * r.random():
+            continue
+        a, squash = r.random() * TAU, 0.62 + 0.35 * r.random()
+        reach = int(radius * size * 1.6) + 2
+        rows = (np.arange(-reach, reach + 1) + int(cy * size)) % size
+        cols = (np.arange(-reach, reach + 1) + int(cx * size)) % size
+        v, u = np.meshgrid(np.arange(-reach, reach + 1) / size, np.arange(-reach, reach + 1) / size, indexing='ij')
+        p, q = (u * np.cos(a) + v * np.sin(a)) / radius, (-u * np.sin(a) + v * np.cos(a)) / (radius * squash)
+        away = (np.abs(p) ** 2.3 + np.abs(q) ** 2.3) ** (1 / 2.3)
+        on = step(1.0, 0.94, away)
+        at = np.ix_(rows, cols)
+        # The dark it lays on the sand round it.
+        shade[at] *= 1 - 0.6 * step(1.45, 0.95, away) * (1 - on)
+        dome = 0.55 * radius * np.sqrt(np.clip(1 - away**2.4, 0, 1))
+        base = np.median(height[at])
+        height[at] = height[at] * (1 - on) + (base + dome) * on
+        tone = tones[r.integers(0, len(tones))] * (0.8 + 0.35 * r.random())
+        band = 0.92 + 0.12 * np.sin((p * np.cos(1.1) + q * np.sin(1.1)) * (3 + 5 * r.random()) + r.random() * 6)
+        color[at] = mix(color[at], np.clip(tone * band[..., None], 0, 1), on[..., None])
+        shade[at] = shade[at] * (1 - on) + on * (0.62 + 0.38 * np.sqrt(np.clip(1 - away**2.4, 0, 1)))
+    return shaded(color, shade, deep=(0.30, 0.32, 0.36), curve=1.0), slopes(height * size, 0.55)
+
+
+ALL = {'lake_bed': pebbles, 'lake_wood': wood, 'grove_bark': bark, 'grove_moss': moss, 'grove_roots': roots, 'grove_rock': rock, 'grove_floor': floor}
 
 if __name__ == '__main__':
     folder = sys.argv[1]

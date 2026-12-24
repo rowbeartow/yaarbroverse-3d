@@ -67,17 +67,23 @@ import { UNDERWATER_FOG, WaterView, insideSolid, sightBlocked, underwaterCeiling
 import { MIST_FAR, MIST_NEAR, inDetail, inView } from './route';
 import { TIERS, TierChooser, frameRateGoal, isTierName, startingTier, type Tier, type TierName } from './quality';
 import { MIST_BOTTOM, MIST_TOP, animateMushroom, blobShadow, buildSolids, lakeKind, placeMoving, type LevelSolids } from './scenery';
-import { STORY_SUN, installAir, setAir } from './story/air';
+import { GROVE_AIR, LAKE_AIR, installAir, setAir, setUnder, type AirLook } from './story/air';
 import { STORY_SUNLIGHT, buildStoryForest } from './story/forest';
+import { LAKE_SUNLIGHT, buildStoryLake, type StoryLake } from './story/lake';
+import { lakeSolid, ropeSnag, sinkingPiece } from './story/lake-solids';
+import { MIRROR } from './story/lake-water';
+import { LilyBeds } from './story/lilies';
 import { FEET, StoryMaterials } from './story/materials';
 import { Plants } from './story/plants';
 import { StoryPost } from './story/post';
 import { RIM, rimLit } from './story/rim';
-import { storyLight } from './story/sky';
+import { storyLight, type SkyName } from './story/sky';
 import { buildStorySolids } from './story/solids';
 
 /** Where the camera sits relative to the hero: behind, above, looking ahead and down. */
 const CAMERA = { back: 12, up: 8, lookAhead: 4.5, lookUp: 1, fieldOfView: 50 };
+/** How much higher the camera looks on the storybook lake, in metres at the place it looks at. */
+const STORY_LOOK_UP = 1.5;
 /** A hero in the air reaches out for a rope whose end is this near its grip (metres). */
 const ROPE_REACH_SHOWN = 2.8;
 
@@ -138,16 +144,21 @@ const SURROUNDINGS: Record<SceneryName, typeof buildForest> = {
   lake: buildLake,
 };
 
-/** Surroundings drawn in the storybook look (src/view/story/). The rest keep the first look until their turn. */
-const STORY: ReadonlySet<SceneryName> = new Set(['forest']);
+/** The storybook look (src/view/story/) of each kind of surroundings: its air, its sunlight, and the sky that lights it. */
+const STORY: Record<SceneryName, { air: AirLook; sunlight: { color: number; strength: number }; sky: SkyName }> = {
+  forest: { air: GROVE_AIR, sunlight: STORY_SUNLIGHT, sky: 'grove' },
+  lake: { air: LAKE_AIR, sunlight: LAKE_SUNLIGHT, sky: 'lake' },
+};
 
 interface LevelView extends LevelSolids {
   root: Group;
   forest: Forest;
   /** Small growing things, drawn a stretch at a time. */
-  scatter: { show(heroZ: number): void; setDetail(share: number): void };
+  scatter: { show(heroZ: number, heroX?: number): void; setDetail(share: number): void };
   /** Frees what the storybook surroundings made for themselves, in a level drawn that way. */
   release: (() => void) | null;
+  /** The storybook lake, which draws what its water mirrors before each frame. */
+  lake: StoryLake | null;
   /** The level's pools, if it has any. */
   water: WaterView | null;
   /** The level's ropes, if it has any. */
@@ -159,7 +170,7 @@ interface LevelView extends LevelSolids {
   /** Huckleberries and hidden leaves, if the level has any. */
   pickups: PickupsView | null;
   /** Beds of weed on the level's pools, if it has any. */
-  weeds: WeedBeds | null;
+  weeds: WeedBeds | LilyBeds | null;
   /** The level's fishing spot drawn, if it has one. */
   fishing: FishingView | null;
   /** The level's monster pike drawn, if it has one. */
@@ -167,6 +178,9 @@ interface LevelView extends LevelSolids {
   /** The level's rescue drawn (Walblum), if it has one. */
   rescue: RescueView | null;
 }
+
+/** The storybook lake's own colours under the water: the water, the sky seen through its surface, and the shafts of light. */
+const STORY_WATER = { deep: new Color(0x1c6f86), window: new Color(0xe8fff4), shafts: new Color(0xffe9c2) };
 
 /**
  * Underwater: the camera moves in behind the swimmer and looks where they
@@ -188,7 +202,7 @@ export class GroveView {
   private readonly automatic: boolean;
   /** The storybook look's surfaces, light and picture finishing, made the first time a level needs them. */
   private storyMaterials: StoryMaterials | null = null;
-  private storyEnvironment: Texture | null = null;
+  private readonly storyLights = new Map<SkyName, Texture>();
   private post: StoryPost | null = null;
   private sunFrom = FIRST_SUN;
   private composer: EffectComposer | null = null;
@@ -325,6 +339,9 @@ export class GroveView {
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.05;
     this.sun.shadow.radius = 2.5;
+    // The sun lights what a lake mirrors too.
+    this.sun.layers.enable(MIRROR);
+    this.fill.layers.enable(MIRROR);
     this.scene.add(this.sun, this.sun.target, this.fill, this.shadow);
     this.applyTier();
   }
@@ -376,11 +393,22 @@ export class GroveView {
     let solids: LevelSolids;
     let forest: Forest;
     let release: LevelView['release'] = null;
+    let lake: StoryLake | null = null;
     if (this.storybook(scenery)) {
       const materials = this.story();
-      const plants = new Plants();
-      solids = buildStorySolids(level, materials, this.materials, plants, (s) => lakeKind(s, this.materials, level));
-      const surroundings = buildStoryForest(level, materials, plants, this.renderer);
+      const onLake = scenery === 'lake';
+      const plants = new Plants(onLake ? 24 : null);
+      solids = buildStorySolids(
+        level,
+        materials,
+        this.materials,
+        plants,
+        onLake
+          ? { solid: (s, random) => lakeSolid(s, materials, level, plants, random), sink: (s, random) => sinkingPiece(s, materials, random, level) }
+          : { solid: (s) => lakeKind(s, this.materials, level) },
+      );
+      const surroundings = onLake ? (lake = buildStoryLake(level, materials, plants, this.renderer)) : buildStoryForest(level, materials, plants, this.renderer);
+      if (lake) for (const piece of solids.pieces) piece.shape.traverse((part) => part.layers.enable(MIRROR));
       forest = surroundings;
       release = () => surroundings.dispose();
       plants.build(materials);
@@ -400,11 +428,11 @@ export class GroveView {
     haze.far = this.mist.far;
     const root = new Group();
     root.add(solids.group, forest.group, small);
-    const water = level.water?.length ? new WaterView(level.water, this.materials, this.tier.simple, !forest.lakeBed) : null;
+    const water = level.water?.length ? new WaterView(level.water, this.materials, this.tier.simple, !forest.lakeBed, !lake) : null;
     if (water) root.add(water.group);
-    const under = level.water?.length ? new UnderwaterView(level.water, this.tier.simple) : null;
+    const under = level.water?.length ? new UnderwaterView(level.water, this.tier.simple, lake ? STORY_WATER : null) : null;
     if (under) root.add(under.group);
-    const ropes = level.ropes?.length ? new RopesView(level, this.materials) : null;
+    const ropes = level.ropes?.length ? new RopesView(level, this.materials, lake ? (rope, base) => ropeSnag(rope, base, this.story()) : undefined) : null;
     this.hanger.reset();
     if (ropes) root.add(ropes.group);
     const stoneModel = level.solids.some((s) => s.motion?.kind === 'float') ? this.assets.models.get(ENEMY_MODELS.crocodile.file) : undefined;
@@ -418,7 +446,7 @@ export class GroveView {
     const pickups = level.pickups?.length ? new PickupsView(level.pickups, this.materials) : null;
     if (pickups) root.add(pickups.group);
     this.levelView?.weeds?.dispose();
-    const weeds = level.water?.some((pool) => pool.weeds?.length) ? new WeedBeds(level.water) : null;
+    const weeds = level.water?.some((pool) => pool.weeds?.length) ? (lake ? new LilyBeds(level.water) : new WeedBeds(level.water)) : null;
     if (weeds) root.add(weeds.group);
     this.levelView?.fishing?.dispose();
     let fishing: FishingView | null = null;
@@ -447,7 +475,7 @@ export class GroveView {
       root.add(rescue.group);
     }
     this.fishingEvents = [];
-    this.levelView = { ...solids, root, forest, scatter, release, water, ropes, stones, under, pickups, weeds, fishing, pike, rescue };
+    this.levelView = { ...solids, root, forest, scatter, release, lake, water, ropes, stones, under, pickups, weeds, fishing, pike, rescue };
     this.swimEvents = [];
     this.under = 0;
     this.routeStood = null;
@@ -456,6 +484,7 @@ export class GroveView {
     this.hero = buildHero(heroName, this.assets, this.tier.simple);
     this.scene.add(root, this.hero.root);
     for (const character of [this.hero.root, ...this.enemies.map((enemy) => enemy.root), ...(this.boss ? [this.boss.root] : [])]) rimLit(character);
+    if (lake) this.hero.root.traverse((part) => part.layers.enable(MIRROR));
     this.lowestGround = Math.min(...level.solids.map((s) => s.top));
     this.follow = { ...level.spawn };
     this.sinceGoal = -1;
@@ -751,14 +780,19 @@ export class GroveView {
     this.aimSun();
     FEET.value.set(x, y, z);
     // Only the stretch of the grove near the camera is drawn: the mist hides the rest.
-    levelView.forest.update(WIND.time.value, this.follow.z);
-    levelView.scatter.show(this.follow.z);
+    levelView.forest.update(WIND.time.value, this.follow.z, this.follow.x);
+    levelView.scatter.show(this.follow.z, this.follow.x);
     for (const piece of levelView.pieces) {
       piece.shape.visible = inView(piece.near, piece.far, this.follow.z);
       const close = inDetail(piece.near, this.follow.z);
       for (const part of piece.fine) part.visible = close;
     }
     levelView.forest.sky.position.copy(this.camera.position);
+    if (levelView.lake) {
+      // The water mirrors a picture half as fine as the screen's.
+      const ratio = this.renderer.getPixelRatio() * 0.5;
+      levelView.lake.reflect(this.renderer, this.scene, this.camera, Math.max(2, Math.floor(this.size.width * ratio)), Math.max(2, Math.floor(this.size.height * ratio)));
+    }
 
     if (this.post) this.post.render(this.scene, this.camera, STORY_EXPOSURE);
     else if (this.composer) this.composer.render();
@@ -834,7 +868,10 @@ export class GroveView {
     const ahead = forwardOf(this.yaw);
     const behind = CAMERA.back * back * this.pull;
     this.camera.position.set(x * lean.camera - ahead.x * behind, y + CAMERA.up * up * this.pull, z - ahead.z * behind);
-    this.camera.lookAt(x * lean.look + ahead.x * CAMERA.lookAhead, y + CAMERA.lookUp, z + ahead.z * CAMERA.lookAhead);
+    // The storybook lake is looked at a little higher, so the mountains across the water show; not where the camera
+    // pulls back over a swim toward it, which needs the water in front of the hero in view.
+    const raised = this.levelView?.lake ? STORY_LOOK_UP * Math.max(0, 1 - (this.pull - 1) * 4) * (1 - this.fight) : 0;
+    this.camera.lookAt(x * lean.look + ahead.x * CAMERA.lookAhead, y + CAMERA.lookUp + raised, z + ahead.z * CAMERA.lookAhead);
   }
 
   /**
@@ -933,6 +970,7 @@ export class GroveView {
     fog.color.copy(this.fogAbove).lerp(this.fogBelow, below);
     fog.near = this.mist.near + (UNDERWATER.fogNear - this.mist.near) * below;
     fog.far = this.mist.far + (UNDERWATER.fogFar - this.mist.far) * below;
+    setUnder(below);
     this.levelView?.under?.update(p, below, fog.near, fog.far, WIND.time.value);
   }
 
@@ -958,7 +996,7 @@ export class GroveView {
 
   /** Whether these surroundings are drawn in the storybook look. */
   private storybook(scenery: SceneryName = this.scenery): boolean {
-    return STORY.has(scenery) && !this.firstLook;
+    return scenery in STORY && !this.firstLook;
   }
 
   /** For a preview page: the same place in the first look (true) or the storybook look, changed on the spot. */
@@ -995,8 +1033,9 @@ export class GroveView {
   /** Sets the sun, the air and the light for the surroundings about to be shown. */
   private chooseLook(scenery: SceneryName): void {
     const story = this.storybook(scenery);
-    setAir(story, this.tier.simple);
-    this.sunFrom = story ? STORY_SUN : FIRST_SUN;
+    const look = STORY[scenery];
+    setAir(story ? look.air : null, this.tier.simple);
+    this.sunFrom = story ? look.air.light : FIRST_SUN;
     RIM.uniforms.uRim.value = story ? 0.9 : 0;
     RIM.uniforms.uRimFill.value = story ? 0.16 : 0;
     this.applyLight();
@@ -1008,10 +1047,11 @@ export class GroveView {
     const { tier } = this;
     const story = this.storybook();
     this.fill.intensity = tier.simple ? 2.1 : 0;
-    this.sun.color.setHex(story ? STORY_SUNLIGHT.color : 0xffe6bd);
-    this.sun.intensity = (story ? STORY_SUNLIGHT.strength : 3.1) * (tier.simple ? 0.74 : 1);
-    if (story && !tier.simple) this.storyEnvironment ??= storyLight(this.renderer);
-    this.scene.environment = tier.simple ? null : story ? this.storyEnvironment : this.assets.environment();
+    const { sunlight, sky } = STORY[this.scenery];
+    this.sun.color.setHex(story ? sunlight.color : 0xffe6bd);
+    this.sun.intensity = (story ? sunlight.strength : 3.1) * (tier.simple ? 0.74 : 1);
+    if (story && !tier.simple && !this.storyLights.has(sky)) this.storyLights.set(sky, storyLight(this.renderer, sky));
+    this.scene.environment = tier.simple ? null : story ? (this.storyLights.get(sky) ?? null) : this.assets.environment();
     this.scene.environmentIntensity = story ? 1 : 0.85;
   }
 
