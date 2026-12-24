@@ -1038,6 +1038,10 @@ export interface LevelSolids {
   leaf: LeafView;
 }
 
+/** The kinds only a lake (or the sandbox's pool) has, for a level whose other solids are drawn in the storybook look. */
+export const lakeKind = (s: Solid, materials: Materials, level: Level): Group | null =>
+  s.kind === 'arch' ? arch(s, materials, level) : s.kind === 'boulder' ? boulder(s, materials, level) : s.kind === 'crag' ? crag(s, materials, level) : s.kind === 'deck' ? deck(s, materials, level) : null;
+
 export const buildSolids = (level: Level, materials: Materials, decor: Decor, random: () => number): LevelSolids => {
   const group = new Group();
   const mushrooms = new Map<string, MushroomView>();

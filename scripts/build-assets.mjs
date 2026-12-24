@@ -42,6 +42,11 @@ const textureSet = (name, { size = 1024, normal = 'nor_gl', data = 'arm' } = {})
 };
 for (const folder of existsSync(join(SOURCE, 'textures')) ? readdirSync(join(SOURCE, 'textures')).sort() : []) {
   if (!statSync(join(SOURCE, 'textures', folder)).isDirectory()) continue;
+  // A sheet of leaves and flowers cut out of the air: one picture with see-through gaps, kept large.
+  if (existsSync(join(SOURCE, 'textures', folder, `${folder}.png`))) {
+    TEXTURES.push({ from: `textures/${folder}/${folder}.png`, to: `textures/${folder}.ktx2`, kind: 'color', size: 2048 });
+    continue;
+  }
   const has = (suffix) => existsSync(join(SOURCE, 'textures', folder, `${folder}_${suffix}_1k.jpg`));
   textureSet(folder, { normal: has('nor_gl') ? 'nor_gl' : null, data: has('arm') ? 'arm' : has('rough') ? 'rough' : null });
 }
