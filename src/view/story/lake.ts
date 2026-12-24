@@ -314,12 +314,22 @@ export const buildStoryLake = (level: Level, materials: StoryMaterials, plants: 
       edgeRock(x, z, size);
     }
   }
+  /** Whether a spot lies near the way a hero goes, from one place on the route to the next. */
+  const steps = level.route.map((id) => level.solids.find((s) => s.id === id)).filter((s): s is Solid => s !== undefined);
+  const onTheWay = (x: number, z: number, spare: number): boolean =>
+    steps.some((to, i) => {
+      const from = steps[i - 1];
+      if (!from) return false;
+      const [lx, lz] = [to.x - from.x, to.z - from.z];
+      const t = Math.max(0, Math.min(1, ((x - from.x) * lx + (z - from.z) * lz) / (lx * lx + lz * lz || 1)));
+      return Math.hypot(x - from.x - lx * t, z - from.z - lz * t) < spare;
+    });
   // Cattails in the shallows: in the coves by the shores, and round the low banks out in the lake.
   const stand = (x: number, z: number, count: number, reach: number): void => {
     for (let k = 0; k < count; k += 1) {
       const px = x + (random() + random() - 1) * reach;
       const pz = z + (random() + random() - 1) * reach;
-      if (!clearOfSolids(px, pz, 0.35) || hidesView(px, pz, 2.2) || landAt(px, pz) > 0.3) continue;
+      if (!clearOfSolids(px, pz, 0.35) || hidesView(px, pz, 2.2) || onTheWay(px, pz, 2.6) || landAt(px, pz) > 0.3) continue;
       plants.put('cattail', px, surface - 0.35, pz, 0.85 + random() * 0.5, random() * TAU, random() < 0.4 ? 0xfff2c4 : 0xffffff);
     }
   };
@@ -340,6 +350,14 @@ export const buildStoryLake = (level: Level, materials: StoryMaterials, plants: 
   // ---------- Under the water ----------
   const bed = new Group();
   bed.name = 'lake-bed';
+  // Bare sand where the fish are, so they show against it from the jetty.
+  const fished = level.fishing;
+  const amongFish = (x: number, z: number): boolean => {
+    if (!fished) return false;
+    const out = (x - fished.x) * fished.ahead.x + (z - fished.z) * fished.ahead.z;
+    const side = Math.abs((x - fished.x) * fished.ahead.z - (z - fished.z) * fished.ahead.x);
+    return out > 0 && out < fished.far + 1 && side < fished.halfWidth + 1.5;
+  };
   const spots = (rate: number): Array<{ x: number; z: number }> => {
     const found: Array<{ x: number; z: number }> = [];
     for (const p of pools) {
@@ -347,7 +365,7 @@ export const buildStoryLake = (level: Level, materials: StoryMaterials, plants: 
       for (let i = 0; i < count; i += 1) {
         const x = p.minX + 0.5 + random() * (p.maxX - p.minX - 1);
         const z = p.minZ + 0.5 + random() * (p.maxZ - p.minZ - 1);
-        if (clearOfSolids(x, z, 1.4) && landAt(x, z) < -2) found.push({ x, z });
+        if (clearOfSolids(x, z, 1.4) && landAt(x, z) < -2 && !amongFish(x, z)) found.push({ x, z });
       }
     }
     return found;

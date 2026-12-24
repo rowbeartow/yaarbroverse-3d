@@ -209,7 +209,8 @@ void main() {
 	vec2 g = vec2( 0.0 );
 	${wavesGlsl()}
 	float near = 1.0 - smoothstep( 18.0, 60.0, length( position.xz ) );
-	world.y += h * near;
+	// Its crests come no higher than the still surface, so the shadows of fish, drawn just over that, are never cut by a wave.
+	world.y += ( h - 0.069 ) * near;
 	vAt = world.xyz;
 	vWave = g * near;
 	gl_Position = projectionMatrix * viewMatrix * world;
@@ -257,10 +258,10 @@ void main() {
 	body += vec3( 0.10, 0.42, 0.40 ) * net * 0.42;
 
 	// How much of what is under it shows: less with depth, less with distance.
-	float cloudy = 1.0 - exp( - deep / max( view.y, 0.22 ) * 0.46 );
+	float cloudy = 1.0 - exp( - deep / max( view.y, 0.22 ) * 0.4 );
 	// Past the end of the bed there is nothing under the water to see.
 	cloudy = mix( 1.0, cloudy, inside );
-	cloudy = min( cloudy, mix( 0.68, 1.0, smoothstep( 14.0, 58.0, away ) ) );
+	cloudy = min( cloudy, mix( 0.56, 1.0, smoothstep( 22.0, 66.0, away ) ) );
 
 	vec3 back = reflect( - view, normalize( vec3( - slope.x * 0.7, 1.0, - slope.y * 0.7 ) ) );
 	back.y = abs( back.y );
