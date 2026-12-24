@@ -6,14 +6,23 @@ Last updated: 2026-12-24. Rewritten on 2026-12-04 after two rounds of the owner'
 
 The owner asked for a graphics overhaul (`docs/decisions.md`, 2026-12-23). The whole Bouncing Grove is in the new look: he played it, said "Looks great", and measured 60 frames a second on Hard on his Mac. It went live on 2026-12-23 (pull request 111). Cocolalla Lake is drawn in it too, above and below the water. On 2026-12-24 he played it on its preview page, said the frame rate stayed consistent and that the look of it is great, and asked for it to be published (pull request 112).
 
-**Next: gameplay.** He also said that parts of the gameplay are off. He has not yet said which; he has been asked. Do not guess at them.
+**Next: gameplay.** He also said that parts of the gameplay are off, and which (`docs/decisions.md`, "The owner's play of the lake, and what it changes"). See the next section.
 
 - **Where it is**: `src/view/story/`. `STORY` in `src/view/grove-view.ts` gives each kind of surroundings its air, sunlight and sky. The looks before are still in the code, for the pages' switch (`setFirstLook`); now that both levels have the new look, take out what nothing uses.
-- **The lake's part of it**: `lake.ts` (shores, island, firs, bed, booms), `lake-water.ts` (the surface and what it mirrors), `lake-solids.ts` (boulders, crags, the cave mouth, the pier, driftwood, rope snags), `mountains.ts`, `firs.ts`, `lilies.ts`, and `LAKE_AIR` and the light under water in `air.ts`.
+- **The lake's part of it**: `lake.ts` (shores, island, firs, bed), `reef.ts` (the reefs), `lake-water.ts` (the surface and what it mirrors), `lake-solids.ts` (boulders, crags, the cave mouth, the pier, driftwood, rope snags), `mountains.ts`, `firs.ts`, `lilies.ts`, and `LAKE_AIR` and the light under water in `air.ts`.
 - **What the lake draws** (high tier, Hard, before and now): beach 107 draw calls and 478,640 triangles, now 247 and 752,336; reed-bar 350 and 766,450, now 367 and 846,550, the most seen; the swim under the Rock Tunnel 302 and 724,523, now 324 and 801,333; dock 384 and 824,917, now 266 and 655,546. The second picture for the water's mirror is in the new numbers. If it is ever too slow: draw the mirror at a third of the screen (`reflect` in `grove-view.ts`), then fewer things on the `MIRROR` layer.
 - **What is drawn** (high tier, Normal, counted in the test browser, before and now): bank-1 298 draw calls and 383,924 triangles, now 319 and 599,326; stump-3 296 and 400,616, now 317 and 593,610; bank-2 319 and 398,440, now 355 and 564,508; the most seen so far is tip-log-1, 365 and 717,762. It also draws soft shading in corners and its own glow, which triangles do not show. On the owner's Mac it held 60 on Hard, which is all his screen can show, so how much is to spare is not known.
 - **Its preview pages**: `npm run assets`, then `node tools/preview/grove.mjs <folder>` or `node tools/preview/lake-look.mjs <folder>`. The L key switches looks on the spot. A name ending in `.html` makes one file that opens with a double click.
 - **To make a texture again**: the top of `tools/textures/kit.py`.
+
+## The lake's gameplay fixes (2026-12-24): built, waiting for the owner's OK
+
+On the branch `claude/lake-gameplay-fixes-8jk1e2`, in a draft pull request. **It does not merge before he has played it and said yes.** What changed and why is in `docs/decisions.md`; where it is:
+
+- **Reefs and legs**: `src/game/reef.ts` (the rules), `pillars` on a `Level`, laid at the end of the lake's `layout.ts` ("THE REEFS"), drawn by `src/view/story/reef.ts`. `keepInWater` in `src/game/swim.ts` lets a swimmer pass between pools that touch. `tests/reef.test.ts` floods the whole lake with swimmers and checks that no section can be swum past, and that wherever they are stopped there is something within 0.8 m.
+- **The folded steps**: the `lower` kind of moving piece (`src/game/moving.ts`), drawn by `loweredStep` in `src/view/story/lake-solids.ts`; the words are `stepHints` on the level.
+- **The pike on the line**: `fightMonster` and `MonsterNumbers` in `src/game/fishing.ts`, `pike.line` in the lake's `difficulty.ts` (every number), the bar in `setLine` (`src/ui/screens.ts`) and its words in `src/ui/pike-words.ts`.
+- **What only he can judge**: the frame rate on Hard in Safari (the counts are in the pull request), and whether the pike is now too hard on Hard. The numbers to turn first are `snap`, `slack` and `sight` in `pike.line`.
 
 ## First: what the playtests changed
 

@@ -565,7 +565,7 @@ export function buildLake(difficulty: Difficulty, numbers: LakeNumbers = LAKE_DI
   for (let i = 0; i < stepCount; i += 1) {
     const top = shape.dockStepTop + ((deck - shape.dockStepTop) * i) / stepCount;
     const east = x - shape.dockStepIn - i * shape.dockStepSize;
-    box(`dock-step-${i + 1}`, 'deck', east - shape.dockStepSize, east, pierZ + shape.dockHalfWidth, pierZ + shape.dockHalfWidth + shape.dockStepSize, top, top - 0.4, { motion: { kind: 'lower', by: ['landing', 'boardwalk', 'dock'], time: shape.dockStepLower } }, false);
+    box(`dock-step-${i + 1}`, 'deck', east - shape.dockStepSize, east, pierZ + shape.dockHalfWidth, pierZ + shape.dockHalfWidth + shape.dockStepSize, top, top - 0.4, { motion: { kind: 'lower', by: ['landing', 'boardwalk', 'dock', 'jetty'], time: shape.dockStepLower } }, false);
     sections[sections.length - 1].solids.push(`dock-step-${i + 1}`);
   }
   const jettyNorth = pierZ - shape.dockHalfWidth - shape.jettyLength;

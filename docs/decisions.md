@@ -1034,3 +1034,21 @@ Cocolalla Lake drawn in the look he approved for the grove, above and below the 
 ## 2026-12-24: The owner's OK on the lake's new look
 
 The owner's words, after playing the lake on its preview page: "Frame rate stayed consistent." Then: "Yes, I like the new look. There's parts of the gameplay that are off, but the look of it is great." Asked whether to publish the look now or hold it until the gameplay is fixed: "Publish the look now." So the storybook look goes live at Cocolalla Lake, and the gameplay fixes come on their own, once he has said what felt off.
+
+## 2026-12-24: The owner's play of the lake, and what it changes
+
+The owner's words, after playing Cocolalla Lake in its new look on Hard: "Stuff like being able to swim through the legs of the doc or where Walblum is in the middle of the pike and bass. The pike fight is off. When you're reeling, it isn't obvious how you're doing damage. It's generally fun, but you can't really tell what a successful round of fighting looks like verses one that doesn't make damage. Instead of jumping up the sinking logs to get to the dock you can just swim over to where you climb up after defeating the pike. The logs in the water as barriers is kind of weird because then it's just an invisible barrier and it makes it hard to tell where you can go and where you'll be repelled. The fishing isn't actually hard. You cast near the pikes shadow and it takes it every time. Should be a bit harder and the pike should be able to break free easier"
+
+What follows from it is Claude's calls. **None of it merges before he has played it and said yes.**
+
+- **Nobody is held back by nothing.** Where the swimming stops there is land, a rock face or a reef: rocks that stand from the bed to over a swimmer's head, drawn exactly where the rules have them (`src/game/reef.ts`). The log booms that marked the edges of the pools are gone, and the shores and the island are drawn right up to where the swimming stops. **Logs can be got past, rocks cannot**: the two booms across the Open Water stay, because a swimmer goes round them or dives under. `tests/reef.test.ts` holds the lake to it.
+- **What looks solid is solid**: the pier's legs, and the log Walblum is stranded on.
+- **The posts are the way onto the pier.** The steps at the dock hang folded up until a hero has reached the pier's landing once; then they swing down and stay down, as the way out of the water and the way back after the pike.
+- **Walblum's log lies further out** (18.5 m from the jetty, 15 before), and nothing goes through it: not a fish, a lure, the hooked pike or a charge. The four small fish live nearer the jetty than the pike's round, and hide while it is fought.
+- **A hit on the line is something to see**: reeling while the pike tires fills a bar, and a full bar is a hit. The pike glows gold while reeling counts and red while it does not. Reeling through a thrash empties the bar; letting go keeps it.
+- **On Normal and Hard the pike has to be tempted**: it takes a lure in front of its nose, not one behind it, and one on its head frightens it. On Hard it bumps the lure first. **It breaks free more easily**: the line snaps sooner, and a line left slack while it tires lets it shake the hook. Hard: 0.7 s of reeling through a thrash (1 before), 1.3 s of slack. Normal: 1.1 s (1.6 before), 2.6 s.
+- **Easy stays as it was**: any cast near it is a bite, it hooks itself, and nothing on the line can be lost.
+- **The four small fish are a little harder** on Normal and Hard: shorter bites, and a line that snaps a little sooner.
+- **Best times at the lake start over** (its third course): the ones set by swimming past the posts could not be beaten.
+
+Supersedes: "a log boom floats along every open pool edge" (Cocolalla Lake as reshaped); the pike's `pull` and `heavy` (2026-11-25).
