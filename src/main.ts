@@ -43,7 +43,7 @@ import { Players, endBests, ghostOn, isBiggestYet, type CatchOutcome, type EndBe
 import { DiveHint, diveHintText } from './ui/dive-hint';
 import { fishingButton, fishingHint, fishingNews } from './ui/fishing-words';
 import { pikeNews, rescueNews } from './ui/pike-words';
-import { onSpot } from './game/fishing';
+import { lineTaken, onSpot } from './game/fishing';
 import { Picker } from './ui/picker';
 import { Screens, isTouchDevice, loadChoice, needsTurning, type Choice } from './ui/screens';
 import { Who, badge } from './ui/who';
@@ -451,7 +451,7 @@ const boot = (): void => {
         // The catch is already on the run's record: everything before its last fish is "earlier".
         const biggest = event.what === 'landed' && isBiggestYet(who, game.catches.slice(0, -1), { species: event.species, size: event.size });
         // With the monster on the line the words over its bars say what to do, moment by moment.
-        if (game.pike?.phase === 'hooked' && (event.what === 'tell' || event.what === 'thrash' || event.what === 'calm' || event.what === 'wasted')) continue;
+        if (game.pike?.phase === 'hooked' && (event.what === 'tell' || event.what === 'thrash' || event.what === 'calm' || event.what === 'wasted' || event.what === 'taut')) continue;
         const words = fishingNews(event, isTouchDevice(), level.fishing?.numbers.snap === Infinity, biggest);
         if (words) news(words.text, words.seconds);
       } else if (event.type === 'fall') screens.say('Back to safety…', 2);
@@ -596,7 +596,7 @@ const boot = (): void => {
         onLine
           ? {
               strain: onLine.strain, fight: onLine.fight, warn: canSnap,
-              ...(fought ? { monster: { work: onLine.work, pips: onLine.pips, reeling: onLine.reeling, slack: fought.slack === Infinity ? 0 : onLine.loose / fought.slack } } : {}),
+              ...(fought ? { monster: { work: onLine.work, pips: onLine.pips, reeling: onLine.reeling, taken: lineTaken(onLine) ? onLine.ran : 0, bolting: onLine.bolting, slack: fought.slack === Infinity ? 0 : onLine.loose / fought.slack } } : {}),
             }
           : null,
       );

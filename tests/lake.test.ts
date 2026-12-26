@@ -47,10 +47,10 @@ const cleanRun = (difficulty: Difficulty, hero: (typeof HEROES)[number] = 'Yaarb
 
 /** How long a perfect run of the whole lake should take on each difficulty, in seconds. */
 const RUN_TIME: Record<Difficulty, [number, number]> = {
-  // With the monster pike at the end: about 60, 76 and 85 seconds to the dock, then the fight.
+  // With the monster pike at the end: about 60, 76 and 85 seconds to the dock, then the fight, which has been longer on Normal and Hard since 2026-12-26.
   easy: [75, 120],
-  normal: [100, 155],
-  hard: [125, 190],
+  normal: [110, 175],
+  hard: [145, 220],
 };
 
 describe('the eight sections', () => {

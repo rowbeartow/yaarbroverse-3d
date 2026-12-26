@@ -2,10 +2,10 @@
 // jetty as a tug of war, then fought in the water from a floating log. The
 // level cannot end until it is beaten, and the regen rule applies.
 
-import { pikeNews } from '../src/ui/pike-words';
+import { monsterLineWords, pikeNews } from '../src/ui/pike-words';
 import { describe, expect, it } from 'vitest';
 import { DIFFICULTIES, type Difficulty } from '../src/game/difficulty';
-import { MONSTER_ID, SPECIES, fishingPoint, monsterOf, newFishing, setMonster, stepFishing, type FishingEvent, type FishingInput, type FishingSpot, type FishingState, type MonsterNumbers, MONSTER_HELP } from '../src/game/fishing';
+import { MONSTER_ID, lineTaken, SPECIES, fishingPoint, monsterOf, newFishing, setMonster, stepFishing, type FishingEvent, type FishingInput, type FishingSpot, type FishingState, type MonsterNumbers, MONSTER_HELP } from '../src/game/fishing';
 import { Game, IDLE, type GameEvent, type Input } from '../src/game/game';
 import { HEROES, MOVE, STEP, type HeroName } from '../src/game/hero';
 import { PIKE, lineNumbers, linePips, newPike, pikeOpen, stepPike, strikePike, type Pike, type PikeHero } from '../src/game/pike';
@@ -104,8 +104,14 @@ describe('the monster pike on the lake', () => {
       expect(tough.pike.line.wary).toBe(true);
     }
     expect(hard.pike.guarded).toBe(true);
-    // Half its pips go on the line.
-    for (const difficulty of DIFFICULTIES) expect(linePips(LAKE_DIFFICULTY[difficulty].pike)).toBe(LAKE_DIFFICULTY[difficulty].pike.health / 2);
+    // More than half of its pips go on the line where the line is a fight, and 2, 3 and 4 are left for the water.
+    for (const [difficulty, wet] of [['easy', 2], ['normal', 3], ['hard', 4]] as const) {
+      const { pike } = LAKE_DIFFICULTY[difficulty];
+      expect(pike.health - linePips(pike)).toBe(wet);
+      expect(pike.line.tell).toBeGreaterThanOrEqual(0.8);
+    }
+    expect(easy.pike.line.bolt).toBe(0);
+    expect(hard.pike.line.boltRun).toBeGreaterThan(normal.pike.line.boltRun);
   });
 });
 
@@ -147,8 +153,8 @@ describe('the tug of war', () => {
     expect(events[events.length - 1]).toEqual({ what: 'dragged' });
   });
 
-  it('tiring: reeling fills the bar, a full bar is a hit, and on Hard it is angry at once', () => {
-    const { state, spot } = hooked('hard');
+  it('tiring: reeling fills the bar, a full bar is a hit, and on Easy it is always angry at once', () => {
+    const { state, spot } = hooked('easy');
     const start = state.line;
     let reeled = 0;
     let most = 0;
@@ -159,8 +165,8 @@ describe('the tug of war', () => {
       return reel;
     }, ['pip']);
     expect(most).toBeGreaterThan(0.95);
-    expect(reeled).toBeCloseTo(numbersOn('hard').fill, 1);
-    expect(events.find((event) => event.what === 'pip')).toEqual({ what: 'pip', left: numbersOn('hard').pips - 1 });
+    expect(reeled).toBeCloseTo(numbersOn('easy').fill, 1);
+    expect(events.find((event) => event.what === 'pip')).toEqual({ what: 'pip', left: numbersOn('easy').pips - 1 });
     // The bar starts again, the next thing is a warning, and the pike is that much nearer.
     expect(state.work).toBe(0);
     expect(state.fight).toBe('tell');
@@ -196,8 +202,8 @@ describe('the tug of war', () => {
             told = 0;
           }
           if (what === 'thrash') {
-            expect(told).toBeGreaterThanOrEqual(spot.numbers.tell * 0.8 - 0.05);
-            if (sinceHit < spot.numbers.tell) after += 1;
+            expect(told).toBeGreaterThanOrEqual(numbersOn('normal').tell * 0.8 - 0.05);
+            if (sinceHit < numbersOn('normal').tell) after += 1;
             else midway += 1;
             thrashes += 1;
             hits = 0;
@@ -290,13 +296,71 @@ describe('the tug of war', () => {
     expect(events[events.length - 1]).toEqual({ what: 'dragged' });
   });
 
-  it.each(DIFFICULTIES)('on %s it lasts a good few seconds, and takes exactly half the pips', (difficulty) => {
+  it.each(DIFFICULTIES)('on %s it lasts a good few seconds, and takes exactly the pips that go on the line', (difficulty) => {
     const { state, spot } = hooked(difficulty);
     let steps = 0;
     const events = pull(state, spot, () => ((steps += 1), state.fight !== 'thrash'), ['dragged']);
-    expect(events.filter((event) => event.what === 'pip')).toHaveLength(LAKE_DIFFICULTY[difficulty].pike.health / 2);
+    expect(events.filter((event) => event.what === 'pip')).toHaveLength(LAKE_DIFFICULTY[difficulty].pike.hits);
     expect(steps * STEP).toBeGreaterThan(5);
-    expect(steps * STEP).toBeLessThan(60);
+    expect(steps * STEP).toBeLessThan(75);
+  });
+
+  it('played well it lasts about half a minute on Normal and longer on Hard, never the ten seconds it was; on Easy it stays short', () => {
+    const middle = (difficulty: Difficulty): { middle: number; least: number } => {
+      const times: number[] = [];
+      for (let k = 0; k < 60; k += 1) {
+        const { state, spot } = hooked(difficulty);
+        state.seed = k * 7919;
+        const seen: Array<FishingState['fight']> = [];
+        let steps = 0;
+        // Seen a quarter of a second late.
+        const events = pull(state, spot, () => ((steps += 1), seen.push(state.fight), seen[Math.max(0, seen.length - 16)] !== 'thrash'), ['dragged', 'snapped', 'thrown'], 200);
+        expect(events[events.length - 1].what).toBe('dragged');
+        times.push(steps * STEP);
+      }
+      times.sort((a, b) => a - b);
+      return { middle: times[30], least: times[0] };
+    };
+    const [easy, normal, hard] = DIFFICULTIES.map(middle);
+    expect(easy.middle).toBeLessThan(12);
+    expect(normal.middle).toBeGreaterThan(24);
+    expect(normal.middle).toBeLessThan(36);
+    expect(normal.least).toBeGreaterThan(15);
+    expect(hard.middle).toBeGreaterThan(normal.middle + 6);
+    expect(hard.middle).toBeLessThan(55);
+  });
+
+  it('it runs for open water with the line: let go of, it gets away with metres of it, and only once they are reeled back does reeling count again', () => {
+    for (const difficulty of ['normal', 'hard'] as const) {
+      const { state, spot } = hooked(difficulty);
+      Object.assign(state, { fight: 'thrash', bolting: true, fightFor: 1.6, fightLasts: 1.6, work: 0.5, ran: 0 });
+      const before = state.line;
+      pull(state, spot, () => false, ['calm', 'tell']);
+      expect(lineTaken(state)).toBe(true);
+      expect(state.ran).toBeGreaterThan(3);
+      expect(state.line).toBeGreaterThan(before + 1.5);
+      expect(state.work).toBe(0.5);
+      // Reeling: first the line, and the bar waits.
+      Object.assign(state, { fight: 'calm', fightFor: 20, fightLasts: 20, bolting: false });
+      const back = pull(state, spot, () => (expect(state.work).toBe(0.5), true), ['taut'], 6);
+      expect(back[back.length - 1]).toEqual({ what: 'taut' });
+      expect(lineTaken(state)).toBe(false);
+      pull(state, spot, () => true, [], 0.3);
+      expect(state.work).toBeGreaterThan(0.55);
+      // Reeled through, a run breaks the line as a thrash does.
+      Object.assign(state, { fight: 'thrash', bolting: true, fightFor: 5, fightLasts: 5, strain: 0 });
+      const held = pull(state, spot, () => true, ['snapped'], 3);
+      expect(held[held.length - 1]).toEqual({ what: 'snapped' });
+    }
+  });
+
+  it('what the words over the line say: let go of a run, and how much line is still to be won back', () => {
+    const on = { reeling: true, slack: 0, taken: 0, bolting: false };
+    expect(monsterLineWords('tell', true, { ...on, bolting: true })).toMatch(/about to run/);
+    expect(monsterLineWords('thrash', true, { ...on, bolting: true })).toMatch(/^Let go!/);
+    expect(monsterLineWords('thrash', true, { ...on, bolting: true, reeling: false })).toMatch(/^Good!/);
+    expect(monsterLineWords('calm', true, { ...on, taken: 3.2 })).toBe('Reel back the line it took: 4 m');
+    expect(monsterLineWords('calm', true, on)).toMatch(/fill the bar/);
   });
 });
 
@@ -406,11 +470,11 @@ describe('hooked from the jetty', () => {
     expect(game.pike!.phase).toBe('hooked');
   });
 
-  it.each(EACH)('on %s as %s, half its pips gone, it drags the hero off the jetty into the lake', (difficulty, hero) => {
+  it.each(EACH)('on %s as %s, its pips on the line gone, it drags the hero off the jetty into the lake', (difficulty, hero) => {
     const { game, bot } = atPier(difficulty, hero);
     botUntil(game, bot, pikeDid('dragged'));
     expect(game.pike!.phase).toBe('dragging');
-    expect(game.pike!.health).toBe(LAKE_DIFFICULTY[difficulty].pike.health / 2);
+    expect(game.pike!.health).toBe(LAKE_DIFFICULTY[difficulty].pike.health - LAKE_DIFFICULTY[difficulty].pike.hits);
     expect(game.fishing!.phase).toBe('off');
     // Whatever the stick says, the hero goes in, clear of the jetty and short of the pike's log.
     const events = play(game, { moveX: 0, moveZ: 1, jump: true }, 1.5);
@@ -690,11 +754,11 @@ describe('the regen rule, and the end of the level', () => {
     expect(order.indexOf('hooked')).toBeLessThan(order.indexOf('dragged'));
     expect(order.indexOf('dragged')).toBeLessThan(order.indexOf('beaten'));
     expect(order.indexOf('beaten')).toBeLessThan(order.indexOf('goal'));
-    // Half its pips went on the line and half to hits in the water.
+    // Its pips went where they should: on the line, and to hits in the water.
     const hits = events.filter((event): event is Extract<GameEvent, { type: 'pike'; what: 'hit' }> => event.type === 'pike' && event.what === 'hit');
-    const half = LAKE_DIFFICULTY[difficulty].pike.health / 2;
-    expect(hits.filter((event) => event.how === 'line')).toHaveLength(half);
-    expect(hits.filter((event) => event.how !== 'line')).toHaveLength(half);
+    const { health, hits: onLine } = LAKE_DIFFICULTY[difficulty].pike;
+    expect(hits.filter((event) => event.how === 'line')).toHaveLength(onLine);
+    expect(hits.filter((event) => event.how !== 'line')).toHaveLength(health - onLine);
   });
 
   it('nothing a hero does before it is beaten ends the level: not the dock, not the leaf\'s place, not the water', () => {

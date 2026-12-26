@@ -148,6 +148,12 @@ export interface MonsterNumbers {
   /** How likely a hit is to set it off at once, and a thrash to be followed straight away by another warning (never twice running): 0 to 1. Every thrash has its warning all the same. */
   angry: number;
   again: number;
+  /** Seconds of warning before a thrash or a run. After a hit it is a little shorter (`MONSTER.anger`). */
+  tell: number;
+  /** How likely it is to bolt for open water in place of a thrash (0 to 1, never twice running), for how long (at least, and at most), and how fast it then takes line. It is let go of like a thrash. The line it took, thrashing or running, has to be reeled back before reeling fills the bar again. */
+  bolt: number;
+  boltFor: [number, number];
+  boltRun: number;
   /** How fast it takes line while it thrashes, in metres a second. */
   run: number;
   /** How much of the bar a second of reeling through a thrash empties. */
@@ -178,8 +184,12 @@ export const MONSTER = {
   slip: 0.3,
   /** When a hit makes it angry: the warning before that thrash is this share of the usual one. */
   anger: 0.8,
-  /** How fast reeling wins back the line it ran off with, in metres a second. */
-  recover: 4,
+  /** How fast reeling wins back the line it ran off with, in metres a second, and how much slower it gathers itself again meanwhile. Less than `taut` still out counts as none. */
+  recover: 2.6,
+  spent: 0.5,
+  taut: 0.05,
+  /** It runs no further from the spot than this. */
+  furthest: 25,
   /** How far from the spot it is when its last pip on the line goes: still well out, where it can be seen over the words and the bars. */
   nearest: 12.5,
   /** How much wider than a fish it swims round what floats in its water. */
@@ -225,7 +235,8 @@ export type FishingEvent =
   /** The monster was frightened off: a lure on its head, a press while it only bumped the lure, or a bite let go by. */
   | { what: 'spooked'; why: 'head' | 'bump' | 'late' }
   /** A lure landed near the monster where it does not see it. It bumped the lure. It shook the hook out of a slack line. */
-  | { what: 'unseen' | 'bump' | 'thrown' }
+  /** `taut`: the line the monster ran off with is all won back, and reeling counts toward a hit again. */
+  | { what: 'unseen' | 'bump' | 'thrown' | 'taut' }
   /** Reeling through the monster's thrash: the bar is emptying. Said once a thrash. */
   | { what: 'wasted' }
   /** The monster lost a pip on the line (`left` still to go on the line), or lost its last one there and drags the hero in. */
@@ -286,6 +297,8 @@ export interface FishingState {
   twice: boolean;
   /** Whether a monster has taken a hit and not thrashed since. */
   lull: boolean;
+  /** Whether what a monster is gathering itself for, or is at, is a run for open water and not a thrash. */
+  bolting: boolean;
   /** True while a monster is being fought, set by the game: every other fish hides. How hidden they are, 0 to 1. */
   scatter: boolean;
   hidden: number;
@@ -328,7 +341,7 @@ const stock = (state: FishingState, spot: FishingSpot, species: Species): Fish =
 export const newFishing = (spot: FishingSpot, seed = 20261119): FishingState => {
   const state: FishingState = {
     phase: 'off', timer: 0, out: spot.near, across: 0, aimOut: Math.min(spot.far, Math.max(spot.near, FISHING.firstAim)), aimAcross: Math.min(spot.halfWidth, FISHING.firstAcross), fish: [], taker: null, nibbles: 0, next: 0,
-    line: 0, strain: 0, fight: 'calm', fightFor: 0, fightLasts: 0, reeling: false, armed: false, stickFree: false, walkFor: 0, shown: null, held: false, monster: null, pips: 0, work: 0, loose: 0, ran: 0, hookedAt: 0, told: false, twice: false, lull: false, scatter: false, hidden: 0, seed, nextId: 1,
+    line: 0, strain: 0, fight: 'calm', fightFor: 0, fightLasts: 0, reeling: false, armed: false, stickFree: false, walkFor: 0, shown: null, held: false, monster: null, pips: 0, work: 0, loose: 0, ran: 0, hookedAt: 0, told: false, twice: false, lull: false, bolting: false, scatter: false, hidden: 0, seed, nextId: 1,
   };
   for (const species of SPECIES) for (let i = 0; i < spot.numbers.species[species].count; i += 1) state.fish.push(stock(state, spot, species));
   return state;
@@ -491,29 +504,37 @@ const lose = (state: FishingState, fish: Fish): void => {
   state.reeling = false;
 };
 
+/** True while a monster has line to be won back: reeling does that first, and only then counts toward a hit. */
+export const lineTaken = (state: Pick<FishingState, 'ran'>): boolean => state.ran > MONSTER.taut;
+
+/** A monster gathers itself: the warning, `share` of the usual, and what for is settled now. */
+const gather = (state: FishingState, monster: MonsterNumbers, share = 1): void => {
+  state.fight = 'tell';
+  state.fightFor = state.fightLasts = monster.tell * share;
+  state.bolting = !state.bolting && monster.bolt > 0 && chance(state) < monster.bolt;
+};
+
 /**
  * The tug of war with a monster. Reeling while it tires (or gathers itself to
- * thrash) fills the bar. Full, that is a hit, and it may be angry at once. Letting
+ * thrash or run) first wins back the line it took, and then fills the bar. Full, that is a hit, and it may be angry at once. Letting
  * go through a thrash keeps what is in the bar.
  */
-const fightMonster = (state: FishingState, spot: FishingSpot, fish: Fish, monster: MonsterNumbers, events: FishingEvent[], reeling: boolean, dt: number): void => {
+const fightMonster = (state: FishingState, fish: Fish, monster: MonsterNumbers, events: FishingEvent[], reeling: boolean, dt: number): void => {
   state.reeling = reeling;
-  state.fightFor -= dt;
+  // Winded from its run, it is slower to gather itself.
+  state.fightFor -= dt * (state.fight === 'calm' && lineTaken(state) ? MONSTER.spent : 1);
   if (state.fightFor <= 0) {
-    if (state.fight === 'calm') {
-      state.fight = 'tell';
-      state.fightFor = spot.numbers.tell;
-    } else if (state.fight === 'tell') {
+    if (state.fight === 'calm') gather(state, monster);
+    else if (state.fight === 'tell') {
       state.fight = 'thrash';
-      state.fightFor = between(state, monster.thrash);
+      state.fightFor = between(state, state.bolting ? monster.boltFor : monster.thrash);
       state.told = false;
       state.walkFor = 0;
       state.lull = false;
     } else if (!state.twice && monster.again > 0 && chance(state) < monster.again) {
       // Not done yet: it gathers itself again, with the usual warning.
       state.twice = true;
-      state.fight = 'tell';
-      state.fightFor = spot.numbers.tell;
+      gather(state, monster);
     } else {
       state.fight = 'calm';
       state.fightFor = between(state, monster.calm);
@@ -536,11 +557,17 @@ const fightMonster = (state: FishingState, spot: FishingSpot, fish: Fish, monste
     }
   } else {
     state.strain = Math.max(0, state.strain - MONSTER.ease * dt);
-    if (state.fight === 'thrash') state.ran += monster.run * dt;
+    if (state.fight === 'thrash') {
+      const most = Math.max(3, MONSTER.furthest - (state.line - state.ran));
+      state.ran = Math.max(state.ran, Math.min(most, state.ran + (state.bolting ? monster.boltRun : monster.run) * dt));
+    }
     else if (reeling) {
       state.loose = 0;
-      state.ran = Math.max(0, state.ran - MONSTER.recover * dt);
-      state.work += dt / monster.fill;
+      if (lineTaken(state)) {
+        state.ran = Math.max(0, state.ran - MONSTER.recover * dt);
+        // All of it back: from here reeling counts again.
+        if (!lineTaken(state)) events.push({ what: 'taut' });
+      } else state.work += dt / monster.fill;
     } else if (state.fight === 'calm') state.loose += dt;
   }
   if (state.work >= 1) {
@@ -551,8 +578,7 @@ const fightMonster = (state: FishingState, spot: FishingSpot, fish: Fish, monste
     const quiet = state.lull;
     state.lull = true;
     if (monster.angry >= 1 || quiet || chance(state) < monster.angry) {
-      state.fight = 'tell';
-      state.fightFor = state.fightLasts = spot.numbers.tell * MONSTER.anger;
+      gather(state, monster, MONSTER.anger);
       if (state.pips > 0) events.push({ what: 'tell', species: fish.species });
     } else {
       // This time the hit takes it out of it: it tires on, for as long as it likes.
@@ -766,6 +792,7 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
           state.seed = Math.imul(state.seed ^ Math.round(fish.out * 9973 + fish.across * 7919), 0x9e3779b1) | 0;
           state.twice = false;
           state.lull = false;
+          state.bolting = false;
           // One that is angry at every hit lets itself be reeled for a good while first, so the first hit shows how it is done.
           state.fightFor = state.monster.angry >= 1 ? state.monster.calm[1] : between(state, state.monster.calm);
           state.pips = state.monster.pips;
@@ -803,7 +830,7 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
         break;
       }
       const monster = fish.monster ? state.monster : null;
-      if (monster) fightMonster(state, spot, fish, monster, events, input.button, dt);
+      if (monster) fightMonster(state, fish, monster, events, input.button, dt);
       else {
         const kind = n.species[fish.species];
         state.reeling = input.button;
@@ -836,10 +863,13 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
       }
       // The fish is at the end of the line, weaving a little as it comes.
       const bearing = Math.atan2(fish.across, Math.max(0.1, fish.out));
-      const weave = bearing + (state.fight === 'thrash' ? 0.5 : 0.15) * Math.sin(state.timer * (state.fight === 'thrash' ? 9 : 2.2)) * dt;
+      const bolts = monster !== null && state.bolting && state.fight === 'thrash';
+      const wild = state.fight === 'thrash' && !bolts;
+      const weave = bearing + (wild ? 0.5 : 0.15) * Math.sin(state.timer * (wild ? 9 : 2.2)) * dt;
       fish.out = Math.cos(weave) * state.line;
       fish.across = Math.sin(weave) * state.line;
-      fish.heading = state.fight === 'thrash' ? weave + Math.sin(state.timer * 14) * 1.2 : weave + Math.PI;
+      if (monster) fish.across = Math.max(-spot.halfWidth, Math.min(spot.halfWidth, fish.across));
+      fish.heading = bolts ? weave + Math.sin(state.timer * 7) * 0.15 : wild ? weave + Math.sin(state.timer * 14) * 1.2 : weave + Math.PI;
       keepOff(spot, fish, monster ? MONSTER.wide : 0);
       state.out = fish.out;
       state.across = fish.across;

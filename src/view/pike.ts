@@ -5,7 +5,8 @@
 //
 // What shows what the rules are doing:
 //   circling     a long dark shape under the water, going round its log.
-//   on the line  glowing gold while reeling counts (it tires), and its own
+//   on the line  glowing gold while reeling counts (it tires, and has no
+//                line still to be won back), and its own
 //                dark self while it does not (never red: the owner's word;
 //                the bar on the line says that): thrashing at the surface at the end of the line,
 //                and through a long thrash leaping clear of the water
@@ -48,6 +49,7 @@ import {
 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRigged } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { lineTaken, type FishingState } from '../game/fishing';
 import { PIKE, pikeOpen, pikeUp, type Pike, type PikePhase, type PikeSpot } from '../game/pike';
 import type { Leap } from './pike-leap';
 import type { WaterView } from './water';
@@ -63,6 +65,16 @@ const SHRUG = new Color(0.5, 0.74, 1);
 const SHRUG_TIME = 0.4;
 /** It is neither moved nor drawn when the hero is further than this from its log. */
 const NEAR = 60;
+
+/** What it is at on the line: tiring, with reeling counting (`calm`); tiring, with line to be won back first (`wind`); gathering itself (`tell`); thrashing; or running with the line (`bolt`). */
+export type LineLook = 'calm' | 'wind' | 'tell' | 'thrash' | 'bolt';
+
+export const lineLook = (fishing: FishingState | null): LineLook | null => {
+  if (!fishing) return null;
+  if (fishing.fight === 'thrash') return fishing.bolting ? 'bolt' : 'thrash';
+  if (lineTaken(fishing)) return fishing.fight === 'tell' ? 'thrash' : 'wind';
+  return fishing.fight;
+};
 
 type Clip = 'idle' | 'swim' | 'thrash' | 'gape' | 'snap' | 'beaten';
 
@@ -222,7 +234,7 @@ export class PikeView {
   }
 
   /** Puts it where the rules have it. `hero` is where the hero is, for leaving it alone when far off; `leap` lifts it out of the water on the line; `line` is what it is doing on the line, or null off it. */
-  update(pike: Pike, hero: { x: number; z: number }, dt: number, leap: Leap | null = null, line: 'calm' | 'tell' | 'thrash' | null = null): void {
+  update(pike: Pike, hero: { x: number; z: number }, dt: number, leap: Leap | null = null, line: LineLook | null = null): void {
     const { spot } = this;
     const n = spot.numbers;
     this.clock += dt;
@@ -244,8 +256,8 @@ export class PikeView {
     this.lastPhase = pike.phase;
 
     const up = pikeUp(pike);
-    const thrashing = pike.phase === 'stagger' || (pike.phase === 'hooked' && line !== 'calm');
-    this.play(line === 'calm' ? 'swim' : CLIP_FOR[pike.phase], dt);
+    const thrashing = pike.phase === 'stagger' || (pike.phase === 'hooked' && (line === 'tell' || line === 'thrash'));
+    this.play(line === 'calm' || line === 'wind' || line === 'bolt' ? 'swim' : CLIP_FOR[pike.phase], dt);
     // Beside the log its head comes up out of the water; beaten, it rolls belly up.
     this.lift += ((pike.phase === 'gape' || pike.phase === 'snap' ? 1 : 0) - this.lift) * (1 - Math.exp(-9 * dt));
     this.roll += ((pike.phase === 'beaten' ? 1 : 0) - this.roll) * (1 - Math.exp(-2.5 * dt));
@@ -321,6 +333,9 @@ export class PikeView {
     if (this.water) {
       // On the line it churns the water; charging, it pushes a wake.
       if (thrashing && !leap && Math.random() < dt * 7) this.water.ring(pike.x, pike.z, 2.6, 0.9);
+      // Bolting for open water with the line, it leaves a wake of white water.
+      if (line === 'bolt' && Math.random() < dt * 16) this.water.ring(pike.x, pike.z, 1.8, 0.7);
+      if (line === 'bolt' && Math.random() < dt * 5) this.water.splash(pike.x, pike.z, 0.5);
       if (pike.phase === 'charge' && Math.random() < dt * 14) this.water.ring(pike.x, pike.z, 1.8, 0.7);
       if (pike.phase === 'charge-tell' && Math.random() < dt * 5) this.water.ring(pike.x, pike.z, 2.2, 0.9);
       if (pike.phase === 'beaten' && pike.timer < PIKE.fade && Math.random() < dt * 6) this.water.bubbles(pike.x, pike.y, pike.z, 2);

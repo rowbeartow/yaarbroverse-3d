@@ -11,6 +11,7 @@ import type { Enemy } from '../game/enemy';
 import type { Game, GameEvent } from '../game/game';
 import { MOVE, STEP } from '../game/hero';
 import type { SolidKind } from '../game/level';
+import { lineTaken } from '../game/fishing';
 import type { Water } from '../game/swim';
 import { leapOf } from '../view/pike-leap';
 import type { Sound } from './mix';
@@ -159,7 +160,7 @@ export class GameSounds {
         else if (event.what === 'bump') sound.play('fishSplash', { volume: 0.3 });
         else if (event.what === 'spooked') sound.play('fishSplash', { volume: 0.7 });
         // The monster on the line has the fight's own two sounds: the chime when reeling begins to count, and the clonk when it does not.
-        else if (event.what === 'calm' && game.pike?.phase === 'hooked') sound.play('pikeOpen');
+        else if ((event.what === 'taut' || (event.what === 'calm' && game.fishing && !lineTaken(game.fishing))) && game.pike?.phase === 'hooked') sound.play('pikeOpen');
         else if (event.what === 'wasted') sound.play('pikeShrug');
       }
       else if (event.type === 'strike') sound.play(event.kind === 'crocodile' ? 'crocHit' : 'strike');

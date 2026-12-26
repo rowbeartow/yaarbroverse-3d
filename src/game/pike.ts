@@ -8,10 +8,11 @@
 //     fishing water. A cast at its shadow hooks it.
 //   - On the line it is a tug of war: reel while it tires, and each time the
 //     bar that fills is full it loses a pip; let the line run while it
-//     thrashes, or the bar empties and the line snaps; and take the slack up
-//     when it tires, or it shakes the hook. Off the line it is at full health
+//     thrashes or bolts, or the bar empties and the line snaps; win back the
+//     line it took before reeling counts again; and take the slack up when
+//     it tires, or it shakes the hook. Off the line it is at full health
 //     again (reworked 2026-12-24: what does damage has to be plain to see).
-//   - When half its pips are gone it drags the hero off the jetty into the
+//   - When its pips on the line are gone (`hits`) it drags the hero off the jetty into the
 //     lake, and the second half is in the water. It circles, and charges a
 //     swimmer. The hero climbs onto the floating log. Then it comes up beside
 //     the log to snap: jaws open (the tell), a snap at where the hero stood,
@@ -86,8 +87,9 @@ export const PIKE = {
 
 /** The monster pike's numbers for one difficulty. They live in the level's `difficulty.ts`. */
 export interface PikeNumbers {
-  /** Its pips. Half (rounded up) go on the line, the rest in the water. */
+  /** Its pips: `hits` of them go on the line, the rest in the water. */
   health: number;
+  hits: number;
   /** The line: the tug of war, and how it takes a lure (see `MonsterNumbers` in fishing.ts). */
   line: Omit<MonsterNumbers, 'pips'>;
   /** The water: seconds it circles between one attack and the next, at least and at most. */
@@ -221,7 +223,7 @@ export interface PikeHero {
 export type PikeSees = 'water' | 'log' | 'away';
 
 /** How many of its pips go on the line. */
-export const linePips = (numbers: PikeNumbers): number => Math.ceil(numbers.health / 2);
+export const linePips = (numbers: PikeNumbers): number => numbers.hits;
 
 /** What the fishing needs to know of it. */
 export const lineNumbers = (numbers: PikeNumbers): MonsterNumbers => ({ pips: linePips(numbers), ...numbers.line });

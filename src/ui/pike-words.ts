@@ -38,15 +38,23 @@ export interface LineMonster {
   /** How full the bar is, 0 to 1, and how many hits are still to be won on the line. */
   work: number;
   pips: number;
+  /** Metres of line it ran off with that are still to be won back (0 for none): until then reeling wins line and no hit. And whether it is running, or about to, in place of thrashing. */
+  taken: number;
+  bolting: boolean;
   /** Whether the hero is reeling, and how near the line is to going slack (0 to 1). */
   reeling: boolean;
   slack: number;
 }
 
 /** What to do right now, over the line's bars. `warn` is false where a line cannot snap (Easy): there, nothing is urgent. */
-export const monsterLineWords = (fight: 'calm' | 'tell' | 'thrash', warn: boolean, monster: Pick<LineMonster, 'reeling' | 'slack'>): string => {
+export const monsterLineWords = (fight: 'calm' | 'tell' | 'thrash', warn: boolean, monster: Pick<LineMonster, 'reeling' | 'slack' | 'taken' | 'bolting'>): string => {
+  if (fight === 'thrash' && monster.bolting) return monster.reeling ? 'Let go! It is running' : 'Good! Let it run…';
   if (fight === 'thrash') return !warn ? 'It is thrashing. Wait…' : monster.reeling ? 'Let go! No damage while it thrashes' : 'Good! Let it thrash…';
-  if (fight === 'tell' && warn) return 'Get ready to let go!';
+  if (fight === 'tell' && warn) return monster.bolting ? 'It is about to run! Get ready…' : 'Get ready to let go!';
+  if (monster.taken > 0) {
+    if (!monster.reeling && monster.slack > 0.35) return 'Reel! It is shaking the hook';
+    return `Reel back the line it took: ${Math.ceil(monster.taken)} m`;
+  }
   if (monster.reeling) return 'Reeling it in: fill the bar!';
   return monster.slack > 0.35 ? 'Reel! It is shaking the hook' : 'Reel! It is tired';
 };

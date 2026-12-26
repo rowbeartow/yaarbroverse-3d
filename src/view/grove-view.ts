@@ -47,7 +47,7 @@ import { nearestRopeEnd } from '../game/rope';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SPECIES, fishingPoint, type FishingEvent, type FishingState, type Species } from '../game/fishing';
 import { FISH_MODELS, FishingView } from './fishing';
-import { PikeView } from './pike';
+import { PikeView, lineLook } from './pike';
 import { leapOf } from './pike-leap';
 import { RescueView, WALBLUM_MODEL } from './rescue';
 import { PickupsView } from './pickups';
@@ -711,7 +711,7 @@ export class GroveView {
     // The hooked pike's leap through a long thrash: looks only, and the line goes up with it.
     const leap = leapOf(game.pike, game.fishing);
     // The pike first: while it is on the line, the line runs to its mouth, wherever this frame has it.
-    if (levelView.pike && game.pike) levelView.pike.update(game.pike, { x, z }, dt, leap, game.pike.phase === 'hooked' ? (game.fishing?.fight ?? null) : null);
+    if (levelView.pike && game.pike) levelView.pike.update(game.pike, { x, z }, dt, leap, game.pike.phase === 'hooked' ? lineLook(game.fishing) : null);
     if (levelView.fishing && game.fishing) {
       for (const event of this.fishingEvents) levelView.fishing.event(event, game.fishing);
       const hook = game.pike?.phase === 'hooked' ? (levelView.pike?.mouth() ?? null) : null;

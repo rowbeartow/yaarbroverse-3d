@@ -383,7 +383,7 @@ export class Screens {
     work.hidden = !monster;
     if (monster) {
       el('#line-work-fill').style.transform = `scaleX(${Math.max(0, Math.min(1, monster.work)).toFixed(3)})`;
-      bar.classList.toggle('counting', monster.reeling && line.fight !== 'thrash');
+      bar.classList.toggle('counting', monster.reeling && line.fight !== 'thrash' && monster.taken === 0);
       bar.classList.toggle('wasting', monster.reeling && line.fight === 'thrash');
       if (monster.pips < this.linePips) {
         const hit = el('#line-hit');
