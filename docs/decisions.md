@@ -1062,3 +1062,13 @@ The owner's words, after playing them: "It all is much better, although I don't 
 - **Real dives turn more gently**: the view comes round behind the swimmer no faster than 150 degrees a second, and comes back to the route's view no faster than 100.
 
 Supersedes: the red glow of the entry above ("red while it does not").
+
+## 2026-12-26: The owner's second play of the gameplay fixes
+
+The owner's words: "Improved. However the text covers up Yaarbro almost when all the lines are on screen. Maybe they should be above the action? The pike attacking on while yaarbro is on the line is sort of predictable on Medium. I like that the pike can attack while you're in the water on Hard."
+
+- **The pike fight's bars and words are at the top of the screen**: its health, the bar for the next hit, the line, and what to do, top down. What the game says stays at the foot. The hero and the water he fishes in are clear between them. The line's bar is at the top for an ordinary fish too. The grove's boss keeps his bar at the bottom.
+- **On Normal nobody can count the pike out.** On the line it used to thrash straight after every hit and never otherwise, so every fight went the same way. Now a thrash can come at any moment, a hit may or may not set it off, and one thrash may follow another. There is as much thrashing as before (about two a fight), never two hits running without one, and never one without its warning.
+- **Beside the log on Normal** it waits 1.8 to 5 seconds (3.6 always before), comes up on either side, and now and then snaps once more from the other side before it lies still, each time with the same second of warning.
+- **Hard and Easy are as they were**: he likes the attacks in the water on Hard.
+- **No two fights are the same**, on any difficulty: where it was hooked decides what it draws from its ranges.

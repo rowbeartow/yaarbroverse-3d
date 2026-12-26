@@ -357,7 +357,7 @@ export class Screens {
   /**
    * The fishing line while a fish is hooked: how strained it is (0 to 1) and
    * what the fish is doing, or null to hide the bar. `warn`: the line can
-   * snap, so a thrash coming or on is said in big letters over the bar.
+   * snap, so a thrash coming or on is said in big letters under the bar.
    */
   setLine(line: { strain: number; fight: 'calm' | 'tell' | 'thrash'; warn: boolean; monster?: LineMonster } | null): void {
     const bar = el('#line');
@@ -365,11 +365,9 @@ export class Screens {
       if (!bar.hidden) {
         bar.hidden = true;
         this.linePips = 0;
-        this.liftMessage();
       }
       return;
     }
-    const opening = bar.hidden;
     bar.hidden = false;
     el('#line-strain').style.transform = `scaleX(${Math.max(0.06, Math.min(1, line.strain)).toFixed(3)})`;
     bar.classList.toggle('tell', line.fight === 'tell');
@@ -379,8 +377,8 @@ export class Screens {
     const warning = el('#line-warn');
     warning.hidden = words === null;
     if (words !== null && warning.textContent !== words) warning.textContent = words;
-    // With nothing to be afraid of (Easy), or with reeling to be done, the words are gold and still.
-    warning.classList.toggle('good', monster !== undefined && (line.fight === 'calm' || !line.warn));
+    // With nothing to be afraid of (Easy), with reeling to be done, or with the line let go as it should be, the words are gold and still.
+    warning.classList.toggle('good', monster !== undefined && (line.fight === 'calm' || !line.warn || (line.fight === 'thrash' && !monster.reeling)));
     const work = el('#line-work');
     work.hidden = !monster;
     if (monster) {
@@ -396,7 +394,6 @@ export class Screens {
       }
       this.linePips = monster.pips;
     }
-    if (opening) this.liftMessage();
     bar.setAttribute('aria-label', line.fight === 'thrash' ? 'The fish is thrashing: let the line run' : line.fight === 'tell' ? 'The fish is about to thrash: let go' : 'The fish is tiring: reel');
     bar.dataset.fight = line.fight;
   }
@@ -421,17 +418,19 @@ export class Screens {
 
   /**
    * A boss's health bar: its name over one pip for each hit it takes. Null
-   * hides it. `open` lights the pips while a hit would count.
+   * hides it. `open` lights the pips while a hit would count. `top` puts it at
+   * the top of the screen (the monster pike), out of the way of the hero.
    */
-  setBoss(boss: { name: string; health: number; of: number; open: boolean; call?: string } | null): void {
+  setBoss(boss: { name: string; health: number; of: number; open: boolean; call?: string; top?: boolean } | null): void {
     const key = boss ? `${boss.name}/${boss.health}/${boss.of}/${boss.open}` : '';
     if (key === this.bossShown) return;
     const before = this.bossShown.split('/');
     const hit = boss !== null && before.length === 4 && before[0] === boss.name && boss.health < Number(before[1]);
     this.bossShown = key;
     this.boss.hidden = boss === null;
-    // The fishing line's bar and its warning stand above a boss's bar, not under it (the monster pike's tug of war).
-    el('#line').classList.toggle('over-boss', boss !== null);
+    // The fishing line's bar and its warning stand under the monster's, at the top of the screen.
+    this.boss.classList.toggle('top', Boolean(boss?.top));
+    el('#line').classList.toggle('under-boss', Boolean(boss?.top));
     if (!boss) {
       this.liftMessage();
       return;
@@ -472,14 +471,12 @@ export class Screens {
    */
   private liftMessage(): void {
     const holder = this.message.offsetParent;
-    if (this.boss.hidden || !holder) {
+    // A bar at the top is in nobody's way: the message keeps its own place at the foot of the screen.
+    if (this.boss.hidden || this.boss.classList.contains('top') || !holder) {
       this.message.style.bottom = '';
       return;
     }
-    // With the monster on the line, its bar and the words over it stand above the boss's: clear of them too.
-    const line = el('#line');
-    const top = Math.min(this.boss.getBoundingClientRect().top, ...(line.hidden ? [] : [line, el('#line-warn')].filter((each) => !each.hidden).map((each) => each.getBoundingClientRect().top)));
-    const clear = holder.getBoundingClientRect().bottom - top;
+    const clear = holder.getBoundingClientRect().bottom - this.boss.getBoundingClientRect().top;
     this.message.style.bottom = `${Math.round(clear + 10)}px`;
   }
 

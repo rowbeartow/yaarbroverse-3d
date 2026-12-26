@@ -147,8 +147,8 @@ describe('the tug of war', () => {
     expect(events[events.length - 1]).toEqual({ what: 'dragged' });
   });
 
-  it('tiring: reeling fills the bar, a full bar is a hit, and it is angry at once', () => {
-    const { state, spot } = hooked('normal');
+  it('tiring: reeling fills the bar, a full bar is a hit, and on Hard it is angry at once', () => {
+    const { state, spot } = hooked('hard');
     const start = state.line;
     let reeled = 0;
     let most = 0;
@@ -159,13 +159,59 @@ describe('the tug of war', () => {
       return reel;
     }, ['pip']);
     expect(most).toBeGreaterThan(0.95);
-    expect(reeled).toBeCloseTo(numbersOn('normal').fill, 1);
-    expect(events.find((event) => event.what === 'pip')).toEqual({ what: 'pip', left: numbersOn('normal').pips - 1 });
+    expect(reeled).toBeCloseTo(numbersOn('hard').fill, 1);
+    expect(events.find((event) => event.what === 'pip')).toEqual({ what: 'pip', left: numbersOn('hard').pips - 1 });
     // The bar starts again, the next thing is a warning, and the pike is that much nearer.
     expect(state.work).toBe(0);
     expect(state.fight).toBe('tell');
     expect(events[events.length - 1].what).toBe('tell');
     expect(start - state.line).toBeGreaterThan(0.8);
+  });
+
+  it('on Normal a thrash can come at any moment, not only after a hit, and always with a warning; two hits never go by without one', () => {
+    let midway = 0;
+    let after = 0;
+    let running = 0;
+    const counts = new Set<number>();
+    for (let k = 0; k < 60; k += 1) {
+      const { state, spot } = hooked('normal');
+      state.seed = k * 7919;
+      let told = 99;
+      let hits = 0;
+      let sinceHit = 99;
+      let thrashes = 0;
+      let doubled = false;
+      let last = '';
+      for (let i = 0; i < 60 / STEP && state.phase === 'hooked'; i += 1) {
+        told += STEP;
+        sinceHit += STEP;
+        for (const { what } of stepFishing(state, spot, state.fight !== 'thrash' ? BUTTON : NOTHING, true, STEP)) {
+          if (what === 'pip') {
+            hits += 1;
+            sinceHit = 0;
+            expect(hits).toBeLessThanOrEqual(2);
+          }
+          if (what === 'tell') {
+            doubled ||= last === 'thrash';
+            told = 0;
+          }
+          if (what === 'thrash') {
+            expect(told).toBeGreaterThanOrEqual(spot.numbers.tell * 0.8 - 0.05);
+            if (sinceHit < spot.numbers.tell) after += 1;
+            else midway += 1;
+            thrashes += 1;
+            hits = 0;
+          }
+          if (what !== 'pip') last = what;
+        }
+      }
+      if (doubled) running += 1;
+      counts.add(thrashes);
+    }
+    expect(midway / (midway + after)).toBeGreaterThan(0.35);
+    expect(after).toBeGreaterThan(10);
+    expect(running).toBeGreaterThan(5);
+    expect(counts.size).toBeGreaterThan(2);
   });
 
   it('nothing is won while it thrashes: the bar never fills, and what is in it is kept by letting go and lost by reeling', () => {
@@ -405,7 +451,7 @@ describe('the water half', () => {
     const step = () => stepPike(pike, hero, 'water', log, MOVE.bodyRadius, hero.y, true, STEP);
     let waited = 0;
     stepUntil(pike, () => ((waited += STEP), step()), 'charge-tell');
-    expect(waited).toBeGreaterThan(n.wait - 0.1);
+    expect(waited).toBeGreaterThan(n.wait[0] - 0.1);
     // While it circles it keeps to its circle.
     expect(Math.hypot(pike.x - pike.spot.home.x, pike.z - pike.spot.home.z)).toBeLessThan(pike.spot.circle + 1);
     const aimed = { ...pike.target };
@@ -440,19 +486,20 @@ describe('the water half', () => {
     const n = pike.spot.numbers;
     const step = () => stepPike(pike, hero, 'log', log, MOVE.bodyRadius, hero.y, true, STEP);
     stepUntil(pike, step, 'gape');
-    // Right beside the log, level with the hero, on the side its own log lies.
+    // Right beside the log, level with the hero: on the side its own log lies, or on Normal on either.
     expect(Math.abs(pike.z - hero.z)).toBeLessThan(0.1);
     expect(Math.abs(pike.x - log.x) - log.halfX).toBeCloseTo(PIKE.beside, 1);
-    expect(Math.sign(pike.x - log.x)).toBe(Math.sign(pike.spot.home.x - log.x));
+    if (!n.sides) expect(Math.sign(pike.x - log.x)).toBe(Math.sign(pike.spot.home.x - log.x));
     expect(pike.target).toMatchObject({ x: hero.x, z: hero.z });
     let told = 0;
     const tell = stepUntil(pike, () => ((told += STEP), step()), 'snap');
     expect(told).toBeCloseTo(n.snapTell, 1);
     // A hero who stood still is bitten.
     expect(tell[tell.length - 1].hurt).toBeDefined();
+    stepUntil(pike, step, 'rest');
     let spent = 0;
     stepUntil(pike, () => ((spent += STEP), step()), 'circling');
-    expect(spent).toBeCloseTo(PIKE.snap + n.rest, 1);
+    expect(spent).toBeCloseTo(n.rest, 1);
   });
 
   it.each(DIFFICULTIES)('on %s a hero who steps along the log, clear of where the jaws are aimed, is not bitten', (difficulty) => {
@@ -469,6 +516,42 @@ describe('the water half', () => {
     }, 'snap');
     expect(tell.some((outcome) => outcome.hurt)).toBe(false);
     expect(hero.z).toBeLessThan(log.z + log.halfZ);
+  });
+
+  it('on Normal nobody can count it out: the waits differ, it comes up on both sides, and now and then it snaps twice, each time with its full warning', () => {
+    const { pike, log, hero } = alone('normal');
+    const n = pike.spot.numbers;
+    const waits: number[] = [];
+    const sides = new Set<number>();
+    const snaps: number[] = [];
+    let since = 0;
+    let gaped = 0;
+    let up = 0;
+    for (let i = 0; i < 400 / STEP; i += 1) {
+      since += STEP;
+      gaped += STEP;
+      for (const phase of stepPike(pike, hero, 'log', log, MOVE.bodyRadius, hero.y, false, STEP).entered) {
+        if (phase === 'circling') since = 0;
+        if (phase === 'rising' && !pike.snapped) waits.push(since);
+        if (phase === 'gape') {
+          gaped = 0;
+          sides.add(Math.sign(pike.x - log.x));
+        }
+        if (phase === 'snap') {
+          up += 1;
+          expect(gaped).toBeCloseTo(n.snapTell, 1);
+        }
+        if (phase === 'rest') {
+          snaps.push(up);
+          up = 0;
+        }
+      }
+    }
+    expect(waits.length).toBeGreaterThan(20);
+    expect(Math.min(...waits)).toBeGreaterThanOrEqual(n.wait[0] - 0.1);
+    expect(Math.max(...waits) - Math.min(...waits)).toBeGreaterThan(2);
+    expect([...sides].sort()).toEqual([-1, 1]);
+    expect(new Set(snaps)).toEqual(new Set([1, 2]));
   });
 
   it('a hit counts while it lies spent; on Easy and Normal from the moment its jaws open; on Hard not before', () => {

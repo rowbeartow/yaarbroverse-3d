@@ -85,7 +85,7 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
   const panel = document.createElement('div');
   panel.id = 'preview-panel';
   panel.innerHTML = `<style>
-#preview-panel { position: fixed; top: 112px; left: 8px; z-index: 50; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(30em, 60vw);
+#preview-panel { position: fixed; top: 146px; left: 8px; z-index: 50; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(30em, 60vw);
   font: 600 13px/1.25 system-ui, sans-serif; color: #1d2a1f; }
 #preview-panel .row { display: flex; gap: 4px; flex-wrap: wrap; }
 #preview-panel button { font: inherit; padding: 8px 12px; border-radius: 999px; border: 0; cursor: pointer;
@@ -94,6 +94,7 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
 #preview-panel .look button { font-size: 16px; padding: 10px 16px; }
 #preview-panel .note { background: rgba(255,255,255,0.82); padding: 6px 10px; border-radius: 10px; font-weight: 500; margin: 0; }
 #preview-panel.shut .more { display: none; }
+#preview-panel.shut .note { max-width: 11.5em; }
 </style>`;
 
   const row = (options: [string, string][], key: Key, more: string, picked: () => void): void => {

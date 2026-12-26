@@ -145,6 +145,9 @@ export interface MonsterNumbers {
   /** Seconds it tires for between thrashes, and seconds a thrash lasts: at least, and at most. */
   calm: [number, number];
   thrash: [number, number];
+  /** How likely a hit is to set it off at once, and a thrash to be followed straight away by another warning (never twice running): 0 to 1. Every thrash has its warning all the same. */
+  angry: number;
+  again: number;
   /** How fast it takes line while it thrashes, in metres a second. */
   run: number;
   /** How much of the bar a second of reeling through a thrash empties. */
@@ -173,7 +176,7 @@ export const MONSTER = {
   ease: 0.45,
   /** Reeling this long into a thrash is a slip, and costs nothing but strain. After it, the bar empties. */
   slip: 0.3,
-  /** After a hit it is angry at once: the warning before that thrash is this share of the usual one. */
+  /** When a hit makes it angry: the warning before that thrash is this share of the usual one. */
   anger: 0.8,
   /** How fast reeling wins back the line it ran off with, in metres a second. */
   recover: 4,
@@ -279,6 +282,10 @@ export interface FishingState {
   hookedAt: number;
   /** Whether reeling through this thrash has been told of. */
   told: boolean;
+  /** Whether this thrash came straight after another (a monster's: see `again`). */
+  twice: boolean;
+  /** Whether a monster has taken a hit and not thrashed since. */
+  lull: boolean;
   /** True while a monster is being fought, set by the game: every other fish hides. How hidden they are, 0 to 1. */
   scatter: boolean;
   hidden: number;
@@ -321,7 +328,7 @@ const stock = (state: FishingState, spot: FishingSpot, species: Species): Fish =
 export const newFishing = (spot: FishingSpot, seed = 20261119): FishingState => {
   const state: FishingState = {
     phase: 'off', timer: 0, out: spot.near, across: 0, aimOut: Math.min(spot.far, Math.max(spot.near, FISHING.firstAim)), aimAcross: Math.min(spot.halfWidth, FISHING.firstAcross), fish: [], taker: null, nibbles: 0, next: 0,
-    line: 0, strain: 0, fight: 'calm', fightFor: 0, fightLasts: 0, reeling: false, armed: false, stickFree: false, walkFor: 0, shown: null, held: false, monster: null, pips: 0, work: 0, loose: 0, ran: 0, hookedAt: 0, told: false, scatter: false, hidden: 0, seed, nextId: 1,
+    line: 0, strain: 0, fight: 'calm', fightFor: 0, fightLasts: 0, reeling: false, armed: false, stickFree: false, walkFor: 0, shown: null, held: false, monster: null, pips: 0, work: 0, loose: 0, ran: 0, hookedAt: 0, told: false, twice: false, lull: false, scatter: false, hidden: 0, seed, nextId: 1,
   };
   for (const species of SPECIES) for (let i = 0; i < spot.numbers.species[species].count; i += 1) state.fish.push(stock(state, spot, species));
   return state;
@@ -486,7 +493,7 @@ const lose = (state: FishingState, fish: Fish): void => {
 
 /**
  * The tug of war with a monster. Reeling while it tires (or gathers itself to
- * thrash) fills the bar. Full, that is a hit, and it is angry at once. Letting
+ * thrash) fills the bar. Full, that is a hit, and it may be angry at once. Letting
  * go through a thrash keeps what is in the bar.
  */
 const fightMonster = (state: FishingState, spot: FishingSpot, fish: Fish, monster: MonsterNumbers, events: FishingEvent[], reeling: boolean, dt: number): void => {
@@ -501,10 +508,17 @@ const fightMonster = (state: FishingState, spot: FishingSpot, fish: Fish, monste
       state.fightFor = between(state, monster.thrash);
       state.told = false;
       state.walkFor = 0;
+      state.lull = false;
+    } else if (!state.twice && monster.again > 0 && chance(state) < monster.again) {
+      // Not done yet: it gathers itself again, with the usual warning.
+      state.twice = true;
+      state.fight = 'tell';
+      state.fightFor = spot.numbers.tell;
     } else {
       state.fight = 'calm';
       state.fightFor = between(state, monster.calm);
       state.loose = 0;
+      state.twice = false;
     }
     state.fightLasts = state.fightFor;
     events.push({ what: state.fight, species: fish.species });
@@ -533,9 +547,18 @@ const fightMonster = (state: FishingState, spot: FishingSpot, fish: Fish, monste
     state.work = 0;
     state.pips -= 1;
     events.push({ what: 'pip', left: state.pips });
-    state.fight = 'tell';
-    state.fightFor = state.fightLasts = spot.numbers.tell * MONSTER.anger;
-    if (state.pips > 0) events.push({ what: 'tell', species: fish.species });
+    // Never two hits running with no thrash between.
+    const quiet = state.lull;
+    state.lull = true;
+    if (monster.angry >= 1 || quiet || chance(state) < monster.angry) {
+      state.fight = 'tell';
+      state.fightFor = state.fightLasts = spot.numbers.tell * MONSTER.anger;
+      if (state.pips > 0) events.push({ what: 'tell', species: fish.species });
+    } else {
+      // This time the hit takes it out of it: it tires on, for as long as it likes.
+      state.fight = 'calm';
+      state.fightFor = state.fightLasts = between(state, monster.calm);
+    }
   }
   // Each hit, and each part of one, brings it that much nearer.
   const each = Math.max(0, state.hookedAt - MONSTER.nearest) / monster.pips;
@@ -739,8 +762,12 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
         state.strain = 0;
         state.fight = 'calm';
         if (fish.monster && state.monster) {
-          // It lets itself be reeled for a good while first, so the first hit shows how it is done.
-          state.fightFor = state.monster.calm[1];
+          // No two fights go the same way: where and when it was hooked decides what it does.
+          state.seed = Math.imul(state.seed ^ Math.round(fish.out * 9973 + fish.across * 7919), 0x9e3779b1) | 0;
+          state.twice = false;
+          state.lull = false;
+          // One that is angry at every hit lets itself be reeled for a good while first, so the first hit shows how it is done.
+          state.fightFor = state.monster.angry >= 1 ? state.monster.calm[1] : between(state, state.monster.calm);
           state.pips = state.monster.pips;
           state.work = 0;
           state.loose = 0;

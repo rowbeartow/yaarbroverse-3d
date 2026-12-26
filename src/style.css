@@ -49,6 +49,11 @@ body {
   position: fixed;
   inset: 0;
   pointer-events: none;
+  /* Where a monster's fight is shown (see #line): between the level's name and the buttons, or under them on a narrow screen. */
+  --fight-top: max(12px, env(safe-area-inset-top));
+  --fight-width: clamp(230px, 100vw - 480px, 400px);
+  --fight-boss: clamp(34px, 6.4vh, 46px);
+  --fight-work: clamp(22px, 4.2vh, 30px);
   padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0
     max(16px, env(safe-area-inset-left));
 }
@@ -183,24 +188,28 @@ body {
   background: #e5484d;
 }
 
-/* The fishing line: a bar at the foot of the screen while a fish is hooked.
+/* The fishing line: a bar at the top of the screen, over the water and clear of
+   the hero, while a fish is hooked. A monster's fight stacks there, top down:
+   its health (#boss.top), the bar for the next hit, the line, and the words.
+   It fits between the buttons, and stays out of the part of the picture the
+   monster leaps in (tests/browser/pike.spec.ts measures it).
    It fills as the line strains; full, the line snaps. Green while the fish
    tires, gold when a thrash is coming, red through the thrash. */
 #line {
   position: absolute;
   left: 50%;
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 14px);
+  top: calc(var(--fight-top) + var(--over-line, 0px));
   transform: translateX(-50%);
-  width: clamp(180px, 34vw, 340px);
-  height: 22px;
-  padding: 5px 5px 5px 54px;
+  width: var(--fight-width);
+  height: 18px;
+  padding: 4px 5px 4px 54px;
   border-radius: 999px;
   background: var(--shade);
 }
 
-/* With a boss's bar up (the monster pike on the line), the line's bar stands clear above it. */
-#line.over-boss {
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px);
+/* Under the monster's health and the bar for the next hit. */
+#line.under-boss {
+  --over-line: calc(var(--fight-boss) + var(--fight-work) + 10px);
 }
 
 #line b {
@@ -221,14 +230,14 @@ body {
   transform-origin: left center;
 }
 
-/* The monster on the line: a second bar over the first, which fills toward the next hit. */
+/* The monster on the line: a taller bar over the first, which fills toward the next hit. */
 #line-work {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(100% + 6px);
-  height: 34px;
-  padding: 6px 6px 6px 54px;
+  bottom: calc(100% + 5px);
+  height: var(--fight-work);
+  padding: 5px 5px 5px 54px;
   border-radius: 999px;
   background: var(--shade);
   font-style: normal;
@@ -303,34 +312,29 @@ body {
   }
   60% {
     opacity: 1;
-    transform: translate(-50%, -70%) scale(1);
+    transform: translate(-50%, -30%) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -130%) scale(0.95);
+    transform: translate(-50%, 20%) scale(0.95);
   }
 }
 
-/* The warning over the bar: a thrash is coming, or on. Big, and it pulses, so it is seen without looking for it. */
+/* The warning under the bar: a thrash is coming, or on. Big, and it pulses, so it is seen without looking for it. */
 #line-warn {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 10px);
+  top: calc(100% + 8px);
   transform: translateX(-50%);
-  padding: 6px 16px;
+  padding: 4px 16px;
   border-radius: 999px;
   background: #f2c14e;
   color: #2b1d0e;
   font-style: normal;
   font-weight: 800;
-  font-size: clamp(18px, 2.6vw, 28px);
+  font-size: clamp(16px, min(2.6vw, 3.4vh), 26px);
   white-space: nowrap;
   animation: line-warn 0.45s ease-in-out infinite alternate;
-}
-
-/* It stands clear of the monster's bar. */
-#line-warn:has(~ #line-work:not([hidden])) {
-  bottom: calc(100% + 50px);
 }
 
 #line-warn.good {
@@ -345,7 +349,7 @@ body {
 
 @keyframes line-warn {
   to {
-    transform: translateX(-50%) scale(1.12);
+    transform: translateX(-50%) scale(1.06);
   }
 }
 
@@ -376,6 +380,30 @@ body {
   background: var(--shade);
   pointer-events: none;
   text-align: center;
+}
+
+/* The monster pike's: at the top, over the water, for the whole of its fight. The hero stands or swims below the middle of the picture. */
+#boss.top {
+  top: var(--fight-top);
+  bottom: auto;
+  width: var(--fight-width);
+  height: var(--fight-boss);
+  padding: 4px 12px 7px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+#boss.top #boss-name {
+  margin: 0;
+  font-size: clamp(13px, min(2.4vh, 2vw), 17px);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+#boss.top #boss-health span {
+  height: clamp(9px, 1.7vh, 12px);
 }
 
 #boss-name {
@@ -543,6 +571,12 @@ body {
 
 #message.show {
   opacity: 1;
+}
+
+@media (max-width: 709px) {
+  #hud {
+    --fight-top: calc(max(12px, env(safe-area-inset-top)) + 56px);
+  }
 }
 
 /* ---------- Touch controls ---------- */
@@ -963,9 +997,8 @@ dd {
 
 #fps {
   position: fixed;
-  top: max(8px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: max(8px, env(safe-area-inset-left));
   margin: 0;
   padding: 4px 10px;
   border-radius: 8px;
