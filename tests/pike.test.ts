@@ -197,6 +197,8 @@ describe('the tug of war', () => {
             sinceHit = 0;
             expect(hits).toBeLessThanOrEqual(2);
           }
+          // What it has given warning of always comes, even when a hit lands in between.
+          if (what === 'tell' || what === 'calm') expect(last).not.toBe('tell');
           if (what === 'tell') {
             doubled ||= last === 'thrash';
             told = 0;

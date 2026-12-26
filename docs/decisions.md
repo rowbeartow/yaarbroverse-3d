@@ -1080,9 +1080,10 @@ The owner's words: "The fishing was a little too easy and short. I only fought h
 - **Why it was short**: on Normal the line took three hits of 2.6 seconds of reeling, so a fight played well was over in about 12 seconds whatever the pike did. What it ran off with cost nothing to win back.
 - **The pike runs.** In place of a thrash it may bolt for open water, with a warning of its own. Let it go; reeled through, the line snaps as in a thrash. Whatever line it took, thrashing or running, has to be reeled back before reeling fills the Hit bar again. The words say how many metres are left, and the pike glows gold only once reeling counts.
 - **More of the fight is on the line**: 5 hits on Normal (3 before) and 6 on Hard (4 before). The water half is as it was (3 and 4 hits), so the pike has 8 and 10 in all.
+- **A warning always means something**: a hit that lands while the pike gathers itself no longer calls the thrash off.
 - **Hard's line is as varied as Normal's now.** Its attacks in the water are untouched.
 - **Harder to hook on Normal and Hard**: it bumps the lure once or twice on Normal (none or once before) and up to three times on Hard, and Normal's bite is a little shorter.
-- **Measured**, 300 fights each by a player a quarter of a second late, seconds on the line, the middle one: Easy 8 (as before), Normal 29 (12 before), Hard 42 (16 before). A careless player loses it in about 6 fights of 10 on Normal (3 or 4 before), and nearly always on Hard.
+- **Measured**, 300 fights each by a player a quarter of a second late, seconds on the line, the middle one: Easy 8 (as before), Normal 32 (12 before), Hard 45 (16 before). A careless player loses it in about half of the fights on Normal (a third before), and nearly always on Hard.
 - **Easy is as it was.**
 
 Supersedes: "half its pips go on the line" (milestone eleven, part two).

@@ -299,6 +299,8 @@ export interface FishingState {
   lull: boolean;
   /** Whether what a monster is gathering itself for, or is at, is a run for open water and not a thrash. */
   bolting: boolean;
+  /** Thrashes since its last run. */
+  unbolted: number;
   /** True while a monster is being fought, set by the game: every other fish hides. How hidden they are, 0 to 1. */
   scatter: boolean;
   hidden: number;
@@ -341,7 +343,7 @@ const stock = (state: FishingState, spot: FishingSpot, species: Species): Fish =
 export const newFishing = (spot: FishingSpot, seed = 20261119): FishingState => {
   const state: FishingState = {
     phase: 'off', timer: 0, out: spot.near, across: 0, aimOut: Math.min(spot.far, Math.max(spot.near, FISHING.firstAim)), aimAcross: Math.min(spot.halfWidth, FISHING.firstAcross), fish: [], taker: null, nibbles: 0, next: 0,
-    line: 0, strain: 0, fight: 'calm', fightFor: 0, fightLasts: 0, reeling: false, armed: false, stickFree: false, walkFor: 0, shown: null, held: false, monster: null, pips: 0, work: 0, loose: 0, ran: 0, hookedAt: 0, told: false, twice: false, lull: false, bolting: false, scatter: false, hidden: 0, seed, nextId: 1,
+    line: 0, strain: 0, fight: 'calm', fightFor: 0, fightLasts: 0, reeling: false, armed: false, stickFree: false, walkFor: 0, shown: null, held: false, monster: null, pips: 0, work: 0, loose: 0, ran: 0, hookedAt: 0, told: false, twice: false, lull: false, bolting: false, unbolted: 0, scatter: false, hidden: 0, seed, nextId: 1,
   };
   for (const species of SPECIES) for (let i = 0; i < spot.numbers.species[species].count; i += 1) state.fish.push(stock(state, spot, species));
   return state;
@@ -511,7 +513,9 @@ export const lineTaken = (state: Pick<FishingState, 'ran'>): boolean => state.ra
 const gather = (state: FishingState, monster: MonsterNumbers, share = 1): void => {
   state.fight = 'tell';
   state.fightFor = state.fightLasts = monster.tell * share;
-  state.bolting = !state.bolting && monster.bolt > 0 && chance(state) < monster.bolt;
+  // Never two runs one after the other, and never more than two thrashes without one.
+  state.bolting = !state.bolting && monster.bolt > 0 && (chance(state) < monster.bolt || state.unbolted >= 2);
+  state.unbolted = state.bolting ? 0 : state.unbolted + 1;
 };
 
 /**
@@ -577,7 +581,10 @@ const fightMonster = (state: FishingState, fish: Fish, monster: MonsterNumbers, 
     // Never two hits running with no thrash between.
     const quiet = state.lull;
     state.lull = true;
-    if (monster.angry >= 1 || quiet || chance(state) < monster.angry) {
+    if (state.fight === 'tell' && monster.angry < 1) {
+      // Already gathering itself: what it has given warning of still comes, in fair time after the hit.
+      state.fightFor = state.fightLasts = Math.max(state.fightFor, monster.tell * MONSTER.anger);
+    } else if (monster.angry >= 1 || quiet || chance(state) < monster.angry) {
       gather(state, monster, MONSTER.anger);
       if (state.pips > 0) events.push({ what: 'tell', species: fish.species });
     } else {
@@ -793,6 +800,7 @@ export const stepFishing = (state: FishingState, spot: FishingSpot, input: Fishi
           state.twice = false;
           state.lull = false;
           state.bolting = false;
+          state.unbolted = 0;
           // One that is angry at every hit lets itself be reeled for a good while first, so the first hit shows how it is done.
           state.fightFor = state.monster.angry >= 1 ? state.monster.calm[1] : between(state, state.monster.calm);
           state.pips = state.monster.pips;
