@@ -18,7 +18,7 @@ export interface Pose {
   rise: number;
   /** Tucked into a roll right now (Yaarbro). */
   rolling?: boolean;
-  /** How far through a pounce, 0 to 1, or null when not pouncing (Caputo). */
+  /** How far through a pounce he is, from the push to the ground, 0 to 1 (see `pounceShare` in cat-pose.ts), or null when not in one (Caputo). */
   pounce?: number | null;
   /** In the water: at the surface, or with the head under. Left out on land. */
   water?: 'surface' | 'under' | null;
@@ -38,6 +38,8 @@ export interface Pose {
    */
   turning?: number;
   tilt?: { nose: number; side: number };
+  /** How far a log that tips has rocked under a four-legged hero, for the tail that balances him (radians). */
+  rock?: number;
   fishing?: { phase: 'aim' | 'cast' | 'wait' | 'hooked' | 'show'; timer: number; reeling: boolean } | null;
 }
 
@@ -72,8 +74,8 @@ export interface HeroView {
   /** Goes on four legs: he is drawn following the ground and curving through his turns (see cat-pose.ts). */
   readonly fourLegged: boolean;
   animate(pose: Pose, dt: number): void;
-  /** Something just happened: a jump, a landing, a bounce off a mushroom, the end of climbing out of the water, taking hold of a rope or letting go. */
-  react(event: 'jump' | 'land' | 'bounce' | 'out' | 'catch' | 'letgo'): void;
+  /** Something just happened: a jump, a landing, a heavy one from a pounce, a bounce off a mushroom, the end of climbing out of the water, taking hold of a rope or letting go. */
+  react(event: 'jump' | 'land' | 'slam' | 'bounce' | 'out' | 'catch' | 'letgo'): void;
   /** Where the hero holds a rope, in the world, as drawn now (see hero-model.ts). False for a hero with no grip. */
   grip(into: Vector3): boolean;
   /** How much the hero is held by a rope right now, 0 to 1. */

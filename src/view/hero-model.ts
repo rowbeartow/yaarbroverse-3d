@@ -33,7 +33,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRigged } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MOVE, type HeroName } from '../game/hero';
 import { airPhase, approach, groundMix, landingWeight, movingShare, nextGait, strideBeat, strideRate, type Gait, type GaitBands } from './hero-motion';
-import { CAT_POSE, CURVE_BONES, bendOf } from './cat-pose';
+import { CAT_POSE, CURVE_BONES, bendOf, gaitFor, slamWeight } from './cat-pose';
 import { CAST, GAME_UNIT, type Grips, type JawGrip } from './held-tackle';
 import type { HeroInfo, HeroTackle, HeroView, Pose } from './heroes';
 
@@ -45,7 +45,7 @@ const UP_AXIS = new Vector3();
 const AXIS = new Vector3();
 const TURN = new Quaternion();
 
-export type ClipRole = 'idle' | 'walk' | 'trot' | 'run' | 'jump' | 'fall' | 'land' | 'roll' | 'tread' | 'swim' | 'under' | 'climb' | 'shake' | 'reach' | 'catch' | 'hang' | 'release' | 'cast' | 'reel' | 'show';
+export type ClipRole = 'idle' | 'walk' | 'trot' | 'run' | 'jump' | 'fall' | 'land' | 'slam' | 'roll' | 'tread' | 'swim' | 'under' | 'climb' | 'shake' | 'reach' | 'catch' | 'hang' | 'release' | 'cast' | 'reel' | 'show';
 
 /** The rope clips, in the order they play: reaching out, catching hold, hanging on, letting go. */
 const ROPE_ROLES = ['reach', 'catch', 'hang', 'release'] as const;
@@ -104,6 +104,8 @@ export interface HeroModelSpec {
    */
   trotSpeed?: number;
   gaits?: GaitBands;
+  /** The shares of the run clip's cycle at which the hind paws and the front paws take the ground: a start begins on the first, and a landing at a run on the second. */
+  footfalls?: { hind: number; front: number };
   /** Size of the soft spot on the ground: across and along the body. */
   shadow: { across: number; along: number };
   /** Where a portrait camera should look, and from how far. */
@@ -211,6 +213,7 @@ export const HERO_MODELS: Record<HeroName, HeroModelSpec> = {
       fall: ['falling'],
       land: ['landing'],
       roll: ['pounce'],
+      slam: ['pounce_land'],
       tread: ['paddle'],
       swim: ['paddle'],
       under: ['underwater'],
@@ -236,7 +239,8 @@ export const HERO_MODELS: Record<HeroName, HeroModelSpec> = {
     pushOff: { share: 0.2, seconds: 0.1 },
     walkSpeed: 1.36,
     trotSpeed: 3.06,
-    runSpeed: 5.61,
+    runSpeed: 6.11,
+    footfalls: { hind: 0.28, front: 0.78 },
     gaits: { trot: { down: 0.3, up: 0.34 }, run: { down: 0.63, up: 0.68 } },
     shadow: { across: 1.1, along: 1.8 },
     portrait: { height: 0.95, distance: 2.45 },
@@ -363,6 +367,15 @@ export class ModelHero implements HeroView {
   private bent = 0;
   private lean = 0;
   private readonly tilt = { nose: 0, side: 0 };
+  /** His pace last frame, how long he goes on being in a hurry (above zero starting, below it stopping), and how far he has reared or dipped with it. */
+  private lastPace = 0;
+  private hurry = 0;
+  private hurryLeft = 0;
+  private surge = 0;
+  /** Seconds since he came down from a pounce, or null; how far through one he is drawn; and how far a log has rocked under him. */
+  private slammed: number | null = null;
+  private pounceAt = 0;
+  private rock = 0;
   /** The bones that curve, with the way his clips left each one: put back before the clips play on. */
   private readonly curve: { bone: Object3D; share: number; from: Quaternion }[] = [];
 
@@ -420,7 +433,7 @@ export class ModelHero implements HeroView {
     this.root.add(this.body);
 
     this.mixer = new AnimationMixer(model);
-    for (const role of ['idle', 'walk', 'trot', 'run', 'jump', 'fall', 'land', 'roll', 'tread', 'swim', 'under', 'climb', 'shake', ...ROPE_ROLES, ...FISHING_ROLES] as const) {
+    for (const role of ['idle', 'walk', 'trot', 'run', 'jump', 'fall', 'land', 'slam', 'roll', 'tread', 'swim', 'under', 'climb', 'shake', ...ROPE_ROLES, ...FISHING_ROLES] as const) {
       const clip = findClip(source.animations, spec.clips[role]);
       if (!clip) continue;
       const action = this.mixer.clipAction(clip);
@@ -436,10 +449,11 @@ export class ModelHero implements HeroView {
       jump.play();
       jump.paused = true;
     }
-    const land = this.actions.land;
-    if (land) {
-      land.setLoop(LoopOnce, 1);
-      land.clampWhenFinished = true;
+    for (const role of ['land', 'slam'] as const) {
+      const action = this.actions[role];
+      if (!action) continue;
+      action.setLoop(LoopOnce, 1);
+      action.clampWhenFinished = true;
     }
     // Swimming clips loop all the time too, mixed by weight; the climb is held as a pose; the shake plays once.
     for (const role of ['tread', 'swim', 'under'] as const) this.actions[role]?.setLoop(LoopRepeat, Infinity).play();
@@ -499,7 +513,15 @@ export class ModelHero implements HeroView {
     this.body.rotation.y = spec.turn;
   }
 
-  react(event: 'jump' | 'land' | 'bounce' | 'out' | 'catch' | 'letgo'): void {
+  react(event: 'jump' | 'land' | 'slam' | 'bounce' | 'out' | 'catch' | 'letgo'): void {
+    if (event === 'slam' && this.actions.slam) {
+      // Down from a pounce: the leap ends in the very pose this begins in, so there is nothing to fade.
+      this.actions.slam.reset().play();
+      this.slammed = 0;
+      this.moving = 0;
+      return;
+    }
+    this.slammed = null;
     if (event === 'catch') {
       // Taking hold: the catch plays once into the hang.
       this.actions.catch?.reset().play();
@@ -520,7 +542,9 @@ export class ModelHero implements HeroView {
       }
       return;
     }
-    if (event === 'land') {
+    if (event === 'land' || event === 'slam') {
+      // Running straight on from a jump, the front paws take the ground first, as in the run itself.
+      if (this.lastPace > 0.6 && this.spec.footfalls) this.stepOff(this.spec.footfalls.front);
       const land = this.actions.land;
       if (land) {
         land.reset().play();
@@ -544,7 +568,14 @@ export class ModelHero implements HeroView {
     if (trot && spec.gaits) {
       // A hero with a trot is in one gait at a time, chosen by pace, and
       // fades quickly from one to the next when it changes.
-      this.gait = nextGait(this.gait, pose.pace, spec.gaits);
+      this.feelHurry(pose, dt);
+      const was = this.gait;
+      this.gait = this.fourLegged ? gaitFor(was, pose.pace, this.hurry, spec.gaits) : nextGait(was, pose.pace, spec.gaits);
+      if (was === 'walk' && this.gait === 'run' && this.mix.idle > 0.3 && spec.footfalls) {
+        // Off from standing: straight into the run, on the push of the hind legs.
+        this.gaitShare = { walk: 0, trot: 0, run: 1 };
+        this.stepOff(spec.footfalls.hind);
+      }
       for (const gait of ['walk', 'trot', 'run'] as const) {
         this.gaitShare[gait] = approach(this.gaitShare[gait], gait === this.gait ? 1 : 0, GAIT_CHANGE, dt);
       }
@@ -630,10 +661,15 @@ export class ModelHero implements HeroView {
     if (move) {
       const pouncing = pose.pounce !== null && pose.pounce !== undefined;
       const on = Boolean(pose.rolling) || pouncing;
-      this.moving = approach(this.moving, on ? 1 : 0, on ? 40 : 12, dt);
+      if (pouncing) {
+        const share = Math.min(1, Math.max(0, pose.pounce ?? 0));
+        // A new leap starts from its crouch; through one, a jump in how far he is gets there smoothly.
+        this.pounceAt = this.moving < 0.05 || share < this.pounceAt ? share : approach(this.pounceAt, share, 26, dt);
+      }
+      this.moving = approach(this.moving, on ? 1 : 0, on ? (pouncing ? 65 : 40) : 12, dt);
       if (pouncing) {
         move.paused = true;
-        move.time = move.getClip().duration * Math.min(1, Math.max(0, pose.pounce ?? 0));
+        move.time = move.getClip().duration * this.pounceAt;
       } else if (pose.rolling) {
         move.paused = false;
         // One turn of the roll for each stretch of ground it looks right over.
@@ -646,6 +682,7 @@ export class ModelHero implements HeroView {
       }
       move.setEffectiveWeight(this.moving);
     }
+    this.slamDown(pose, dt);
     // In the water: treading, swimming at the surface, or swimming underwater, by pace and depth.
     // Climbing out is a held pose that follows how far through the climb the hero is.
     const climbing = pose.climbing !== null && pose.climbing !== undefined;
@@ -705,7 +742,7 @@ export class ModelHero implements HeroView {
     const wantTip = pose.water === 'under' ? Math.max(-0.3, Math.min(0.3, 0.5 * Math.atan2(pose.rise, Math.max(1.5, pose.pace * MOVE.walkSpeed)))) : 0;
     this.tip = approach(this.tip, wantTip, 6, dt);
     this.followGround(pose, dt);
-    this.body.rotation.x = -this.tip - ropeTilt - this.tilt.nose;
+    this.body.rotation.x = -this.tip - ropeTilt - this.tilt.nose - this.surge;
     this.body.rotation.z = this.tilt.side + this.lean;
     // Each clip sits at its own depth in the water.
     const lift = this.wet * ((1 - this.deep) * (swimSpec.tread + (swimSpec.swim - swimSpec.tread) * movingShare(pose.pace)) + this.deep * swimSpec.under);
@@ -718,12 +755,57 @@ export class ModelHero implements HeroView {
     this.body.scale.set(1 + this.squashed * 0.5, 1 - this.squashed, 1 + this.squashed * 0.5);
   }
 
+  /** Puts all three gaits at one share of their cycle: they run on one clock. */
+  private stepOff(share: number): void {
+    for (const role of ['walk', 'trot', 'run'] as const) {
+      const action = this.actions[role];
+      if (action) action.time = action.getClip().duration * share;
+    }
+  }
+
+  /** Whether a four-legged hero is starting or stopping, and the rear or the dip that goes with it. */
+  private feelHurry(pose: Pose, dt: number): void {
+    if (!this.fourLegged || dt <= 0) return;
+    const change = (pose.pace - this.lastPace) / dt;
+    this.lastPace = pose.pace;
+    if (pose.grounded && Math.abs(change) > CAT_POSE.hurry) {
+      this.hurry = Math.sign(change);
+      this.hurryLeft = 0.1;
+    } else {
+      this.hurryLeft -= dt;
+      if (this.hurryLeft <= 0 || !pose.grounded) this.hurry = 0;
+    }
+    this.surge = approach(this.surge, this.hurry * CAT_POSE.surge, CAT_POSE.surgeEase, dt);
+  }
+
+  /** The landing from a pounce, over the top of everything on the ground while it lasts. */
+  private slamDown(pose: Pose, dt: number): void {
+    const { slam } = this.actions;
+    if (!slam) return;
+    let weight = 0;
+    if (this.slammed !== null) {
+      this.slammed += dt;
+      const running = pose.pace > 0.3;
+      weight = pose.grounded && !pose.water ? slamWeight(this.slammed, running) : 0;
+      // As it lets him go he drives off his hind legs, back into the run.
+      if (weight >= 1 && running && this.spec.footfalls) this.stepOff(this.spec.footfalls.hind);
+      if (weight <= 0) this.slammed = null;
+    }
+    if (weight > 0) {
+      for (const other of Object.values(this.actions)) {
+        if (other && other !== slam) other.setEffectiveWeight(other.getEffectiveWeight() * (1 - weight));
+      }
+    }
+    slam.setEffectiveWeight(weight);
+  }
+
   /** Takes up the tilt of what a four-legged hero stands on, and the lean and curve of the turn he is in. */
   private followGround(pose: Pose, dt: number): void {
     if (!this.fourLegged) return;
     const rate = pose.grounded ? CAT_POSE.settle : CAT_POSE.level;
     this.tilt.nose = approach(this.tilt.nose, pose.tilt?.nose ?? 0, rate, dt);
     this.tilt.side = approach(this.tilt.side, pose.tilt?.side ?? 0, rate, dt);
+    this.rock = approach(this.rock, pose.rock ?? 0, CAT_POSE.ease, dt);
     const bend = bendOf(pose.turning ?? 0);
     this.bent = approach(this.bent, bend, CAT_POSE.ease, dt);
     // He leans only as hard as he is running: a slow turn is all curve. Leaning to his left lowers his left side.
@@ -734,14 +816,16 @@ export class ModelHero implements HeroView {
   private curveThrough(): void {
     if (this.curve.length === 0) return;
     for (const each of this.curve) each.from.copy(each.bone.quaternion);
-    if (Math.abs(this.bent) < 0.005) return;
+    if (Math.abs(this.bent) < 0.005 && Math.abs(this.rock) < 0.005) return;
     this.body.updateWorldMatrix(true, true);
     const up = UP_AXIS.set(0, 1, 0).transformDirection(this.body.matrixWorld);
     for (const { bone, share } of this.curve) {
       if (!bone.parent) continue;
       // The upright, as this bone's own parent sees it.
       const axis = AXIS.copy(up).applyQuaternion(bone.parent.getWorldQuaternion(TURN).invert());
-      bone.quaternion.premultiply(TURN.setFromAxisAngle(axis, this.bent * share * CAT_POSE.curve));
+      // His tail swings against the rock of a log, as a cat's does along a fence.
+      const balance = share < 0 ? this.rock * share * -4 : 0;
+      bone.quaternion.premultiply(TURN.setFromAxisAngle(axis, this.bent * share * CAT_POSE.curve + balance));
     }
   }
 

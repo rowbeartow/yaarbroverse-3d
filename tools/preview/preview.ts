@@ -262,11 +262,11 @@ const CLIPS: ClipChoice[] = [
   { id: 'idle', label: 'Idle', kind: 'Loops, 8 seconds', note: 'Standing. Slow breathing, his weight easing from side to side, a look to his left and later to his right, an ear flick now and then, and the tip of his tail flicking.' },
   { id: 'walk', label: 'Walk', kind: 'Loops', note: 'One paw at a time: left hind, left front, right hind, right front. Each hind paw lands in the print of the front paw on its side. The shoulder blades rise in turn and the head stays level.' },
   { id: 'trot', label: 'Trot', kind: 'Loops', note: 'Diagonal pairs: left hind with right front, then right hind with left front, in a quick even rhythm. The back stays level, the head is held steady and the tail is up.' },
-  { id: 'run', label: 'Run', kind: 'Loops', note: 'A rotary gallop. Each paw lands by itself, going round the body: left hind, right hind, right front, left front. He stretches out in the air after the hind legs push, and his back curls as the legs gather under him.' },
+  { id: 'run', label: 'Run', kind: 'Loops', note: 'A rotary gallop. Each paw lands by itself, going round the body: left hind, right hind, right front, left front. He flies stretched out after the hind legs push, and his back curls as the legs gather under him.' },
   { id: 'jump', label: 'Jump', kind: 'Plays once', note: 'Shown here slowly, from the crouch. In the game the crouch and push take a tenth of a second, then the rest follows how fast he is rising.', once: true },
   { id: 'falling', label: 'Falling', kind: 'Loops', note: 'Legs reaching down and spread, back a little rounded, tail out behind and working for balance.' },
   { id: 'landing', label: 'Landing', kind: 'Plays once', note: 'Front paws touch first, hind paws follow, the body sinks to take the drop, then he stands.', once: true },
-  { id: 'pounce', label: 'Pounce', kind: 'Plays once', note: 'His own move. He gathers, drives off his hind legs and goes out long and flat, front paws reaching ahead with the claws up. Shown here slowly: in the game the whole of it passes in a fifth of a second, while he covers nearly three metres.', once: true },
+  { id: 'pounce', label: 'Pounce', kind: 'Plays once', note: 'His own move. He crouches, drives off his hind legs and flies stretched right out, front legs spread wide with the claws up. Shown here slowly: in the game it runs from the push to the ground, about half a second.', once: true },
 ];
 
 /** The big view: any clip, or the clips as the game mixes them. Turns slowly, and can be dragged round. */

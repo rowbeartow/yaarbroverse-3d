@@ -41,7 +41,8 @@ export const IDLE: Input = { moveX: 0, moveZ: 0, jump: false };
 /** Things that happened during the last step, for sounds and animation. */
 export type GameEvent =
   | { type: 'jump' }
-  | { type: 'land' }
+  /** Came down on something. `heavy`: from a pounce (Caputo). */
+  | { type: 'land'; heavy?: true }
   | { type: 'bounce'; solidId: string }
   | { type: 'fall' }
   /** Caputo's pounce began. */
@@ -163,6 +164,8 @@ export class Game {
   rolling = false;
   /** Seconds left of Caputo's pounce. */
   pouncing = 0;
+  /** Seconds since Caputo's pounce began, for as long as he is in the air from it, or null. For drawing the leap: the rules go by `pouncing`. */
+  leapClock: number | null = null;
   /** How many times the hero's own move has been used: rolls begun and pounces made. */
   movesUsed = 0;
   /** The level's enemies, as they are now. */
@@ -586,6 +589,7 @@ export class Game {
       this.vy = this.grounded ? MOVE.pounceHop : 0;
       this.facing = Math.atan2(aimX, aimZ);
       this.leaping = true;
+      this.leapClock = 0;
       this.grounded = false;
       this.groundId = null;
       this.coyote = 0;
@@ -600,6 +604,7 @@ export class Game {
     // Caputo is a long animal on four legs: on the ground he comes round in an arc, and goes the way he faces.
     const cat = this.hero === 'Caputo';
     const pouncing = this.pouncing > 0;
+    if (this.leapClock !== null) this.leapClock += dt;
     // A leap loses its extra speed evenly, from the push to the landing.
     const flying = Math.hypot(this.vx, this.vz);
     if (flying <= MOVE.walkSpeed) this.leaping = false;
@@ -747,7 +752,7 @@ export class Game {
           this.vy = 0;
           this.grounded = true;
           this.groundId = ground.id;
-          if (!wasGrounded) this.events.push({ type: 'land' });
+          if (!wasGrounded) this.events.push(this.leapClock === null ? { type: 'land' } : { type: 'land', heavy: true });
           this.reachSafe(ground);
         }
       }
@@ -770,6 +775,8 @@ export class Game {
     this.enterWater();
     }
 
+    // The leap is over once he is down, thrown, off a mushroom, on a rope or in the water.
+    if (this.grounded || this.knocked || this.swinging || this.swimming || this.events.some((event) => event.type === 'bounce')) this.leapClock = null;
     if (this.complete) return;
 
     this.useAbility(frozen, Boolean(input.attack), dt);
@@ -796,6 +803,7 @@ export class Game {
           this.pouncing = 0;
           this.pounceReady = true;
           this.pounceRest = 0.12;
+          this.leapClock = null;
           this.grounded = false;
           this.groundId = null;
           this.coyote = 0;
@@ -848,6 +856,7 @@ export class Game {
           this.pouncing = 0;
           this.pounceReady = true;
           this.pounceRest = 0.12;
+          this.leapClock = null;
           this.grounded = false;
           this.groundId = null;
           this.coyote = 0;

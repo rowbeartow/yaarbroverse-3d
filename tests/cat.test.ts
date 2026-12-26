@@ -8,7 +8,8 @@ import { CAT, angleBetween, comeRound, paceThroughTurn } from '../src/game/cat';
 import { Game, IDLE } from '../src/game/game';
 import { MOVE, STEP, type HeroName } from '../src/game/hero';
 import type { Level } from '../src/game/level';
-import { CAT_POSE, CURVE_BONES, bendOf, drawnFacing, tiltOn } from '../src/view/cat-pose';
+import { CAT_POSE, CURVE_BONES, bendOf, drawnFacing, gaitFor, pounceShare, readableSlope, rockAt, rockTilt, slamWeight, tiltOn } from '../src/view/cat-pose';
+import { HERO_MODELS } from '../src/view/hero-model';
 import { JUMP, LEFT, RIGHT, hold, solid, untilLanded, yard } from './helpers/yard';
 
 const as = (hero: HeroName, level: Level = yard()): Game => new Game(level, 'normal', hero);
@@ -171,6 +172,55 @@ describe('how he is drawn', () => {
     // Facing +x his left is -z, the low side.
     expect(across.side).toBeCloseTo(-Math.atan(0.4), 9);
     expect(tiltOn(0, 1)).toEqual({ nose: 0, side: -0 });
+  });
+
+  it('on a log that tips he is drawn a little steeper than it, and never by much', () => {
+    expect(readableSlope(0)).toBe(0);
+    // Four degrees, as much as it tips under a run on Normal: he shows eight.
+    expect(Math.atan(readableSlope(Math.tan(0.07)))).toBeCloseTo(0.14, 6);
+    expect(Math.atan(readableSlope(-Math.tan(0.45)))).toBeCloseTo(-0.45 - CAT_POSE.extra, 6);
+  });
+
+  it('it rocks under him from level, far enough to see before a run has carried him over it', () => {
+    expect(rockAt(0)).toBe(0);
+    // Easy's log, 5 m long, is crossed in 0.8 of a second.
+    const most = Math.max(...Array.from({ length: 48 }, (_, i) => Math.abs(rockAt(i / 60)))) * CAT_POSE.rock.cat;
+    expect((most * 180) / Math.PI).toBeGreaterThan(12);
+    // Along the log he rolls with it; across it his nose goes up and down.
+    expect(rockTilt(0.2, Math.PI)).toMatchObject({ side: -0.2 });
+    expect(Math.abs(rockTilt(0.2, Math.PI).nose)).toBeLessThan(1e-9);
+    expect(rockTilt(0.2, Math.PI / 2).nose).toBeCloseTo(0.2, 9);
+  });
+
+  it('goes through a pounce from the crouch to coming down, never back, and is off his feet at once', () => {
+    let was = -1;
+    let rise: number = MOVE.pounceHop;
+    for (let t = 0; t < 0.6; t += STEP) {
+      if (t > MOVE.pounceTime) rise -= MOVE.gravity * STEP;
+      const now = pounceShare(t, rise);
+      expect(now).toBeGreaterThanOrEqual(was);
+      was = now;
+    }
+    expect(was).toBeGreaterThan(0.95);
+    // The crouch is over within an eighth of a second.
+    expect(pounceShare(0.126, MOVE.pounceHop)).toBeGreaterThan(0.24);
+  });
+
+  it('a heavy landing holds him longer when he stays than when he runs on', () => {
+    expect(slamWeight(0, true)).toBe(1);
+    expect(slamWeight(0.31, true)).toBe(0);
+    expect(slamWeight(0.31, false)).toBe(1);
+    expect(slamWeight(0.6, false)).toBe(0);
+  });
+
+  it('starts straight into the run and stops out of it, with no trot between', () => {
+    const bands = HERO_MODELS.Caputo.gaits!;
+    expect(gaitFor('walk', 0.2, 1, bands)).toBe('walk');
+    expect(gaitFor('walk', 0.4, 1, bands)).toBe('run');
+    expect(gaitFor('run', 0.4, -1, bands)).toBe('run');
+    // At a steady pace the bands decide, as before.
+    expect(gaitFor('walk', 0.4, 0, bands)).toBe('trot');
+    expect(gaitFor('run', 0.2, 0, bands)).toBe('walk');
   });
 
   it('bends with the turn, up to all the way', () => {

@@ -681,6 +681,10 @@ const boot = (): void => {
         const info = view?.ghostInfo() ?? null;
         return info && ghost ? { ...info, seconds: ghost.seconds } : null;
       },
+      /** How a four-legged hero is drawn: his tilt, how far through a pounce, the log rocking under him, and dust in the air. */
+      get pose() {
+        return view ? view.poseInfo() : null;
+      },
       get enemies() {
         return view ? view.enemyInfo() : [];
       },

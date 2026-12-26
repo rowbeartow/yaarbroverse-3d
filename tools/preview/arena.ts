@@ -7,6 +7,7 @@
 // saying what each part shows. "Play it yourself" hands over the hero, with
 // the game's own keys and touch controls.
 
+import { pounceShare } from '../../src/view/cat-pose';
 import { SEEN_WITHIN } from '../../src/view/sight';
 import {
   ACESFilmicToneMapping,
@@ -594,7 +595,7 @@ const start = async (): Promise<void> => {
   const react = (events: GameEvent[]): void => {
     for (const event of events) {
       if (event.type === 'jump' || event.type === 'land' || event.type === 'bounce') {
-        hero?.react(event.type);
+        hero?.react(event.type === 'land' && event.heavy ? 'slam' : event.type);
         if (event.type === 'land' && climbingOut) {
           hero?.react('out');
           sinceOut = 0;
@@ -666,7 +667,7 @@ const start = async (): Promise<void> => {
         grounded: game.grounded,
         rise: game.vy,
         rolling: game.rolling,
-        pounce: game.pouncing > 0 ? 1 - game.pouncing / MOVE.pounceTime : null,
+        pounce: game.leapClock === null ? null : pounceShare(game.leapClock, game.vy),
         water: game.swimming ? (game.under ? 'under' : 'surface') : null,
         climbing: game.climbing > 0 ? 1 - game.climbing / SWIM.climbTime : null,
       },

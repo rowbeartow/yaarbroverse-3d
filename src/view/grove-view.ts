@@ -54,7 +54,8 @@ import { leapOf } from './pike-leap';
 import { RescueView, WALBLUM_MODEL } from './rescue';
 import { PickupsView } from './pickups';
 import { WeedBeds } from './weed-beds';
-import { drawnFacing, tiltOn } from './cat-pose';
+import { CAT_POSE, drawnFacing, pounceShare, readableSlope, rockAt, rockTilt, tiltOn } from './cat-pose';
+import { Puffs } from './puffs';
 import { ROUTE_CAMERA, cameraFor, followsRoute, forwardOf, placesCamera } from './route-camera';
 import { ENEMY_MODELS, EnemyView, modelFileFor, modelFilesOf } from './enemies';
 import { enemiesInSight } from './sight';
@@ -240,6 +241,15 @@ export class GroveView {
   private clock = 0;
   private sinceGoal = -1;
   private blink = 0;
+  /** Dust off the ground, and how far the picture has dropped with a heavy landing (metres). */
+  private readonly puffs = new Puffs();
+  private thump = 0;
+  /** A pounce that has just pushed off or come down, until the next frame draws its dust. */
+  private heavy: 'off' | 'down' | null = null;
+  /** The log that rocks under a four-legged hero: which, how hard (0 to 1), and for how long. */
+  private rocking = { id: '', strength: 0, seconds: 0 };
+  /** What the hero was last drawn doing, for the browser checks. */
+  private drawnPose: { tilt: { nose: number; side: number }; pounce: number | null } = { tilt: { nose: 0, side: 0 }, pounce: null };
   private size = { width: 1, height: 1 };
   /** Water events waiting for the next frame, which knows where the hero is. */
   private swimEvents: GameEvent[] = [];
@@ -345,7 +355,7 @@ export class GroveView {
     // The sun lights what a lake mirrors too.
     this.sun.layers.enable(MIRROR);
     this.fill.layers.enable(MIRROR);
-    this.scene.add(this.sun, this.sun.target, this.fill, this.shadow);
+    this.scene.add(this.sun, this.sun.target, this.fill, this.shadow, this.puffs.group);
     this.applyTier();
   }
 
@@ -504,6 +514,9 @@ export class GroveView {
     this.follow = { ...level.spawn };
     this.sinceGoal = -1;
     this.blink = 0;
+    this.puffs.clear();
+    this.thump = 0;
+    this.rocking = { id: '', strength: 0, seconds: 0 };
     this.shadow.scale.set(this.hero.shadow.across, this.hero.shadow.along, 1);
     this.applyDetail();
   }
@@ -525,6 +538,11 @@ export class GroveView {
     this.ghost = buildHero(heroName, this.assets, this.tier.simple, true);
     this.ghost.root.visible = false;
     this.scene.add(this.ghost.root);
+  }
+
+  /** What the browser checks can ask about how a four-legged hero is drawn: how he is tilted, how far through a pounce, the log rocking under him, and the dust in the air. */
+  poseInfo(): { tilt: { nose: number; side: number }; pounce: number | null; rocking: string | null; dust: number } {
+    return { ...this.drawnPose, rocking: this.rocking.strength > 0.05 ? this.rocking.id : null, dust: this.puffs.count };
   }
 
   /** What the browser checks can ask about the ghost: whether it is drawn, and where. */
@@ -551,11 +569,13 @@ export class GroveView {
         this.hero?.react('bounce');
       } else if (event.type === 'jump') this.hero?.react('jump');
       else if (event.type === 'land') {
-        this.hero?.react('land');
+        this.hero?.react(event.heavy ? 'slam' : 'land');
+        if (event.heavy) this.heavy = 'down';
         // Landing at the end of climbing out of the water: shake it off.
         if (this.climbingOut) this.hero?.react('out');
         this.climbingOut = false;
       } else if (event.type === 'climb') this.climbingOut = true;
+      else if (event.type === 'pounce') this.heavy = 'off';
       else if (event.type === 'fishing') {
         this.fishingEvents.push(event);
         if (event.what === 'wasted') this.levelView?.pike?.shrugOff();
@@ -631,23 +651,37 @@ export class GroveView {
     }
     // A hero on four legs curves through his turns and stands along a log that tips.
     const footing = hero.fourLegged && game.grounded ? level.solids.find((s) => s.id === game.groundId) : undefined;
+    const tips = footing?.motion?.kind === 'tip';
+    const pace = Math.min(Math.hypot(game.vx, game.vz) / MOVE.walkSpeed, 1);
+    const { rocking } = this;
+    if (tips && footing.id !== rocking.id) this.rocking = { id: footing.id, strength: 0, seconds: 0 };
+    const { still, up, down, log, cat } = CAT_POSE.rock;
+    this.rocking.strength = ease(this.rocking.strength, tips ? still + (1 - still) * pace : 0, tips ? up : down, dt);
+    this.rocking.seconds += dt;
+    const rocked = rockAt(this.rocking.seconds) * this.rocking.strength;
+    // The log turns about the middle of its top, so off its middle he goes up or down with it.
+    if (tips) hero.root.position.y += Math.sin(rocked * log) * (x - footing.x);
+    const lies = tiltOn(tips ? readableSlope(footing.slopeZ ?? 0) : (footing?.slopeZ ?? 0), hero.root.rotation.y);
+    const rides = rockTilt(tips ? rocked * cat : 0, hero.root.rotation.y);
+    this.drawnPose = { tilt: { nose: lies.nose + rides.nose, side: lies.side + rides.side }, pounce: game.leapClock === null ? null : pounceShare(game.leapClock, game.vy) };
     // On a rope the hero hangs in line with it, hands at its end; off it, upright again.
     // Reaching out as a rope comes near in the air; hanging from one.
     const ropeNear = !game.swinging && !game.grounded && !game.swimming && game.ropes.length > 0 && nearestRopeEnd(game) < ROPE_REACH_SHOWN;
     hero.animate(
       {
-        pace: Math.min(Math.hypot(game.vx, game.vz) / MOVE.walkSpeed, 1),
+        pace,
         grounded: game.grounded,
         rise: game.vy,
         rolling: game.rolling,
-        pounce: game.pouncing > 0 ? 1 - game.pouncing / MOVE.pounceTime : null,
+        pounce: this.drawnPose.pounce,
         water: game.swimming ? (game.under ? 'under' : 'surface') : null,
         climbing: game.climbing > 0 ? 1 - game.climbing / SWIM.climbTime : null,
         rope: game.swinging ? 'hang' : ropeNear ? 'reach' : null,
         fishing: fishingPose(game.fishing),
         ...(hero.fourLegged && dt > 0 && {
           turning: angleBetween(drawnBefore, hero.root.rotation.y) / dt,
-          tilt: tiltOn(footing?.slopeZ ?? 0, hero.root.rotation.y),
+          tilt: this.drawnPose.tilt,
+          rock: tips ? rocked * cat : 0,
         }),
       },
       dt,
@@ -732,7 +766,21 @@ export class GroveView {
     }
 
     // Pieces that move, where the rules have them now.
-    for (const piece of levelView.moving) placeMoving(piece, this.clock, dt);
+    for (const piece of levelView.moving) {
+      placeMoving(piece, this.clock, dt);
+      if (hero.fourLegged && piece.solid.id === this.rocking.id) piece.holder.rotation.z += rocked * log;
+    }
+    // A pounce kicks up dust where it pushes off and more where it comes down, and the picture drops with the landing.
+    if (this.heavy) {
+      const ahead = { x: Math.sin(game.facing), z: Math.cos(game.facing) };
+      if (this.heavy === 'down') {
+        this.puffs.burst(x + ahead.x * 0.6, y, z + ahead.z * 0.6, { x: game.vx * 0.35, z: game.vz * 0.35 }, 14, 1.25);
+        this.thump = 0.16;
+      } else if (game.vy > 1) this.puffs.burst(x - ahead.x * 0.5, y, z - ahead.z * 0.5, { x: -ahead.x * 1.6, z: -ahead.z * 1.6 }, 8, 0.9);
+      this.heavy = null;
+    }
+    this.puffs.update(dt);
+    this.thump *= Math.exp(-9 * dt);
     levelView.stones?.update(level.solids, game.grounded ? game.groundId : null, dt);
     levelView.pickups?.update(game.collected, game, this.clock, dt);
     // The hooked pike's leap through a long thrash: looks only, and the line goes up with it.
@@ -881,7 +929,7 @@ export class GroveView {
     const lean = this.lean();
     const ahead = forwardOf(this.turn.yaw);
     const behind = CAMERA.back * back * this.pull;
-    this.camera.position.set(x * lean.camera - ahead.x * behind, y + CAMERA.up * up * this.pull, z - ahead.z * behind);
+    this.camera.position.set(x * lean.camera - ahead.x * behind, y + CAMERA.up * up * this.pull - this.thump, z - ahead.z * behind);
     // The storybook lake is looked at a little higher, so the mountains across the water show; not where the camera
     // pulls back over a swim toward it, which needs the water in front of the hero in view.
     const raised = this.levelView?.lake ? STORY_LOOK_UP * Math.max(0, 1 - (this.pull - 1) * 4) * (1 - this.fight) : 0;

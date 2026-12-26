@@ -229,6 +229,22 @@ describe('Caputo’s pounce', () => {
     expect(game.pouncing).toBeGreaterThan(0);
   });
 
+  it('says how long he has been in the air from it, and that he came down from one', () => {
+    const game = as('Caputo', longYard());
+    expect(game.leapClock).toBeNull();
+    hold(game, { ...RIGHT, ...MOVE_BUTTON }, STEP);
+    expect(game.leapClock).toBeCloseTo(STEP, 5);
+    hold(game, RIGHT, 0.3);
+    expect(game.leapClock).toBeCloseTo(0.3 + STEP, 5);
+    untilLanded(game, RIGHT);
+    expect(game.events).toContainEqual({ type: 'land', heavy: true });
+    expect(game.leapClock).toBeNull();
+    // A jump is not one.
+    hold(game, RIGHT, 0.2);
+    untilLanded(hold(game, { ...RIGHT, ...JUMP }, 0.1), RIGHT);
+    expect(game.events).toContainEqual({ type: 'land' });
+  });
+
   it('counts as a strike for as long as it lasts, and not after', () => {
     const game = as('Caputo', longYard());
     expect(game.striking).toBe(false);

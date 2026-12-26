@@ -3,9 +3,10 @@
 // a file compressed from the wrong original, or a script that lost a clip.
 
 import { readFileSync, statSync } from 'node:fs';
-import { NodeIO, type Document } from '@gltf-transform/core';
+import { NodeIO, type Document, type Node } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HERO_MODELS, findClip } from '../src/view/hero-model';
 
@@ -88,7 +89,7 @@ describe('the hero model files', () => {
   });
 
   it('Caputo: holds every clip the rig script writes', () => {
-    expect(clipNames('caputo.glb').sort()).toEqual(['falling', 'fish_cast', 'fish_reel', 'fish_show', 'idle', 'jump', 'landing', 'paddle', 'pounce', 'rope_catch', 'rope_hang', 'rope_reach', 'rope_release', 'run', 'shake', 'trot', 'underwater', 'walk']);
+    expect(clipNames('caputo.glb').sort()).toEqual(['falling', 'fish_cast', 'fish_reel', 'fish_show', 'idle', 'jump', 'landing', 'paddle', 'pounce', 'pounce_land', 'rope_catch', 'rope_hang', 'rope_reach', 'rope_release', 'run', 'shake', 'trot', 'underwater', 'walk']);
   });
 
   it('Caputo: has a spine, neck and head, a jaw that opens, shoulder blades, ears, four legs of three bones, and a tail of at least five', () => {
@@ -127,6 +128,47 @@ describe('the hero model files', () => {
       // Never a frozen pose, standing or in the air.
       expect(moves, clip.getName()).toBe(true);
     }
+  });
+
+  it('Caputo: in the run each paw lands by itself, left hind, right hind, right front, left front', () => {
+    const root = files.get('caputo.glb')!.getRoot();
+    const clip = root.listAnimations().find((one) => one.getName() === 'run')!;
+    const seconds = Math.max(...clip.listSamplers().map((sampler) => sampler.getInput()!.getMax([])[0]));
+    /** Where a paw's toes are at a moment, worked down from the top of the skeleton. */
+    const toes = (paw: Node, at: number): number => {
+      const world = new Matrix4();
+      for (let node: Node | null = paw; node; node = node.getParentNode()) {
+        const parts = { translation: node.getTranslation() as number[], rotation: node.getRotation() as number[], scale: node.getScale() as number[] };
+        for (const channel of clip.listChannels()) {
+          if (channel.getTargetNode() !== node) continue;
+          const times = channel.getSampler()!.getInput()!.getArray()!;
+          const output = channel.getSampler()!.getOutput()!;
+          let k = 0;
+          while (k < times.length - 2 && times[k + 1] <= at) k += 1;
+          const next = Math.min(k + 1, times.length - 1);
+          const share = next === k ? 0 : Math.min(1, Math.max(0, (at - times[k]) / (times[next] - times[k])));
+          const [a, b] = [output.getElement(k, []), output.getElement(next, [])];
+          const path = channel.getTargetPath() as keyof typeof parts;
+          parts[path] = path === 'rotation' ? new Quaternion(...a).slerp(new Quaternion(...b), share).toArray() : a.map((part, i) => part + (b[i] - part) * share);
+        }
+        world.premultiply(new Matrix4().compose(new Vector3(...parts.translation), new Quaternion(...parts.rotation), new Vector3(...parts.scale)));
+      }
+      // A paw's bone runs from the wrist to the toes.
+      return new Vector3(0, paw.getName().startsWith('front') ? 0.253 : 0.267, 0).applyMatrix4(world).y;
+    };
+    const landings = ['hind_paw_l', 'hind_paw_r', 'front_paw_r', 'front_paw_l'].map((name) => {
+      const paw = root.listNodes().find((node) => node.getName() === name)!;
+      const steps = 200;
+      const heights = Array.from({ length: steps }, (_, i) => toes(paw, (i / steps) * seconds));
+      const ground = Math.min(...heights) + 0.03;
+      const down = heights.map((height, i) => (height < ground && heights[(i + steps - 1) % steps] >= ground ? i / steps : -1)).filter((share) => share >= 0);
+      expect(down, `${name} lands once a stride`).toHaveLength(1);
+      return down[0];
+    });
+    // The owner's rule: four footfalls, never two paws together. An eighth of a stride is about 70 ms.
+    const gaps = landings.map((share, i) => (landings[(i + 1) % 4] - share + 1) % 1);
+    for (const gap of gaps) expect(gap).toBeGreaterThan(0.09);
+    expect(gaps.reduce((sum, gap) => sum + gap, 0)).toBeCloseTo(1, 6);
   });
 
   it('Caputo: no clip carries him away from the spot, because the rules own where he is', () => {
