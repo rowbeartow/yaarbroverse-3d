@@ -178,7 +178,7 @@ export interface LakeNumbers {
   fishing: FishingNumbers;
   /**
    * THE MONSTER PIKE, hooked from the jetty and then fought in the water (see src/game/pike.ts for what each number does).
-   *   health        its pips. Half go on the line (rounded up), the rest in the water.
+   *   health, hits  its pips, and how many of them are won on the line; the rest are won in the water.
    *   line          the tug of war (harder to hook and quicker to break free: the owner's word, 2026-12-24):
    *     fill          seconds of reeling that fill the bar for one hit.
    *     calm, thrash  seconds it tires for (reel), and seconds it thrashes for (let go): at least, and at most. How long

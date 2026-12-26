@@ -53,7 +53,7 @@ test('its shadow circles its log, the leaf is out of sight, and standing where t
   const seen = await pike(page);
   expect(seen.phase).toBe('lurking');
   expect(seen.shade).toBe(true);
-  expect(seen.health).toBe(6);
+  expect(seen.health).toBe(8);
   // Walblum is out there on his log, in the middle of its circle.
   const stranded = await rescue(page);
   expect([stranded.visible, stranded.phase, stranded.clip]).toEqual([true, 'stranded', 'scared']);
