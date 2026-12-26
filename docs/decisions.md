@@ -1087,3 +1087,18 @@ The owner's words: "The fishing was a little too easy and short. I only fought h
 - **Easy is as it was.**
 
 Supersedes: "half its pips go on the line" (milestone eleven, part two).
+
+## 2026-12-26: The owner's fourth play: the pike's opening is short, and fish to see underwater
+
+The owner's words: "Better but the pike says around too long for a second hit. He turns yellow and just kinda hangs out for you to stomp again." And: "We like seeing the bass and other fish swimming when we're underwater in the fishing scene. It would be cool to have other fish where he can swim underwater. The fishing scene has the most and biggest of course".
+
+- **What was wrong with the pike in the water**: no opening ever took two hits, but each was long. On Normal it was open, and gold, from the moment its jaws opened, through a second of warning and then three seconds of lying still. A quick player hit it before it ever snapped, so its attack never came.
+- **On Normal only the opening after its snap counts now**, as on Hard: it always gets its snap in first, and it is never gold while it attacks. The opening is 2 seconds (it was 4 in all) on Normal and 1.7 (1.9) on Hard. A player who takes 0.8 of a second to see the gold still gets a hit in every one (`tests/pike.test.ts`).
+- **A hit sends it straight down and away** on Normal and Hard (`flees`). The gold, the ring and the arrow go the moment it is hit, and the flash of a hit is white, because gold means a hit would count.
+- **Easy is as it was**: open from the moment its jaws open, and five seconds of lying still.
+- **Its attacks are untouched**, on every difficulty. Measured, 40 fights each by a player 0.4 of a second late, the middle one, on the floating log: Normal 32 seconds (28 before), Hard 33 (32 before), Easy 20 (as before).
+- **Shoals**: small perch, trout and bass, five or six together, going round in the clear water of every pool a hero can dive in (7 pools; 8 shoals on Easy, 10 on Normal and Hard). They part for a swimmer. They are scenery: the rules never see them.
+- **The fishing water keeps the most and the biggest**: 8 fish and the monster pike. No shoal has more than 6, no two are in sight of each other, each fish is smaller than its like at the jetty, and none is a pike or comes near the fishing or Walblum.
+- **They are drawn only when the picture is under the water**, so there is never a small fish, or its shadow, that looks like one to cast at, and above the water they cost nothing. Under it a shoal is one draw and at most 9,200 triangles (the frames there have 290 to 600 thousand; the dock has 840). Lower quality tiers draw fewer.
+
+Supersedes: "a hit counts from the moment they open, 3 s spent" on Normal and "1.9 s spent" on Hard (2026-11-25), and "The pike's attacks on the log stay as they are" (2026-11-30) as far as the opening goes.

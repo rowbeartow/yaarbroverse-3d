@@ -699,6 +699,10 @@ const boot = (): void => {
       get fishing() {
         return view && game.fishing ? { ...view.fishingInfo(), phase: game.fishing.phase, catches: game.catches.length } : null;
       },
+      /** The shoals to see underwater, if the level has any: how many, their fish, and how many are drawn now. */
+      get shoals() {
+        return view ? view.shoalInfo() : null;
+      },
       /** The level's water, if it has any: pools drawn, splashes showing, and how far under the picture is. */
       get water() {
         return view ? view.waterInfo() : null;

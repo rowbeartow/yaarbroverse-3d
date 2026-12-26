@@ -47,6 +47,7 @@ import { nearestRopeEnd } from '../game/rope';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SPECIES, fishingPoint, type FishingEvent, type FishingState, type Species } from '../game/fishing';
 import { FISH_MODELS, FishingView } from './fishing';
+import { SHOAL_MODEL, Shoals } from './shoals';
 import { PikeView, lineLook } from './pike';
 import { leapOf } from './pike-leap';
 import { RescueView, WALBLUM_MODEL } from './rescue';
@@ -174,6 +175,8 @@ interface LevelView extends LevelSolids {
   weeds: WeedBeds | LilyBeds | null;
   /** The level's fishing spot drawn, if it has one. */
   fishing: FishingView | null;
+  /** Small fish to see underwater, if the level has pools and their model. */
+  shoals: Shoals | null;
   /** The level's monster pike drawn, if it has one. */
   pike: PikeView | null;
   /** The level's rescue drawn (Walblum), if it has one. */
@@ -458,6 +461,18 @@ export class GroveView {
       fishing = new FishingView(level.fishing, models, this.tier.simple, water, deck?.top ?? level.fishing.surface, deck ?? null);
       root.add(fishing.group);
     }
+    this.levelView?.shoals?.dispose();
+    let shoals: Shoals | null = null;
+    const shoalModel = level.water?.length ? this.assets.models.get(SHOAL_MODEL) : undefined;
+    if (shoalModel) {
+      const full = new Map<'perch' | 'bass' | 'trout', GLTF>();
+      for (const kind of ['perch', 'bass', 'trout'] as const) {
+        const loaded = this.assets.models.get(FISH_MODELS[kind]);
+        if (loaded) full.set(kind, loaded);
+      }
+      shoals = new Shoals(level, shoalModel, full, this.tier.simple);
+      root.add(shoals.group);
+    }
     this.levelView?.pike?.dispose();
     let pike: PikeView | null = null;
     const pikeModel = level.pike ? this.assets.models.get(FISH_MODELS.pike) : undefined;
@@ -473,7 +488,7 @@ export class GroveView {
       root.add(rescue.group);
     }
     this.fishingEvents = [];
-    this.levelView = { ...solids, root, forest, scatter, release, lake, water, ropes, stones, under, pickups, weeds, fishing, pike, rescue };
+    this.levelView = { ...solids, root, forest, scatter, release, lake, water, ropes, stones, under, pickups, weeds, fishing, shoals, pike, rescue };
     this.swimEvents = [];
     this.turn.snap(this.turn.yaw);
     this.routeStood = null;
@@ -962,6 +977,7 @@ export class GroveView {
     fog.far = this.mist.far + (UNDERWATER.fogFar - this.mist.far) * below;
     setUnder(below);
     this.levelView?.under?.update(p, below, fog.near, fog.far, WIND.time.value);
+    this.levelView?.shoals?.update(at, below > 0, this.beaconDt);
   }
 
   /**
@@ -1136,6 +1152,11 @@ export class GroveView {
     return this.levelView?.fishing?.info() ?? null;
   }
 
+  /** The shoals: how many the level has, and how many of their fish are drawn now, or null in a level with none. */
+  shoalInfo(): ReturnType<Shoals['info']> | null {
+    return this.levelView?.shoals?.info() ?? null;
+  }
+
   /** How many huckleberries and hidden leaves are drawn now, or null in a level with none. */
   pickupsShown(): { berries: number; leaves: number } | null {
     return this.levelView?.pickups?.shown ?? null;
@@ -1192,6 +1213,7 @@ export class GroveView {
   private applyDetail(): void {
     if (!this.levelView) return;
     this.levelView.scatter.setDetail(this.tier.detail);
+    this.levelView.shoals?.setDetail(this.tier.detail);
     this.levelView.forest.setDetail(this.tier.detail);
     for (const crown of this.levelView.forest.crowns) crown.castShadow = this.tier.crownShadows;
   }

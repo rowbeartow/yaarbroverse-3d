@@ -195,3 +195,24 @@ test('the way under the arch shows from above: a dark opening at the waterline o
   expect(parts).toEqual(['arch-daylight', 'arch-daylight', 'arch-light', 'arch-light', 'arch-opening', 'arch-opening']);
   expect(problems).toEqual([]);
 });
+
+test('on the lake a shoal is there to see on a dive, and from above there is never a fish of it', async ({ page }) => {
+  const problems = await open(page, 'level=cocolalla');
+  await play(page, 'Yaarbro', 'normal');
+  const shoals = (): Promise<{ shoals: number; fish: number; shown: number }> => page.evaluate(() => (window as unknown as { __grove: { shoals: { shoals: number; fish: number; shown: number } } }).__grove.shoals);
+  await frames(page, 3);
+  const above = await shoals();
+  expect(above.shoals).toBeGreaterThanOrEqual(7);
+  expect(above.fish).toBeGreaterThanOrEqual(35);
+  expect(above.shown).toBe(0);
+  // Into the water off the beach, and under.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { __grove: { game: any } }).__grove;
+    const pool = game.level.water.find((w: { id: string }) => w.id === 'shore-water');
+    Object.assign(game, { x: 10, z: -5.5, y: pool.floor + 1, vx: 0, vy: 0, vz: 0, swimming: true, waterId: pool.id, under: true, dived: true, grounded: false, groundId: null, breath: 99 });
+  });
+  await expect.poll(async () => (await shoals()).shown, { timeout: 30_000 }).toBeGreaterThan(0);
+  // Never more at once than swim at the jetty.
+  expect((await shoals()).shown).toBeLessThan(8);
+  expect(problems).toEqual([]);
+});

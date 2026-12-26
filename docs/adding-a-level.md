@@ -163,6 +163,7 @@ A level can have huckleberries and hidden leaves (`src/game/collect.ts`): give i
 
 ### Weed beds and log booms
 
+- **Shoals**: every pool gets small fish to see underwater, with nothing to set up. `src/view/shoal-spots.ts` finds clear water for them beside the way through, 4 m of it round their middle; a pool with none has no shoal (`tests/shoals.test.ts` checks the lake's). Their model comes with a level that has fishing.
 - **Weed**: give a pool `weeds`, a list of boxes seen from above. A swimmer at the surface in one goes at under half speed (`SWIM.weedSlow`); underwater there is none. Lay a bed across the straight line, so going round it or under it is a choice. `src/view/weed-beds.ts` draws every bed in a level in one draw, and never past the box.
 - **Log boom**: a `log` solid floating across a pool with `noClimb: true`, about 0.9 m thick with its middle at the surface. A swimmer cannot get onto it or through it: the way past is round its end, or under it. Leave a gap at one end, and put the next boom's gap at the other, so the swim changes direction. Keep the first boom further than a jump from any bank over the water, and end a boom at the real shore: `tests/lake.test.ts` found a gap that was inside an island.
 

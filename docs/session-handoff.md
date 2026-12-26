@@ -25,6 +25,7 @@ On the branch `claude/lake-gameplay-fixes-8jk1e2`, in a draft pull request. **It
 - **After his first play of them** ("It all is much better"), two changes: the pike is never red (gold while reeling counts, its own colours otherwise), and a jump into the water no longer brings the underwater view in and out. `diving` in `src/game/game.ts` tells a dive from a plunge, `PictureTurn` in `src/view/swim-camera.ts` is which way the picture faces, and `tests/jump-in.test.ts` jumps off the jetty, the dock, the boardwalk and the pike's log every way.
 - **After his second play** (2026-12-26, "Improved"): the fight's bars moved to the top of the screen (`#boss.top`, `#line` and the `--fight-*` sizes on `#hud` in `src/style.css`), and the pike on Normal is less regular (`angry` and `again` in `pike.line`; `wait`, `sides` and `twice` beside the log).
 - **After his third play** (2026-12-26, "a little too easy and short"): the pike runs with the line and it has to be won back (`bolt`, `boltFor`, `boltRun`, `tell` in `pike.line`; `lineTaken` and `gather` in `src/game/fishing.ts`), and more of its hits are on the line (`hits`). To make it shorter or longer, turn `hits` first, then `bolt`. `tests/pike.test.ts` holds how long a fight lasts.
+- **After his fourth play** (2026-12-26, "stays around too long for a second hit"): on Normal and Hard the pike is open only after its snap, for a shorter time, and a hit sends it away at once (`guarded`, `rest` and `flees` in `pike`). And **shoals** to see underwater in every pool: where they swim is `src/view/shoal-spots.ts` (worked out from the level, `tests/shoals.test.ts`), drawn by `src/view/shoals.ts` from `assets/fish/shoal.glb` (made by `tools/shoal-fish.mjs`).
 - **What only he can judge**: the frame rate on Hard in Safari (the counts are in the pull request), and whether the pike is now too hard on Hard. The numbers to turn first are `snap`, `slack` and `sight` in `pike.line`.
 
 ## First: what the playtests changed
@@ -66,7 +67,7 @@ The owner and the kids could not catch a fish on the Mac; the controls were rewo
 - **The controls**: press the button for a ring (it stays where it is put), move it with the stick or the arrows, press again to cast; press on the bite; hold to reel, let go through a thrash; with nothing at the lure, hold to wind in. Jump is not a fishing button. Touch is the same, on the round button.
 - **What a player is shown**: a shaft of light on the ring; a "!" over the bobber on a bite; "Let go! It is about to thrash" in big letters over the line bar; the splash sound at the warning.
 - **The numbers** are `fishing` in the lake's `difficulty.ts` and `FISHING` in `src/game/fishing.ts`.
-- **The pike's attacks on the log stay as they are** (the owner: a little easy and predictable, still fun). Do not retune them unless he asks.
+- **The pike's attacks on the log**: he asked for the opening to be shorter (2026-12-26). The attacks themselves stay as they are unless he asks.
 
 ## Start here
 
