@@ -193,6 +193,8 @@ export interface BossHero {
   grounded: boolean;
   striking: boolean;
   pouncing: number;
+  /** Where its move strikes from, when that is not its middle (see `strikesAt` in game.ts). */
+  strikesAt?: { x: number; z: number } | null;
 }
 
 export const newBoss = (spot: BossSpot): Boss => ({
@@ -439,11 +441,14 @@ export const stepBoss = (
   const apart = Math.hypot(hero.x - boss.x, hero.z - boss.z);
   const overlapping = apart < heroRadius + spot.radius;
   const touching = overlapping && hero.y < top && hero.y + hero.bodyHeight > boss.y;
+  // A pounce strikes with what is at the front of it. Only the middle of a hero can be hurt.
+  const front = hero.strikesAt;
+  const struck = touching || (front ? Math.hypot(front.x - boss.x, front.z - boss.z) < heroRadius + spot.radius && hero.y < top && hero.y + hero.bodyHeight > boss.y : false);
   // Feet a little under its top still count as landing on it, as much as the level helps with ledges.
   const stomp = overlapping && hero.vy < -BOSS.stompSpeed && previousY >= top - Math.max(0.1, stompHelp) && hero.y <= top;
   const open = bossOpen(boss);
   const settled = boss.phase !== 'intro' && boss.phase !== 'stagger' && boss.phase !== 'roar';
-  if (settled && open && (stomp || (touching && hero.striking))) {
+  if (settled && open && (stomp || (struck && hero.striking))) {
     boss.health -= 1;
     boss.acorns = [];
     const speed = Math.hypot(hero.vx, hero.vz);

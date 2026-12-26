@@ -238,6 +238,8 @@ export interface HeroBody {
   bodyHeight: number;
   striking: boolean;
   pouncing: number;
+  /** Where its move strikes from, when that is not its middle: Caputo's pounce, at his head. */
+  strikesAt?: { x: number; z: number } | null;
 }
 
 /** What one step of one enemy did to the hero. */
@@ -569,9 +571,14 @@ export const stepEnemy = (
   const overlapping = apart < heroRadius + body.radius;
   const touching = overlapping && hero.y < body.top && hero.y + hero.bodyHeight > body.bottom;
   const stomp = overlapping && hero.vy < -ENEMY.stompSpeed && previousY >= body.top - 0.1 && hero.y <= body.top;
+  // A pounce strikes with what is at the front of it. Only the middle of a hero can be hurt.
+  const front = hero.strikesAt;
+  const struck =
+    touching ||
+    (front ? Math.hypot(front.x - enemy.x, front.z - enemy.z) < heroRadius + body.radius && hero.y < body.top && hero.y + hero.bodyHeight > body.bottom : false);
   // The step that ends an attack still counts as part of it.
   const dangerous = isDangerous(enemy) || outcome.entered.includes('rest');
-  if (enemy.flash <= 0 && (touching || stomp) && (hero.striking || stomp)) {
+  if (enemy.flash <= 0 && ((struck && hero.striking) || stomp)) {
     enemy.hits -= 1;
     enemy.flash = ENEMY.flash;
     enemy.acorn = null;

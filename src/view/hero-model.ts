@@ -20,6 +20,7 @@ import {
   LoopOnce,
   LoopRepeat,
   MeshLambertMaterial,
+  Quaternion,
   Vector3,
   type AnimationAction,
   type AnimationClip,
@@ -32,11 +33,17 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRigged } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MOVE, type HeroName } from '../game/hero';
 import { airPhase, approach, groundMix, landingWeight, movingShare, nextGait, strideBeat, strideRate, type Gait, type GaitBands } from './hero-motion';
+import { CAT_POSE, CURVE_BONES, bendOf } from './cat-pose';
 import { CAST, GAME_UNIT, type Grips, type JawGrip } from './held-tackle';
 import type { HeroInfo, HeroTackle, HeroView, Pose } from './heroes';
 
 /** How fast a roll clip turns at full rolling speed, against how it was made. */
 const ROLL_RATE = 1.6;
+
+/** Kept for working out a curve, so a frame makes no new ones. */
+const UP_AXIS = new Vector3();
+const AXIS = new Vector3();
+const TURN = new Quaternion();
 
 export type ClipRole = 'idle' | 'walk' | 'trot' | 'run' | 'jump' | 'fall' | 'land' | 'roll' | 'tread' | 'swim' | 'under' | 'climb' | 'shake' | 'reach' | 'catch' | 'hang' | 'release' | 'cast' | 'reel' | 'show';
 
@@ -101,6 +108,8 @@ export interface HeroModelSpec {
   shadow: { across: number; along: number };
   /** Where a portrait camera should look, and from how far. */
   portrait: { height: number; distance: number };
+  /** Goes on four legs, with the bones named in cat-pose.ts to curve him through a turn. */
+  fourLegged?: boolean;
   /**
    * Swimming. The rules float a swimmer with its feet `SWIM.float` under the
    * surface; each clip is raised (metres) so the hero sits in the water the
@@ -231,6 +240,7 @@ export const HERO_MODELS: Record<HeroName, HeroModelSpec> = {
     gaits: { trot: { down: 0.3, up: 0.34 }, run: { down: 0.63, up: 0.68 } },
     shadow: { across: 1.1, along: 1.8 },
     portrait: { height: 0.95, distance: 2.45 },
+    fourLegged: true,
   },
 };
 
@@ -312,6 +322,7 @@ export class ModelHero implements HeroView {
   readonly root = new Group();
   readonly shadow: { across: number; along: number };
   readonly portrait: { height: number; distance: number };
+  readonly fourLegged: boolean;
   private readonly body = new Group();
   private readonly mixer: AnimationMixer;
   private readonly actions: Partial<Record<ClipRole, AnimationAction>> = {};
@@ -348,6 +359,13 @@ export class ModelHero implements HeroView {
   private hands: { right: Object3D; left: Object3D } | null = null;
   private head: Object3D | null = null;
 
+  /** For a four-legged hero: how bent he is by a turn (-1 to 1), how far he leans into it, and the tilt he has taken up from the ground. */
+  private bent = 0;
+  private lean = 0;
+  private readonly tilt = { nose: 0, side: 0 };
+  /** The bones that curve, with the way his clips left each one: put back before the clips play on. */
+  private readonly curve: { bone: Object3D; share: number; from: Quaternion }[] = [];
+
   /** Materials made for this hero alone (see `simple` and `ghost`), freed with it. */
   private readonly ownMaterials: Material[] = [];
 
@@ -364,6 +382,7 @@ export class ModelHero implements HeroView {
   ) {
     this.shadow = spec.shadow;
     this.portrait = spec.portrait;
+    this.fourLegged = Boolean(spec.fourLegged);
     this.clipNames = source.animations.map((clip) => clip.name);
 
     // Each hero on screen gets its own copy of the skeleton; the meshes and
@@ -446,6 +465,12 @@ export class ModelHero implements HeroView {
     for (const name of spec.rope?.grip ?? []) {
       const bone = model.getObjectByName(name);
       if (bone) this.gripBones.push(bone);
+    }
+    if (spec.fourLegged) {
+      for (const { bone: name, share } of CURVE_BONES) {
+        const bone = model.getObjectByName(name);
+        if (bone) this.curve.push({ bone, share, from: bone.quaternion.clone() });
+      }
     }
     // Fishing: the cast and the landed fish are held as poses that follow the rules' clock; reeling loops.
     for (const role of ['cast', 'show'] as const) {
@@ -679,14 +704,45 @@ export class ModelHero implements HeroView {
     // Underwater the body tips along its way up or down.
     const wantTip = pose.water === 'under' ? Math.max(-0.3, Math.min(0.3, 0.5 * Math.atan2(pose.rise, Math.max(1.5, pose.pace * MOVE.walkSpeed)))) : 0;
     this.tip = approach(this.tip, wantTip, 6, dt);
-    this.body.rotation.x = -this.tip - ropeTilt;
+    this.followGround(pose, dt);
+    this.body.rotation.x = -this.tip - ropeTilt - this.tilt.nose;
+    this.body.rotation.z = this.tilt.side + this.lean;
     // Each clip sits at its own depth in the water.
     const lift = this.wet * ((1 - this.deep) * (swimSpec.tread + (swimSpec.swim - swimSpec.tread) * movingShare(pose.pace)) + this.deep * swimSpec.under);
     this.body.position.y = climbing ? 0 : lift;
+    for (const { bone, from } of this.curve) bone.quaternion.copy(from);
     this.mixer.update(dt);
+    this.curveThrough();
 
     this.squashed *= Math.exp(-dt * 10);
     this.body.scale.set(1 + this.squashed * 0.5, 1 - this.squashed, 1 + this.squashed * 0.5);
+  }
+
+  /** Takes up the tilt of what a four-legged hero stands on, and the lean and curve of the turn he is in. */
+  private followGround(pose: Pose, dt: number): void {
+    if (!this.fourLegged) return;
+    const rate = pose.grounded ? CAT_POSE.settle : CAT_POSE.level;
+    this.tilt.nose = approach(this.tilt.nose, pose.tilt?.nose ?? 0, rate, dt);
+    this.tilt.side = approach(this.tilt.side, pose.tilt?.side ?? 0, rate, dt);
+    const bend = bendOf(pose.turning ?? 0);
+    this.bent = approach(this.bent, bend, CAT_POSE.ease, dt);
+    // He leans only as hard as he is running: a slow turn is all curve. Leaning to his left lowers his left side.
+    this.lean = approach(this.lean, pose.grounded ? -bend * pose.pace * CAT_POSE.lean : 0, CAT_POSE.ease, dt);
+  }
+
+  /** Curves a four-legged hero through his turn, each bone about the upright, on top of whatever his clips did. */
+  private curveThrough(): void {
+    if (this.curve.length === 0) return;
+    for (const each of this.curve) each.from.copy(each.bone.quaternion);
+    if (Math.abs(this.bent) < 0.005) return;
+    this.body.updateWorldMatrix(true, true);
+    const up = UP_AXIS.set(0, 1, 0).transformDirection(this.body.matrixWorld);
+    for (const { bone, share } of this.curve) {
+      if (!bone.parent) continue;
+      // The upright, as this bone's own parent sees it.
+      const axis = AXIS.copy(up).applyQuaternion(bone.parent.getWorldQuaternion(TURN).invert());
+      bone.quaternion.premultiply(TURN.setFromAxisAngle(axis, this.bent * share * CAT_POSE.curve));
+    }
   }
 
   /**

@@ -4,6 +4,7 @@
 // bot plays any level built from solids.
 
 import { bossDangerous, bossFighting, bossOpen, type Boss, type BossSpot } from '../../src/game/boss';
+import { CAT } from '../../src/game/cat';
 import type { Enemy } from '../../src/game/enemy';
 import { Game, type Input } from '../../src/game/game';
 import { MOVE, STEP } from '../../src/game/hero';
@@ -196,8 +197,14 @@ export class Bot {
       // Jump at a step too high to walk up, once close to it.
       const tooHighToStep = next !== undefined && topAt(next, aim.x, aim.z) > game.y + level.ledgeHelp;
       const closeToStep = next !== undefined && distanceToEdge(next, game.x, game.z) < 1.3;
+      // Caputo's head stops at a rock well before his feet reach the edge under it: jump it from there, as a player would.
+      const face = { x: game.x + Math.sin(game.facing) * CAT.headAhead, z: game.z + Math.cos(game.facing) * CAT.headAhead };
+      const faceToRock =
+        game.hero === 'Caputo' &&
+        push === 1 &&
+        level.solids.some((s) => !s.gone && topAt(s, face.x, face.z) > game.y + CAT.chestHeight && s.bottom < game.y + game.bodyHeight && touchesFromAbove(s, face.x, face.z, CAT.headRadius + 0.05));
       // Never while still running to a corner: the turn comes first.
-      pressJump = easing && (edgeAhead || (tooHighToStep && closeToStep));
+      pressJump = easing && (edgeAhead || faceToRock || (tooHighToStep && closeToStep));
     }
     // Hold Jump all the way up for a full jump, then let go.
     if (pressJump) this.holdingJump = true;

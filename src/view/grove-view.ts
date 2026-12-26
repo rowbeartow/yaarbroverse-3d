@@ -31,6 +31,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { Game, GameEvent } from '../game/game';
 import { MOVE, type HeroName } from '../game/hero';
+import { angleBetween } from '../game/cat';
 import { touchesPillar } from '../game/reef';
 import { SWIM } from '../game/swim';
 import { surfaceBelow, topAt, type Level } from '../game/level';
@@ -53,6 +54,7 @@ import { leapOf } from './pike-leap';
 import { RescueView, WALBLUM_MODEL } from './rescue';
 import { PickupsView } from './pickups';
 import { WeedBeds } from './weed-beds';
+import { drawnFacing, tiltOn } from './cat-pose';
 import { ROUTE_CAMERA, cameraFor, followsRoute, forwardOf, placesCamera } from './route-camera';
 import { ENEMY_MODELS, EnemyView, modelFileFor, modelFilesOf } from './enemies';
 import { enemiesInSight } from './sight';
@@ -620,9 +622,15 @@ export class GroveView {
     if (hooked && Math.hypot(hooked.x - x, hooked.z - z) > 0.5) facing = Math.atan2(hooked.x - x, hooked.z - z);
     // A hero who fishes with his jaws turns to the boards he flings his catch onto (it is settled a frame behind, which the easing hides).
     facing = (game.fishing ? levelView.fishing?.showFacing(game.fishing, hero) : null) ?? facing;
-    let turn = facing - hero.root.rotation.y;
-    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-    hero.root.rotation.y += turn * (1 - Math.exp(-14 * dt));
+    const drawnBefore = hero.root.rotation.y;
+    if (hero.fourLegged && !game.swimming && !game.fishing) hero.root.rotation.y = drawnFacing(drawnBefore, facing, dt);
+    else {
+      let turn = facing - drawnBefore;
+      turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+      hero.root.rotation.y += turn * (1 - Math.exp(-14 * dt));
+    }
+    // A hero on four legs curves through his turns and stands along a log that tips.
+    const footing = hero.fourLegged && game.grounded ? level.solids.find((s) => s.id === game.groundId) : undefined;
     // On a rope the hero hangs in line with it, hands at its end; off it, upright again.
     // Reaching out as a rope comes near in the air; hanging from one.
     const ropeNear = !game.swinging && !game.grounded && !game.swimming && game.ropes.length > 0 && nearestRopeEnd(game) < ROPE_REACH_SHOWN;
@@ -637,6 +645,10 @@ export class GroveView {
         climbing: game.climbing > 0 ? 1 - game.climbing / SWIM.climbTime : null,
         rope: game.swinging ? 'hang' : ropeNear ? 'reach' : null,
         fishing: fishingPose(game.fishing),
+        ...(hero.fourLegged && dt > 0 && {
+          turning: angleBetween(drawnBefore, hero.root.rotation.y) / dt,
+          tilt: tiltOn(footing?.slopeZ ?? 0, hero.root.rotation.y),
+        }),
       },
       dt,
     );

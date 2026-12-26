@@ -2,6 +2,17 @@
 
 Last updated: 2026-12-24. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. Milestone eleven, part two is otherwise where it was: the pike fight and the rescue are live; Walblum's kick, Claw Slash and seven sounds wait for his OK on their pages. Everything under "The record" is as earlier sessions wrote it.
 
+## How Caputo moves (2026-12-26): built, waiting for the owner's OK
+
+Four changes, in a draft pull request. **It does not merge before he has played it and said yes.** What changed and why is in `docs/decisions.md`; where it is:
+
+- **The rules**: `src/game/cat.ts` (every number is in `CAT`: how fast he turns, where his head and rump are, where a pounce strikes), used by `src/game/game.ts` only when the hero is Caputo. The pounce's numbers are in `MOVE` (`src/game/hero.ts`): `pounceSpeed`, `pounceSlowing`, `pounceBrake`.
+- **The drawing**: `src/view/cat-pose.ts` (`CAT_POSE`: lean, curve, how fast he takes up a tilt) and `followGround` and `curveThrough` in `src/view/hero-model.ts`, for a hero with `fourLegged` in `HERO_MODELS`.
+- **His play page**: `node tools/preview/caputo-play.mjs <folder or file.html>`, opening at the mushroom and the tipping logs as Caputo.
+- **The checks**: `tests/cat.test.ts` and `tests/moves.test.ts`. The bot as Caputo gets through the lake on Hard with a heart lost now, where it lost none: a crocodile catches him in the long swim, whose rules have not changed, because he gets there a moment later (it did the same before when he was started a second late). The lake is not played as Caputo, so `mayLose` in `tests/lake.test.ts` lets that one heart go.
+- **Known and left**: his front paws still stand on air at an edge, and his ghost is drawn level on a tipped log.
+- **If he turns too slowly for the kids**, raise `turnSlow` and `turnFast` in `CAT`.
+
 ## The storybook look (2026-12-24): both levels have it
 
 The owner asked for a graphics overhaul (`docs/decisions.md`, 2026-12-23). The whole Bouncing Grove is in the new look: he played it, said "Looks great", and measured 60 frames a second on Hard on his Mac. It went live on 2026-12-23 (pull request 111). Cocolalla Lake is drawn in it too, above and below the water. On 2026-12-24 he played it on its preview page, said the frame rate stayed consistent and that the look of it is great, and asked for it to be published (pull request 112).

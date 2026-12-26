@@ -1102,3 +1102,16 @@ The owner's words: "Better but the pike says around too long for a second hit. H
 - **They are drawn only when the picture is under the water**, so there is never a small fish, or its shadow, that looks like one to cast at, and above the water they cost nothing. Under it a shoal is one draw and at most 9,200 triangles (the frames there have 290 to 600 thousand; the dock has 840). Lower quality tiers draw fewer.
 
 Supersedes: "a hit counts from the moment they open, 3 s spent" on Normal and "1.9 s spent" on Hard (2026-11-25), and "The pike's attacks on the log stay as they are" (2026-11-30) as far as the opening goes.
+
+## 2026-12-26: Caputo moves like a long animal on four legs
+
+The owner's words: "The Caputo physics aren't quite right" (2026-12-23), and, told the four things that were off in the grove, "Fix Caputo next" (2026-12-26). Built for him to play; it does not merge before he has said yes.
+
+- **He turns in an arc.** He spun about his own middle in a sixth of a second. Now he comes round at a cat's rate (8.5 radians a second at a run, 11 from standing), slower while what he is asked for is behind him, and curves through it: his head looks into the turn, he leans, and his tail swings out. A turn right about and back to a run takes 0.37 of a second (0.28 before). Turning back at an edge never carries him further past it than Yaarbro.
+- **His head and his rump stop at walls.** The rules had him as a post 0.8 m across and he is 2.3 m long, so his head went 0.6 m into things. His head now stops at anything that stands more than 0.9 m above his feet, and reaches over what is lower. A wall never pushes him off what he stands on. In the air only his head counts, and only against what is well above his feet, so jumping up onto a ledge works as before.
+- **What can hurt him has not grown**: enemies and acorns still have to reach his middle, so his longer body does not make the grove harder. His pounce strikes from his head, 0.7 m ahead of his middle, where the picture has it.
+- **He stands along a log that tips**, nose up, nose down or tipped sideways, and comes level in the air.
+- **The pounce keeps its speed.** It went at 12.8 m a second and dropped to 6.8 in one go in mid air. Now it starts at 12, twice a walk, and loses speed evenly until he lands at a run. It carries as far as before, to within 2 cm, however it is started, so nothing in the grove can be skipped or has moved out of reach. Letting go of the stick after the burst brings him down short.
+- **Unchanged**: his walk, his jump, where he can stand, everything about Yaarbro, and the lake. Best times and ghosts stay: no course has changed.
+
+Supersedes: the pounce's numbers of milestone three as far as its speed goes.

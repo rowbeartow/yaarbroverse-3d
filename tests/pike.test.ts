@@ -823,13 +823,15 @@ describe('the regen rule, and the end of the level', () => {
       const game = new Game(level, difficulty, 'Caputo');
       game.startOn('dock');
       // Jumping about where the leaf will hang.
+      let nearest = Infinity;
       for (let i = 0; i < 12 / STEP; i += 1) {
         const dx = level.leaf.x - game.x;
         const dz = level.leaf.z - game.z;
         const far = Math.hypot(dx, dz) || 1;
         game.step({ moveX: far > 0.3 ? dx / far : 0, moveZ: far > 0.3 ? dz / far : 0, jump: i % 50 < 25 });
+        nearest = Math.min(nearest, Math.hypot(level.leaf.x - game.x, level.leaf.z - game.z));
       }
-      expect(Math.hypot(level.leaf.x - game.x, level.leaf.z - game.z)).toBeLessThan(1.5);
+      expect(nearest).toBeLessThan(0.5);
       expect(game.complete).toBe(false);
       // Off the dock into the pike's water with the pike unhooked: it takes no notice, and nothing ends.
       const before = game.pike!.phase;

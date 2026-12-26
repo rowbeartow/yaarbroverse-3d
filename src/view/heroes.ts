@@ -31,6 +31,13 @@ export interface Pose {
    * on the line, or showing off a landed fish; with the seconds the rules have
    * spent in that phase, and whether the button is reeling. Left out otherwise.
    */
+  /**
+   * For a four-legged hero (see cat-pose.ts): how fast he is turning, radians
+   * a second to his left, and the tilt of what he stands on. Left out, he is
+   * straight and level.
+   */
+  turning?: number;
+  tilt?: { nose: number; side: number };
   fishing?: { phase: 'aim' | 'cast' | 'wait' | 'hooked' | 'show'; timer: number; reeling: boolean } | null;
 }
 
@@ -62,6 +69,8 @@ export interface HeroView {
   shadow: { across: number; along: number };
   /** Where a portrait camera should look, and from how far. */
   portrait: { height: number; distance: number };
+  /** Goes on four legs: he is drawn following the ground and curving through his turns (see cat-pose.ts). */
+  readonly fourLegged: boolean;
   animate(pose: Pose, dt: number): void;
   /** Something just happened: a jump, a landing, a bounce off a mushroom, the end of climbing out of the water, taking hold of a rope or letting go. */
   react(event: 'jump' | 'land' | 'bounce' | 'out' | 'catch' | 'letgo'): void;
