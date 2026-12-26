@@ -56,8 +56,10 @@ describe('a ghost replays the path it recorded', () => {
       total += off;
     }
     // Between samples the ghost goes in a straight line, so it cuts the corner
-    // where a mushroom turns a drop into a bounce. That is the most it is ever out.
-    expect(worst).toBeLessThan(0.6);
+    // where a mushroom, or a landing on the monster pike, turns a drop into a bounce.
+    // That is the most it is ever out: with a sample every 8 steps, a fall at 10 m/s
+    // turned into a rise at 11.5 is cut by up to (10 + 11.5) x 0.133 / 4 = 0.72 m.
+    expect(worst).toBeLessThan(0.73);
     // Over the whole run it is within a couple of centimetres of where the hero really was.
     expect(total / path.length).toBeLessThan(0.03);
     // On the beat of a sample it is where the hero was, to the nearest 2 cm.

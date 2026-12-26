@@ -4,7 +4,7 @@
 // same moment, so the two can be judged by eye; the L key does the same.
 // Everything else on the page is the game itself.
 //
-// Used by grove-preview.ts and lake-look-preview.ts. What is picked is kept in
+// Used by grove-preview.ts, lake-look-preview.ts and lake-play-preview.ts (which has no looks to compare). What is picked is kept in
 // this browser's storage, so it survives the reload a new place, difficulty or
 // hero needs.
 
@@ -23,6 +23,10 @@ export interface LookPage {
   kept: string;
   /** What the keys do there. */
   keys: string;
+  /** False on a page with nothing to compare: no switch to the look before. */
+  looks?: boolean;
+  /** What it opens on, before anything has been picked. */
+  first?: Partial<Record<'place' | 'difficulty' | 'panel', string>>;
 }
 
 const DIFFICULTIES: [string, string][] = [
@@ -31,9 +35,9 @@ const DIFFICULTIES: [string, string][] = [
   ['hard', 'Hard'],
 ];
 
-export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, keys }: LookPage): Promise<void> => {
+export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, keys, looks = true, first = {} }: LookPage): Promise<void> => {
   const HEROES = heroes.map((name): [string, string] => [name, name]);
-  const choice = { place: PLACES[0][0], difficulty: 'normal', hero: heroes[0] as string, mode: 'play', look: 'new', panel: 'shut' };
+  const choice = { place: PLACES[0][0], difficulty: 'normal', hero: heroes[0] as string, mode: 'play', look: 'new', panel: 'shut', ...first };
   type Key = keyof typeof choice;
   const allowed: Record<Key, string[]> = {
     place: PLACES.map(([id]) => id),
@@ -81,7 +85,7 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
   const panel = document.createElement('div');
   panel.id = 'preview-panel';
   panel.innerHTML = `<style>
-#preview-panel { position: fixed; top: 112px; left: 8px; z-index: 50; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(30em, 60vw);
+#preview-panel { position: fixed; top: 146px; left: 8px; z-index: 50; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(30em, 60vw);
   font: 600 13px/1.25 system-ui, sans-serif; color: #1d2a1f; }
 #preview-panel .row { display: flex; gap: 4px; flex-wrap: wrap; }
 #preview-panel button { font: inherit; padding: 8px 12px; border-radius: 999px; border: 0; cursor: pointer;
@@ -90,6 +94,7 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
 #preview-panel .look button { font-size: 16px; padding: 10px 16px; }
 #preview-panel .note { background: rgba(255,255,255,0.82); padding: 6px 10px; border-radius: 10px; font-weight: 500; margin: 0; }
 #preview-panel.shut .more { display: none; }
+#preview-panel.shut .note { max-width: 11.5em; }
 </style>`;
 
   const row = (options: [string, string][], key: Key, more: string, picked: () => void): void => {
@@ -126,7 +131,7 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
     settle = performance.now() + 4000;
     lowest = Infinity;
   };
-  row([['new', 'New look'], ['before', 'Look before']], 'look', 'look', recount);
+  if (looks) row([['new', 'New look'], ['before', 'Look before']], 'look', 'look', recount);
   row(PLACES, 'place', 'more', reload);
   row(DIFFICULTIES, 'difficulty', 'more', reload);
   if (HEROES.length > 1) row(HEROES, 'hero', 'more', reload);
@@ -136,7 +141,8 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
   note.textContent = keys;
   const rate = document.createElement('div');
   rate.className = 'note';
-  rate.textContent = 'Press L to switch looks.';
+  const tip = looks ? 'Press L to switch looks. ' : '';
+  rate.textContent = tip;
   const fold = document.createElement('button');
   const paintFold = (): void => {
     panel.classList.toggle('shut', choice.panel === 'shut');
@@ -152,7 +158,7 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
   panel.append(note, rate, fold);
 
   window.addEventListener('keydown', (event) => {
-    if (event.code !== 'KeyL' || event.repeat || event.metaKey || event.ctrlKey) return;
+    if (!looks || event.code !== 'KeyL' || event.repeat || event.metaKey || event.ctrlKey) return;
     choice.look = choice.look === 'new' ? 'before' : 'new';
     keep();
     for (const paint of paints) paint();
@@ -175,7 +181,7 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
     // A hidden tab draws nothing, which says nothing about the game.
     if (document.hidden) recount();
     else if (now > settle) lowest = Math.min(lowest, now60);
-    rate.textContent = `Press L to switch looks. Frames a second: ${now60} now, ${Number.isFinite(lowest) ? `${lowest} lowest` : 'lowest still counting'}. Picture quality: ${grove.stats?.tier ?? ''}`;
+    rate.textContent = `${tip}Frames a second: ${now60} now, ${Number.isFinite(lowest) ? `${lowest} lowest` : 'lowest still counting'}. Picture quality: ${grove.stats?.tier ?? ''}`;
   };
   requestAnimationFrame(count);
 

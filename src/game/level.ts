@@ -11,6 +11,7 @@ import type { Pickup } from './collect';
 import type { EnemySpot, EnemyTuning } from './enemy';
 import type { Motion, Piece } from './moving';
 import type { PikeSpot } from './pike';
+import type { Pillar } from './reef';
 import type { RescueSpot } from './rescue';
 import type { Rope } from './rope';
 import type { Water } from './swim';
@@ -124,6 +125,8 @@ export interface Level {
   fishing?: FishingSpot;
   /** Pools of deep water, if the level has any (see swim.ts). A hero in one swims; it is never a fall. */
   water?: Water[];
+  /** What else stands in the water and stops a swimmer (see reef.ts): the rocks where the swimming ends, and a pier's legs. */
+  pillars?: Pillar[];
   /** Seconds a hero can stay underwater before running out of breath. Left out, breath never runs out (Easy). */
   breath?: number;
   /** Ropes to swing on, if the level has any (see rope.ts). */
@@ -146,6 +149,8 @@ export interface Level {
   sections?: Section[];
   /** Short prompts, each shown the first time the hero stands on that solid. */
   hints?: Record<string, string>;
+  /** What to say to a swimmer beside steps that still hang folded (a `lower` piece: see moving.ts), and when they swing down. */
+  stepHints?: { folded: string; lowered: string };
   /** The line shown when the leaf is reached. */
   goalLine?: string;
 }

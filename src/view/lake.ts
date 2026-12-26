@@ -1,13 +1,13 @@
 // The surroundings of a lake level (Cocolalla): a wooded shore round the south,
 // west and east of the water with rocks and reeds at the waterline, open
 // water to the north reaching off to the Selkirk mountains, any wooded island
-// the level has, and log booms that mark where the swimming stops. Looks
+// the level has, and rocks that mark where the swimming stops. Looks
 // only: what a hero can stand on or swim in comes from the level.
 //
 // It lays itself out from the level's own pools. The box that holds them all
 // is the lake: the shore rises just outside it on three sides, and the open
-// water carries on to the north. A log boom floats along every edge of a pool
-// that is not shore or rock, because the sides of a pool hold a swimmer in. A
+// water carries on to the north. Rocks stand along every edge where the swimming
+// stops and there is no shore, where the rules have them (../game/reef.ts). A
 // solid of kind `island` is drawn here as a steep, wooded rise. No pine stands
 // where it would come between the camera and the route.
 
@@ -16,7 +16,7 @@ import {
   BackSide,
   BufferGeometry,
   Color,
-  CylinderGeometry,
+  IcosahedronGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -55,8 +55,6 @@ export const LAKE_LOOK = {
   islandPineIn: 6,
   /** No pine stands this close to the line from the camera to any part of the route. */
   clearOfView: 9,
-  /** The log boom: how long each log is. */
-  boomLog: 6.2,
   /** The mountains across the water: how far off they are drawn, and how high the tallest stand. */
   /** The haze over the lake: clearer than the forest's mist, so the far shore shows. */
   haze: { near: 70, far: 230 },
@@ -422,56 +420,23 @@ export const buildLake = (level: Level, materials: Materials, decor: Decor, rand
   trunks.castShadow = true;
   group.add(trunks);
 
-  // ---------- The log booms ----------
-  // Logs end to end on the water, chained, along every edge of a pool where the swimming
-  // stops and nothing else shows it: not along the shores, and not where rock or a bank stands.
-  const booms: Array<{ x: number; z: number; alongX: boolean }> = [];
-  const seen = new Set<string>();
-  const boomAt = (x: number, z: number, alongX: boolean): void => {
-    const key = `${Math.round(x * 2)}:${Math.round(z * 2)}:${alongX}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    if (level.solids.some((s) => Math.abs(s.x - x) < s.halfX + 0.6 && Math.abs(s.z - z) < s.halfZ + 0.6 && s.top > water.surface - 0.5 && s.bottom < water.surface)) return;
-    booms.push({ x, z, alongX });
-  };
-  const close = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
-  for (const p of pools) {
-    const acrossCount = Math.max(1, Math.round((p.maxX - p.minX) / LAKE_LOOK.boomLog));
-    const alongCount = Math.max(1, Math.round((p.maxZ - p.minZ) / LAKE_LOOK.boomLog));
-    for (let i = 0; i < acrossCount; i += 1) {
-      const x = p.minX + ((i + 0.5) / acrossCount) * (p.maxX - p.minX);
-      // The south edge of the lake is shore; every other east-west edge gets a boom.
-      boomAt(x, p.minZ, true);
-      if (!close(p.maxZ, water.maxZ)) boomAt(x, p.maxZ, true);
-    }
-    for (let i = 0; i < alongCount; i += 1) {
-      const z = p.minZ + ((i + 0.5) / alongCount) * (p.maxZ - p.minZ);
-      if (!close(p.minX, water.minX)) boomAt(p.minX, z, false);
-      if (!close(p.maxX, water.maxX)) boomAt(p.maxX, z, false);
-    }
-  }
-  const boom = new InstancedMesh(new CylinderGeometry(0.34, 0.36, LAKE_LOOK.boomLog - 0.25, 10, 1), materials.bark, Math.max(booms.length, 1));
-  boom.count = booms.length;
-  boom.castShadow = true;
-  boom.receiveShadow = true;
-  boom.name = 'lake-boom';
-  const boomBob = booms.map(() => random() * TAU);
-  const placeBoom = (time: number): void => {
-    booms.forEach((log, i) => {
-      const drift = Math.sin(i * 1.7) * 0.2;
-      place.position.set(log.x + (log.alongX ? 0 : drift), water.surface + 0.08 + Math.sin(time * 1.1 + boomBob[i]) * 0.04, log.z + (log.alongX ? drift : 0));
-      const roll = Math.sin(time * 0.8 + boomBob[i]) * 0.03 + Math.sin(i * 2.3) * 0.05;
-      // The log's own length runs up and down until it is laid over: along z, or along x.
-      if (log.alongX) place.rotation.set(0, roll, Math.PI / 2);
-      else place.rotation.set(Math.PI / 2, 0, roll);
-      place.scale.set(1, 1, 1);
-      place.updateMatrix();
-      boom.setMatrixAt(i, place.matrix);
-    });
-    boom.instanceMatrix.needsUpdate = true;
-  };
-  placeBoom(0);
-  group.add(boom);
+  // ---------- The reefs ----------
+  // Rocks standing out of the water wherever the swimming stops, each where the rules have it.
+  const rocks = (level.pillars ?? []).filter((p) => p.kind === 'rock');
+  const reef = new InstancedMesh(new IcosahedronGeometry(1, 1), materials.rock, Math.max(rocks.length, 1));
+  reef.count = rocks.length;
+  reef.castShadow = true;
+  reef.receiveShadow = true;
+  reef.name = 'lake-reef';
+  rocks.forEach((rock, i) => {
+    place.position.set(rock.x, water.surface - 0.6, rock.z);
+    place.rotation.set(0, i * 2.4, 0);
+    place.scale.set(rock.radius * 1.05, rock.top - water.surface + 0.6, rock.radius * 1.05);
+    place.updateMatrix();
+    reef.setMatrixAt(i, place.matrix);
+  });
+  reef.computeBoundingSphere();
+  group.add(reef);
 
   // ---------- The sky, with the mountains across the water ----------
   const glowTurn = Math.atan2(-0.85, 0.5) / TAU;
@@ -487,9 +452,7 @@ export const buildLake = (level: Level, materials: Materials, decor: Decor, rand
     group,
     sky,
     crowns,
-    update(time) {
-      placeBoom(time);
-    },
+    update() {},
     lakeBed: true,
     fog: LAKE_LOOK.haze,
     setDetail(share) {

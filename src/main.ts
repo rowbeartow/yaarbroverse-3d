@@ -43,7 +43,7 @@ import { Players, endBests, ghostOn, isBiggestYet, type CatchOutcome, type EndBe
 import { DiveHint, diveHintText } from './ui/dive-hint';
 import { fishingButton, fishingHint, fishingNews } from './ui/fishing-words';
 import { pikeNews, rescueNews } from './ui/pike-words';
-import { onSpot } from './game/fishing';
+import { lineTaken, onSpot } from './game/fishing';
 import { Picker } from './ui/picker';
 import { Screens, isTouchDevice, loadChoice, needsTurning, type Choice } from './ui/screens';
 import { Who, badge } from './ui/who';
@@ -100,9 +100,9 @@ const boot = (): void => {
   let mode: Mode = 'start';
   let before = { x: game.x, y: game.y, z: game.z };
   let owed = 0;
-  // The stick follows the camera; underwater, where the camera follows the swimmer, a held direction keeps its meaning.
+  // The stick follows the camera; in the water, where the camera may follow the swimmer, a held direction keeps its meaning from the splash on.
   const stickFrame = new StickFrame();
-  const steer = (input: Input): Input => (view ? stickToLevel(input, stickFrame.facing(input, view.facing, view.swimView)) : input);
+  const steer = (input: Input): Input => (view ? stickToLevel(input, stickFrame.facing(input, view.facing, view.swimView || game.swimming)) : input);
   let sinceGoal = 0;
   let turned = false;
   const seen = new Set<string>();
@@ -426,10 +426,16 @@ const boot = (): void => {
     // The monster pike has the same bar: up from the moment it is hooked.
     const pike = game.pike;
     if (pike && (pikeFighting(pike) || (pike.phase === 'beaten' && pike.timer < PIKE.fade))) {
-      screens.setBoss({ name: pike.spot.name, health: pike.health, of: pike.spot.numbers.health, open: pikeOpen(pike), call: 'Hit it now!' });
+      screens.setBoss({ name: pike.spot.name, health: pike.health, of: pike.spot.numbers.health, open: pikeOpen(pike), call: 'Hit it now!', top: true });
       return;
     }
     screens.setBoss(boss && shown ? { name: boss.spot.name, health: boss.health, of: boss.spot.numbers.health, open: bossOpen(boss) && boss.phase !== 'intro' } : null);
+  };
+
+  /** True when the hero has just come up to the first place that lets these steps down. Anywhere past it (a preview page can start there) there is nothing to tell. */
+  const reachedTop = (step: string): boolean => {
+    const motion = level.solids.find((s) => s.id === step)?.motion;
+    return motion?.kind === 'lower' && motion.by[0] === game.groundId;
   };
 
   /** What the rules reported this step, turned into messages. */
@@ -444,10 +450,15 @@ const boot = (): void => {
       if (event.type === 'fishing') {
         // The catch is already on the run's record: everything before its last fish is "earlier".
         const biggest = event.what === 'landed' && isBiggestYet(who, game.catches.slice(0, -1), { species: event.species, size: event.size });
+        // With the monster on the line the words over its bars say what to do, moment by moment.
+        if (game.pike?.phase === 'hooked' && (event.what === 'tell' || event.what === 'thrash' || event.what === 'calm' || event.what === 'wasted' || event.what === 'taut')) continue;
         const words = fishingNews(event, isTouchDevice(), level.fishing?.numbers.snap === Infinity, biggest);
         if (words) news(words.text, words.seconds);
       } else if (event.type === 'fall') screens.say('Back to safety…', 2);
-      else if (event.type === 'piece' && event.what === 'snap') news('Snap! Do not stand on a crocodile too long.', 2.5);
+      else if (event.type === 'piece' && event.kind === 'lower' && event.what === 'move' && !seen.has('lowered') && level.stepHints && reachedTop(event.id)) {
+        seen.add('lowered');
+        news(level.stepHints.lowered, 4);
+      } else if (event.type === 'piece' && event.what === 'snap') news('Snap! Do not stand on a crocodile too long.', 2.5);
       else if (event.type === 'hurt' && event.left > 0) news(`Oof! ${event.left} of ${level.hearts} hearts left.`, 2.5);
       else if (event.type === 'hurt') news('Out of hearts. Back to safety!', 2.5);
       else if (event.type === 'breathless') news('Out of breath! Back to safety.', 2.5);
@@ -480,7 +491,7 @@ const boot = (): void => {
       } else if (event.type === 'pike') {
         const words = pikeNews(event, level.pike?.name ?? 'The monster', level.pike?.numbers.guarded ?? false);
         if (event.what === 'reset') healedNews = event.healed ? words : null;
-        else if (words) news(words, event.what === 'beaten' || event.what === 'dragged' ? 5 : 3);
+        else if (words) news(words, event.what === 'beaten' || event.what === 'dragged' ? 5 : Math.min(3, event.what === 'phase' && event.phase === 'rest' ? (level.pike?.numbers.rest ?? 3) : 3));
       } else if (event.type === 'rescue') {
         const words = rescueNews(event, level.rescue?.name ?? 'Your friend');
         if (words) news(words, 4);
@@ -494,6 +505,15 @@ const boot = (): void => {
     // Each part of the level has one short prompt, shown the first time you
     // stand there. It waits its turn behind any news.
     if (game.seconds < newsUntil) return;
+    // A swimmer at steps that hang folded is told where the way up is.
+    if (game.swimming && level.stepHints && !seen.has('folded') && game.level.solids.some((s) => s.motion?.kind === 'lower' && s.gone && Math.hypot(s.x - game.x, s.z - game.z) < 4)) {
+      seen.add('folded');
+      screens.say(level.stepHints.folded, 5);
+      return;
+    }
+    // The fishing spot's prompt is about casting: not for a line that is out, nor once the monster has been hooked.
+    if (level.fishing && game.pike && game.pike.fights > 0) seen.add(level.fishing.solid);
+    if (game.fishing && game.fishing.phase !== 'off' && game.fishing.phase !== 'aim') return;
     const hint = game.groundId && !seen.has(game.groundId) ? level.hints?.[game.groundId] : undefined;
     if (hint && game.groundId) seen.add(game.groundId);
     if (safe && hint) screens.say(`Safe on the mossy bank. ${hint}`, 5);
@@ -531,7 +551,8 @@ const boot = (): void => {
   let last = performance.now();
   const loop = (now: number): void => {
     if (!view) return;
-    const dt = Math.min((now - last) / 1000, 0.1);
+    // Never backwards: a frame that began before a long load ended would otherwise hold the game still until it had caught up.
+    const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
     last = now;
     const running = (mode === 'playing' || mode === 'ended') && !turned && !preview?.hold?.();
     if (running) {
@@ -570,7 +591,16 @@ const boot = (): void => {
       screens.setSwimArrow(mode === 'playing' ? (view.swimGuide()?.arrow ?? null) : null);
       if (atSpot && !wasAtSpot && game.fishing?.phase === 'off' && game.seconds >= newsUntil) screens.say(fishingHint(isTouchDevice()), 4);
       wasAtSpot = atSpot;
-      screens.setLine(game.fishing?.phase === 'hooked' ? { strain: game.fishing.strain, fight: game.fishing.fight, warn: canSnap } : null);
+      const onLine = game.fishing?.phase === 'hooked' ? game.fishing : null;
+      const fought = onLine && game.pike?.phase === 'hooked' ? onLine.monster : null;
+      screens.setLine(
+        onLine
+          ? {
+              strain: onLine.strain, fight: onLine.fight, warn: canSnap,
+              ...(fought ? { monster: { work: onLine.work, pips: onLine.pips, reeling: onLine.reeling, taken: lineTaken(onLine) ? onLine.ran : 0, bolting: onLine.bolting, slack: fought.slack === Infinity ? 0 : onLine.loose / fought.slack } } : {}),
+            }
+          : null,
+      );
       screens.setBreath(Number.isFinite(game.maxBreath) && (game.under || game.breath < game.maxBreath) ? game.breath / game.maxBreath : null);
       showBoss();
       screens.setFound(level.pickups?.length ? { berries: game.berries, berriesIn: toFind.berry, leaves: game.leaves, leavesIn: toFind.leaf } : null);
@@ -669,6 +699,10 @@ const boot = (): void => {
       /** The level's fishing spot, if it has one: what is drawn, and what the rules have (phase, fish, catches). */
       get fishing() {
         return view && game.fishing ? { ...view.fishingInfo(), phase: game.fishing.phase, catches: game.catches.length } : null;
+      },
+      /** The shoals to see underwater, if the level has any: how many, their fish, and how many are drawn now. */
+      get shoals() {
+        return view ? view.shoalInfo() : null;
       },
       /** The level's water, if it has any: pools drawn, splashes showing, and how far under the picture is. */
       get water() {

@@ -17,6 +17,7 @@ interface PikeInfo {
   leaping: boolean;
   mouth: { x: number; y: number; z: number };
   open: boolean;
+  tiring: boolean;
   shrugging: boolean;
   x: number;
   y: number;
@@ -52,7 +53,7 @@ test('its shadow circles its log, the leaf is out of sight, and standing where t
   const seen = await pike(page);
   expect(seen.phase).toBe('lurking');
   expect(seen.shade).toBe(true);
-  expect(seen.health).toBe(6);
+  expect(seen.health).toBe(8);
   // Walblum is out there on his log, in the middle of its circle.
   const stranded = await rescue(page);
   expect([stranded.visible, stranded.phase, stranded.clip]).toEqual([true, 'stranded', 'scared']);
@@ -89,7 +90,7 @@ test.describe('on the keyboard', () => {
     await expect.poll(async () => (await fishingState(page)).across, { timeout: 30_000 }).toBeLessThan(-1.2);
     await page.keyboard.up('ArrowLeft');
     await page.keyboard.down('ArrowUp');
-    await expect.poll(async () => (await fishingState(page)).out, { timeout: 30_000 }).toBeGreaterThan(13.5);
+    await expect.poll(async () => (await fishingState(page)).out, { timeout: 30_000 }).toBeGreaterThan(15.5);
     await page.keyboard.up('ArrowUp');
     // Wait for its shadow to come round to the ring, as a player would: on Easy a cast within 5 m of it is a cast at it (it circles 4.5 m from the middle).
     await expect
@@ -113,11 +114,34 @@ test.describe('on the keyboard', () => {
     await expect(page.locator('#boss')).toBeVisible();
     await expect(page.locator('#boss-name')).toHaveText('The Monster Pike');
     await expect(page.locator('#message')).toContainText('on the line');
-    // The line's bar stands clear above the pike's health bar, so the "Let go!" warning over it is never covered.
-    const lineBox = (await page.locator('#line').boundingBox())!;
-    const bossBox = (await page.locator('#boss').boundingBox())!;
-    expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(bossBox.y);
-    expect((await pike(page)).clip).toBe('thrash');
+    // The fight's bars and words stack at the top of the screen, clear of each other, the buttons and the corner, and what
+    // the game says is at the foot of it. Between them the middle is free: the pike leaps from about a quarter of the way
+    // down, and the hero stands from about 0.6 to 0.8 (the owner's note: they used to reach his feet).
+    await expect(page.locator('#line-warn')).toBeVisible();
+    const was = page.viewportSize()!;
+    for (const size of [was, { width: 803, height: 552 }]) {
+      await page.setViewportSize(size);
+      const box = async (id: string): Promise<{ left: number; top: number; right: number; bottom: number }> => {
+        const b = (await page.locator(id).boundingBox())!;
+        return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height };
+      };
+      const stack = [await box('#boss'), await box('#line-work'), await box('#line')];
+      const warn = await box('#line-warn');
+      for (let i = 1; i < stack.length; i += 1) expect(stack[i].top).toBeGreaterThanOrEqual(stack[i - 1].bottom);
+      expect(warn.top).toBeGreaterThanOrEqual(stack[2].bottom);
+      expect(warn.bottom).toBeLessThan(size.height * 0.3);
+      expect((await box('#message')).top).toBeGreaterThan(size.height * 0.8);
+      for (const each of [...stack, warn]) {
+        for (const other of [await box('#place'), await box('#hearts'), await box('#mute'), await box('#pause')]) {
+          expect(each.left < other.right && other.left < each.right && each.top < other.bottom && other.top < each.bottom).toBe(false);
+        }
+      }
+    }
+    await page.setViewportSize(was);
+    // While it tires it glows gold and the bar for the next hit fills; the words over it say what to do.
+    await expect(page.locator('#line-work')).toBeVisible();
+    await expect(page.locator('#line-warn')).toBeVisible();
+    await expect.poll(async () => (await pike(page)).tiring, { timeout: 30_000 }).toBe(true);
     // Through a thrash it leaps: drawn in the air, well over the water, while the rules still have it thrashing on the line.
     const leap = await page.waitForFunction(
       () => {
@@ -173,10 +197,10 @@ test('beside the log its jaws open, a landing on it while it lies spent takes a 
   await drop();
   await expect.poll(async () => (await pike(page)).health, { timeout: 30_000 }).toBe(1);
   await expect(page.locator('#message')).toContainText('1 more to go');
-  // What the game says stands clear above the pike's health bar.
+  // What the game says is clear of the pike's health bar, which is at the top.
   const said = (await page.locator('#message').boundingBox())!;
   const bar = (await page.locator('#boss').boundingBox())!;
-  expect(said.y + said.height).toBeLessThanOrEqual(bar.y);
+  expect(bar.y + bar.height).toBeLessThan(said.y);
   expect(await leafShown(page)).toBe(false);
   await drop();
   await expect.poll(async () => (await pike(page)).phase, { timeout: 30_000 }).toBe('beaten');

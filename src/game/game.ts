@@ -12,10 +12,11 @@ import { FISHING, MONSTER_ID, dropLine, fishingPoint, monsterOf, newFishing, onS
 import { MOVE, STEP, knockSpeed, type HeroName } from './hero';
 import { pushOutside, surfaceBelow, topAt, touchesFromAbove, type Level, type Solid } from './level';
 import { ownPieces, resetPieces, stepPieces, type PieceEvent } from './moving';
-import { PIKE, dragPike, hookPike, linePips, newPike, pikeFighting, pikeUp, resetPike, stepPike, strikePike, type Pike, type PikePhase, type PikeSees } from './pike';
-import { completeRescue, newRescue, rescueReady, stepRescue, type Rescue, type RescuePhase } from './rescue';
+import { PIKE, dragPike, hookPike, lineNumbers, newPike, pikeFighting, pikeUp, resetPike, stepPike, strikePike, type Pike, type PikePhase, type PikeSees } from './pike';
+import { slideRound, wallsAt } from './reef';
+import { RESCUE, completeRescue, logAt, newRescue, rescueReady, stepRescue, type Rescue, type RescuePhase } from './rescue';
 import { HANG, ROPE, grab, handOf, handSpeed, letGo, newRope, ropeInReach, stepHeld, stepLoose, type RopeState } from './rope';
-import { SWIM, climbOut, inWater, inWeeds, waterAt, type Water } from './swim';
+import { SWIM, climbOut, inWater, inWeeds, keepInWater, waterAt, type Water } from './swim';
 
 /** What the player is asking for during one step. */
 export interface Input {
@@ -66,7 +67,9 @@ export type GameEvent =
    * in (`dragged`), began something (`phase`), lost a pip (`hit`: on the line, or to a strike), shrugged a landing off (`blocked`), was beaten
    * (`beaten`), or the hero was sent back and the fight starts over (`reset`; `healed` when it had been damaged).
    */
-  | { type: 'pike'; id: string; what: 'hooked' | 'away' | 'dragged' | 'blocked' | 'glanced' | 'beaten' }
+  | { type: 'pike'; id: string; what: 'hooked' | 'dragged' | 'blocked' | 'glanced' | 'beaten' }
+  /** It got off the line. `told`: the fishing has just reported how (the line snapped, or it shook the hook). */
+  | { type: 'pike'; id: string; what: 'away'; told: boolean }
   | { type: 'pike'; id: string; what: 'phase'; phase: PikePhase }
   | { type: 'pike'; id: string; what: 'hit'; how: Strike | 'line'; left: number }
   | { type: 'pike'; id: string; what: 'reset'; healed: boolean }
@@ -200,6 +203,9 @@ export class Game {
   waterId: string | null = null;
   /** Swimming with the head underwater. */
   under = false;
+  /** Seconds the head has been under this time, and whether the player asked for it (see `diving`). */
+  private sunk = 0;
+  private dived = false;
   /** Seconds of breath left underwater. Infinite where the level's breath never runs out. */
   breath: number;
   /** Seconds left of climbing out of the water, and where from and to. */
@@ -310,8 +316,7 @@ export class Game {
   /** The monster's numbers on the line, from the pike's own. */
   private get monsterNumbers(): MonsterNumbers | null {
     if (!this.pike) return null;
-    const n = this.pike.spot.numbers;
-    return { pips: linePips(n), pull: n.pull, calm: n.calm, thrash: n.thrash, run: n.run, heavy: n.heavy };
+    return lineNumbers(this.pike.spot.numbers);
   }
 
   /** Where a fall would return the hero right now. */
@@ -680,6 +685,8 @@ export class Game {
         nextZ = out.z;
       }
     }
+    // A reef is a wall in the air too: nobody jumps over it, or lands on it.
+    if (level.pillars) ({ x: nextX, z: nextZ } = slideRound(wallsAt(level.pillars, this.y), this.x, this.z, nextX, nextZ, MOVE.bodyRadius));
 
     // Move up or down.
     const wasGrounded = this.grounded;
@@ -876,6 +883,8 @@ export class Game {
     const { pike, fishing } = this;
     const spot = this.level.fishing;
     if (!pike || !fishing || !spot) return;
+    // While it is fought every other fish hides, on the line and in the water.
+    fishing.scatter = pikeFighting(pike);
     const there = monsterOf(fishing);
     const wanted = (pike.phase === 'lurking' && pike.sulk <= 0) || pike.phase === 'hooked';
     if (!wanted) {
@@ -889,6 +898,12 @@ export class Game {
       there.out = out;
       there.across = side;
     }
+    // Which way it faces, as the fishing sees it: it takes only a lure in front of its nose.
+    const fish = monsterOf(fishing);
+    if (fish && fish.mood === 'idle') {
+      const [sin, cos] = [Math.sin(pike.facing), Math.cos(pike.facing)];
+      fish.heading = Math.atan2(sin * -spot.ahead.z + cos * spot.ahead.x, sin * spot.ahead.x + cos * spot.ahead.z);
+    }
   }
 
   /** After the fishing has stepped: what it did with the monster on the line is the pike's doing too. */
@@ -901,6 +916,8 @@ export class Game {
     const onLine = fishing.phase === 'hooked' && fishing.taker === MONSTER_ID;
     for (const event of this.events) {
       if (event.type !== 'fishing') continue;
+      // Frightened off, it goes about its rounds and takes no lure for a moment.
+      if (event.what === 'spooked') pike.sulk = PIKE.sulk;
       if (event.what === 'hooked' && onLine && pike.phase === 'lurking') {
         hookPike(pike);
         // Whoever it scares runs off for good: nothing else stacks on the fight, or on the way back from it.
@@ -929,7 +946,8 @@ export class Game {
     // Off the line any other way (it snapped, it ran out, the hero was hurt or left the spot): it is away, at full health.
     if (pike.phase === 'hooked' && !onLine) {
       const healed = resetPike(pike);
-      this.events.push({ type: 'pike', id, what: 'away' }, { type: 'pike', id, what: 'reset', healed });
+      const told = this.events.some((event) => event.type === 'fishing' && (event.what === 'snapped' || event.what === 'thrown'));
+      this.events.push({ type: 'pike', id, what: 'away', told }, { type: 'pike', id, what: 'reset', healed });
     }
     // The fishing moves it while a lure has its eye or it is on the line.
     pike.led = Boolean(fish && fish.mood !== 'idle' && fish.mood !== 'fighting');
@@ -952,7 +970,7 @@ export class Game {
     // A level with no fishing step has nothing to hook it with; one hurt on the spot drops the line (see `hurt`).
     if (pike.phase === 'hooked' && !(this.fishing?.phase === 'hooked' && this.fishing.taker === MONSTER_ID)) {
       const healed = resetPike(pike);
-      this.events.push({ type: 'pike', id, what: 'away' }, { type: 'pike', id, what: 'reset', healed });
+      this.events.push({ type: 'pike', id, what: 'away', told: false }, { type: 'pike', id, what: 'reset', healed });
     }
     const log = this.level.solids.find((s) => s.id === pike.spot.log) ?? null;
     const sees: PikeSees = this.swimming && this.waterId === pike.spot.water ? 'water' : this.grounded && this.groundId === pike.spot.log ? 'log' : 'away';
@@ -1109,6 +1127,11 @@ export class Game {
     this.events.push({ type: 'rope', id: state.rope.id, what: 'release' });
   }
 
+  /** Underwater because the player dived, not in the plunge of a jump into the water, which bobs back up by itself. */
+  get diving(): boolean {
+    return this.swimming && this.under && this.dived;
+  }
+
   /** Dropped into deep water: from now on the hero swims. */
   private enterWater(): void {
     if (this.grounded) return;
@@ -1116,6 +1139,8 @@ export class Game {
     if (!water || !inWater(water, this.y)) return;
     this.swimming = true;
     this.waterId = water.id;
+    this.sunk = 0;
+    this.dived = false;
     this.rolling = false;
     this.pouncing = 0;
     this.knocked = false;
@@ -1214,9 +1239,8 @@ export class Game {
       nextY = water.floor + SWIM.aboveFloor;
       this.vy = Math.max(0, this.vy);
     }
-    // The sides of the pool hold the swimmer in.
-    nextX = Math.max(water.minX + SWIM.radius, Math.min(water.maxX - SWIM.radius, nextX));
-    nextZ = Math.max(water.minZ + SWIM.radius, Math.min(water.maxZ - SWIM.radius, nextZ));
+    // The sides of the water hold the swimmer in; from one pool into another lying against it they swim on.
+    ({ x: nextX, z: nextZ } = keepInWater(this.level.water ?? [], water, nextX, nextZ, SWIM.radius));
 
     // Bumping into solids: pushed out sideways from anything at body height, stopped by anything above or below.
     const height = nextY < floatY - 0.3 ? SWIM.underHeight : MOVE.bodyHeight;
@@ -1251,6 +1275,17 @@ export class Game {
         }
       }
     }
+    // A reef's rocks and a pier's legs stand from the bed up: a swimmer slides round them at any depth.
+    if (this.level.pillars) ({ x: nextX, z: nextZ } = slideRound(this.level.pillars, this.x, this.z, nextX, nextZ, SWIM.radius));
+    // So does the log someone is stranded on, for a swimmer near the surface: it floats, so it can be dived under.
+    if (this.rescue && this.y > water.surface - RESCUE.logDeep) {
+      const log = logAt(this.rescue.spot, this.rescue.clock);
+      ({ x: nextX, z: nextZ } = slideRound([{ kind: 'leg', x: log.x, z: log.z, radius: RESCUE.logRadius, top: water.surface }], this.x, this.z, nextX, nextZ, SWIM.radius));
+    }
+    const kept = keepInWater(this.level.water ?? [], water, nextX, nextZ, SWIM.radius);
+    nextX = kept.x;
+    nextZ = kept.z;
+    this.waterId = kept.pool.id;
     this.x = nextX;
     this.y = nextY;
     this.z = nextZ;
@@ -1260,6 +1295,9 @@ export class Game {
     if (under && !this.under) this.events.push({ type: 'dive' });
     if (!under && this.under) this.events.push({ type: 'surface' });
     this.under = under;
+    // A dive is asked for: the plunge off a dock is not one, and neither is bobbing up from it.
+    this.sunk = under ? this.sunk + dt : 0;
+    this.dived = under && (this.dived || moveHeld || this.sunk > SWIM.plunge);
 
     // Breath: held underwater, filled again at the surface.
     if (this.under) {

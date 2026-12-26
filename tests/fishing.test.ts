@@ -255,8 +255,8 @@ describe('bites', () => {
     expect(state.phase).toBe('hooked');
   });
 
-  it('a bite lasts 2.5 seconds on Normal and 1.2 on Hard: too late, and the fish is gone but the lure stays out', () => {
-    for (const [difficulty, window] of [['normal', 2.5], ['hard', 1.2]] as const) {
+  it('a bite lasts 2.2 seconds on Normal and 1 on Hard: too late, and the fish is gone but the lure stays out', () => {
+    for (const [difficulty, window] of [['normal', 2.2], ['hard', 1]] as const) {
       const spot = spotOn(difficulty);
       expect(spot.numbers.biteWindow).toBe(window);
       const state = newFishing(spot);
@@ -395,8 +395,8 @@ describe('reeling', () => {
 });
 
 describe('the line snapping', () => {
-  it('reeling through a thrash strains the line, and it snaps after 1.6 seconds on Normal and 1 on Hard', () => {
-    for (const [difficulty, snap] of [['normal', 1.6], ['hard', 1]] as const) {
+  it('reeling through a thrash strains the line, and it snaps after 1.4 seconds on Normal and 0.8 on Hard', () => {
+    for (const [difficulty, snap] of [['normal', 1.4], ['hard', 0.8]] as const) {
       const spot = spotOn(difficulty);
       expect(spot.numbers.snap).toBe(snap);
       const state = hook(spot, 'pike');
@@ -570,16 +570,18 @@ describe('fishing in the game', () => {
   it('winding in: the button brings an empty line back to the jetty, and a fish on its way follows the lure', () => {
     const spot = spotOn('normal');
     const state = newFishing(spot);
+    // The other fish are well out of the way: it is the trout's lure.
+    for (const fish of state.fish) if (fish.species !== 'trout') Object.assign(fish, { mood: 'landed', wait: 99 });
     castAt(state, spot, 'trout', 2.5);
     // A hold left over from the cast winds nothing in.
-    const landed = state.out;
+    const landed = Math.hypot(state.out, state.across);
     const trout = state.fish.find((each) => each.species === 'trout')!;
     expect(trout.mood).toBe('idle');
     stepFishing(state, spot, NOTHING, true, STEP);
     expect(trout.mood).toBe('coming');
     for (let i = 0; i < 0.5 / STEP; i += 1) stepFishing(state, spot, BUTTON, true, STEP);
     expect(state.reeling).toBe(true);
-    expect(landed - state.out).toBeCloseTo(FISHING.wind * 0.5, 0);
+    expect(landed - Math.hypot(state.out, state.across)).toBeCloseTo(FISHING.wind * 0.5, 0);
     expect(state.taker).toBe(trout.id);
     // Wound all the way in, the fish loses interest and nothing is lost.
     expect(run(state, spot, BUTTON, happened('wound'), 5).map((event) => event.what)).toEqual(['wound']);

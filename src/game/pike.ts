@@ -6,15 +6,23 @@
 // The owner's design (docs/decisions.md, 2026-11-19):
 //   - It starts as fishing. The monster circles a drifting log out in the
 //     fishing water. A cast at its shadow hooks it.
-//   - On the line it is a tug of war: reel while it tires, let the line run
-//     while it thrashes, or the line snaps. Every `pull` metres of line won
-//     takes one of its pips. A snapped line lets it go, at full health.
-//   - When half its pips are gone it drags the hero off the jetty into the
+//   - On the line it is a tug of war: reel while it tires, and each time the
+//     bar that fills is full it loses a pip; let the line run while it
+//     thrashes or bolts, or the bar empties and the line snaps; win back the
+//     line it took before reeling counts again; and take the slack up when
+//     it tires, or it shakes the hook. Off the line it is at full health
+//     again (reworked 2026-12-24: what does damage has to be plain to see).
+//   - When its pips on the line are gone (`hits`) it drags the hero off the jetty into the
 //     lake, and the second half is in the water. It circles, and charges a
 //     swimmer. The hero climbs onto the floating log. Then it comes up beside
 //     the log to snap: jaws open (the tell), a snap at where the hero stood,
 //     and then it lies spent at the surface. That is the opening: a landing
-//     on it, Yaarbro's roll or Caputo's pounce takes a pip.
+//     on it, Yaarbro's roll or Caputo's pounce takes a pip. One opening is
+//     worth one hit: on Normal and Hard it then dives and is gone, and only
+//     that opening counts, not its open jaws (2026-12-26).
+//   - How regular it is is the difficulty's: on Normal its waits vary, it comes
+//     up on either side of the log, and it may snap once more before it lies
+//     spent. Every attack has its full warning (2026-12-26).
 //   - With no pips left it is beaten and sinks. Until then the level's goal
 //     cannot be taken.
 //   - The regen rule: a hero sent back to a safe bank finds it back where it
@@ -25,6 +33,8 @@
 // A hero who climbs out of the water somewhere else (the dock's steps) is
 // left alone: it only goes for a hero in its water within `range` of its
 // log, or on the floating log.
+
+import type { MonsterNumbers } from './fishing';
 
 /** Distances are metres, times are seconds, speeds are metres per second. */
 export const PIKE = {
@@ -56,8 +66,9 @@ export const PIKE = {
   /** A snap takes this long, and reaches a hero whose feet are less than this far over the water. */
   snap: 0.3,
   snapHigh: 2.1,
-  /** A hit staggers it for this long. */
+  /** A hit staggers it for this long. One that flees dives this many times as fast as it changes depth, and swims off once it is under. */
   stagger: 1.1,
+  dive: 2.5,
   /** A hit shoves it this far, over this long. */
   knock: 0.6,
   knockTime: 0.16,
@@ -73,22 +84,22 @@ export const PIKE = {
   fade: 3,
   /** After the hero is sent back, or it gets off the line, it takes no lure for this long. */
   sulk: 2,
+  /** How near a charge, or its way to the floating log, may pass the middle of the log it circles: whoever is stranded there is left alone. */
+  berth: 2.6,
 } as const;
 
 /** The monster pike's numbers for one difficulty. They live in the level's `difficulty.ts`. */
 export interface PikeNumbers {
-  /** Its pips. Half (rounded up) go on the line, the rest in the water. */
+  /** Its pips: `hits` of them go on the line, the rest in the water. */
   health: number;
-  /** The line: metres of line to win for each pip. */
-  pull: number;
-  /** The line: seconds it tires for between thrashes, seconds a thrash lasts, and how fast it takes line while it thrashes. */
-  calm: number;
-  thrash: number;
-  run: number;
-  /** The line: how much of the usual reeling speed its weight leaves. */
-  heavy: number;
-  /** The water: seconds it circles between one attack and the next. */
-  wait: number;
+  hits: number;
+  /** The line: the tug of war, and how it takes a lure (see `MonsterNumbers` in fishing.ts). */
+  line: Omit<MonsterNumbers, 'pips'>;
+  /** The water: seconds it circles between one attack and the next, at least and at most. */
+  wait: [number, number];
+  /** Beside the log: whether it may come up on either side of it (or always on the side its own log lies), and how likely a snap is to be followed by one more from the other side before it lies spent (0 to 1). */
+  sides: boolean;
+  twice: number;
   /** A charge at a swimmer: seconds of warning (its fin comes up and it turns), and how fast it comes. */
   chargeTell: number;
   chargeSpeed: number;
@@ -99,6 +110,8 @@ export interface PikeNumbers {
   rest: number;
   /** True: only a hit while it lies spent counts. False: a hit counts from the moment its jaws open. */
   guarded: boolean;
+  /** True: a hit sends it straight down and off to its log. False: it sinks slowly where it was hit. Either way one opening is worth one hit. */
+  flees: boolean;
   /** Whether a line shows where a charge will go and a ring where a snap will land. The rules do not use this. */
   aimLine: boolean;
 }
@@ -161,8 +174,14 @@ export interface Pike {
   health: number;
   /** Where round its circle it is, in radians. */
   angle: number;
-  /** Seconds it has circled with a hero to go for, since its last attack. */
+  /** Seconds it has circled with a hero to go for, since its last attack, and how many it will this time. */
   waited: number;
+  due: number;
+  /** Which side of the floating log it comes up on next (1 is the side its own log lies, -1 the other), and whether it has already snapped this time up. */
+  side: 1 | -1;
+  snapped: boolean;
+  /** What decides all of that: the same fight goes the same way, and no two are the same. */
+  seed: number;
   /** Where a charge starts and ends, or where it comes up and where its snap is aimed: fixed when the tell begins. */
   from: { x: number; y: number; z: number };
   target: { x: number; y: number; z: number };
@@ -209,15 +228,35 @@ export interface PikeHero {
 export type PikeSees = 'water' | 'log' | 'away';
 
 /** How many of its pips go on the line. */
-export const linePips = (numbers: PikeNumbers): number => Math.ceil(numbers.health / 2);
+export const linePips = (numbers: PikeNumbers): number => numbers.hits;
+
+/** What the fishing needs to know of it. */
+export const lineNumbers = (numbers: PikeNumbers): MonsterNumbers => ({ pips: linePips(numbers), ...numbers.line });
 
 const circlePoint = (spot: PikeSpot, angle: number): { x: number; z: number } => ({ x: spot.home.x + Math.sin(angle) * spot.circle, z: spot.home.z + Math.cos(angle) * spot.circle });
+
+/** The next number, 0 to 1, from what decides its moves. */
+const chance = (pike: Pick<Pike, 'seed'>): number => {
+  pike.seed = (pike.seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(pike.seed ^ (pike.seed >>> 15), 1 | pike.seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+/** It is back to circling, `share` of the way to its next attack: how long that takes, and where it will come up, are settled now. */
+const bide = (pike: Pike, share = 0): void => {
+  const { wait, sides } = pike.spot.numbers;
+  pike.due = wait[0] + (wait[1] - wait[0]) * chance(pike);
+  pike.waited = pike.due * share;
+  pike.side = sides && chance(pike) < 0.5 ? -1 : 1;
+  pike.snapped = false;
+};
 
 export const newPike = (spot: PikeSpot): Pike => {
   const at = circlePoint(spot, 0);
   return {
     spot, x: at.x, y: spot.surface - PIKE.cruiseDepth, z: at.z, facing: Math.PI / 2, phase: 'lurking', timer: 0, health: spot.numbers.health,
-    angle: 0, waited: 0, from: { x: at.x, y: 0, z: at.z }, target: { x: at.x, y: 0, z: at.z }, shove: { x: 0, z: 0, left: 0 }, sulk: 0, fights: 0, led: false, brushed: false,
+    angle: 0, waited: 0, due: spot.numbers.wait[1], side: 1, snapped: false, seed: 20261226, from: { x: at.x, y: 0, z: at.z }, target: { x: at.x, y: 0, z: at.z }, shove: { x: 0, z: 0, left: 0 }, sulk: 0, fights: 0, led: false, brushed: false,
   };
 };
 
@@ -257,13 +296,14 @@ export const hookPike = (pike: Pike): void => {
   pike.phase = 'hooked';
   pike.timer = 0;
   pike.fights += 1;
+  pike.seed = Math.imul(pike.seed ^ Math.round(pike.x * 9973 + pike.z * 7919), 0x9e3779b1) | 0;
 };
 
 /** It has lost its pips on the line and drags the hero in: the water half begins. */
 export const dragPike = (pike: Pike): void => {
   pike.phase = 'dragging';
   pike.timer = 0;
-  pike.waited = 0;
+  bide(pike);
 };
 
 /**
@@ -366,42 +406,67 @@ export const stepPike = (
   const dz = hero.z - pike.z;
   const near = Math.hypot(hero.x - spot.home.x, hero.z - spot.home.z) <= PIKE.range;
 
+  /** Whether the straight way from where it is to a point keeps clear of the log it circles. It goes round until it does. */
+  const clearTo = (x: number, z: number): boolean => {
+    const [lx, lz] = [x - pike.x, z - pike.z];
+    const share = clamp(((spot.home.x - pike.x) * lx + (spot.home.z - pike.z) * lz) / Math.max(lx * lx + lz * lz, 1e-6), 0, 1);
+    return Math.hypot(pike.x + lx * share - spot.home.x, pike.z + lz * share - spot.home.z) >= PIKE.berth;
+  };
+
+  /** Up beside the log, on the side it has picked, level with the hero. */
+  const beside = (at: { x: number; z: number; halfX: number; halfZ: number }): { x: number; y: number; z: number } => {
+    const longZ = at.halfZ >= at.halfX;
+    const own = longZ ? (spot.home.x >= at.x ? 1 : -1) : spot.home.z >= at.z ? 1 : -1;
+    const place = (side: number): { x: number; y: number; z: number } =>
+      longZ
+        ? { x: at.x + side * (at.halfX + PIKE.beside), y: up, z: clamp(hero.z, at.z - at.halfZ, at.z + at.halfZ) }
+        : { x: clamp(hero.x, at.x - at.halfX, at.x + at.halfX), y: up, z: at.z + side * (at.halfZ + PIKE.beside) };
+    const picked = place(own * pike.side);
+    // Only where its own water reaches.
+    const { minX, maxX, minZ, maxZ } = spot.patch;
+    return picked.x >= minX && picked.x <= maxX && picked.z >= minZ && picked.z <= maxZ ? picked : place(own);
+  };
+
   if (pike.phase === 'dragging') {
     circle();
     if (pike.timer >= PIKE.drag) enter('circling');
   } else if (pike.phase === 'stagger') {
-    pike.y = approach(pike.y, deep, PIKE.rise * 0.6 * dt);
+    pike.y = approach(pike.y, deep, PIKE.rise * (n.flees ? PIKE.dive : 0.6) * dt);
+    // Under the log it was fought from, never through it: down first, then away.
+    if (n.flees && pike.y <= deep + 0.35) circle();
     if (pike.timer >= PIKE.stagger) {
       enter('circling');
-      pike.waited = 0;
+      bide(pike);
     }
   } else if (pike.phase === 'circling') {
     circle();
     // It bides its time only while there is a hero to go for.
-    if (sees === 'away' || !near) pike.waited = Math.min(pike.waited, n.wait * 0.5);
+    if (sees === 'away' || !near) pike.waited = Math.min(pike.waited, pike.due * 0.5);
     else pike.waited += dt;
-    if (pike.waited >= n.wait) {
-      pike.waited = 0;
+    if (pike.waited >= pike.due) {
       if (sees === 'water') {
         // Straight through where the swimmer is, and on past.
         const far = Math.hypot(dx, dz) || 1e-6;
         const reach = far + PIKE.chargePast;
-        enter('charge-tell');
-        pike.from = { x: pike.x, y: pike.y, z: pike.z };
-        pike.target = {
+        const target = {
           x: clamp(pike.x + (dx / far) * reach, spot.patch.minX, spot.patch.maxX),
           y: spot.surface - PIKE.chargeDepth,
           z: clamp(pike.z + (dz / far) * reach, spot.patch.minZ, spot.patch.maxZ),
         };
-        pike.facing = Math.atan2(dx, dz);
+        if (clearTo(target.x, target.z)) {
+          pike.waited = 0;
+          enter('charge-tell');
+          pike.from = { x: pike.x, y: pike.y, z: pike.z };
+          pike.target = target;
+          pike.facing = Math.atan2(dx, dz);
+        }
       } else if (sees === 'log' && log) {
-        // Up beside the log, on the side its own log lies, level with the hero.
-        const side = spot.home.x >= log.x ? 1 : -1;
-        const longZ = log.halfZ >= log.halfX;
-        enter('rising');
-        pike.from = longZ
-          ? { x: log.x + side * (log.halfX + PIKE.beside), y: up, z: clamp(hero.z, log.z - log.halfZ, log.z + log.halfZ) }
-          : { x: clamp(hero.x, log.x - log.halfX, log.x + log.halfX), y: up, z: log.z + (spot.home.z >= log.z ? 1 : -1) * (log.halfZ + PIKE.beside) };
+        const from = beside(log);
+        if (clearTo(from.x, from.z)) {
+          pike.waited = 0;
+          enter('rising');
+          pike.from = from;
+        }
       }
     }
   } else if (pike.phase === 'charge-tell') {
@@ -419,10 +484,12 @@ export const stepPike = (
     pike.y = spot.surface - PIKE.chargeDepth;
     if (share === 1) {
       enter('circling');
-      pike.waited = n.wait * 0.4;
+      bide(pike, 0.4);
     }
   } else if (pike.phase === 'rising') {
-    pike.y = approach(pike.y, deep, PIKE.rise * dt);
+    // From a snap it goes down first, then under the log to its other side.
+    pike.y = approach(pike.y, deep, PIKE.rise * (pike.snapped ? PIKE.dive : 1) * dt);
+    if (pike.snapped && pike.y > deep + 0.35) return outcome;
     if (swimTo(pike.from.x, pike.from.z, PIKE.approach)) {
       // Up it comes, jaws open, aimed at where the hero is right now.
       enter('gape');
@@ -434,12 +501,21 @@ export const stepPike = (
     if (pike.timer >= n.snapTell) enter('snap');
   } else if (pike.phase === 'snap') {
     pike.y = up;
-    if (pike.timer >= PIKE.snap) enter('rest');
+    if (pike.timer >= PIKE.snap) {
+      // Not done yet: once more, from the other side, with the same warning. Never a third time.
+      const more = n.twice > 0 && !pike.snapped && sees === 'log' && log !== null && chance(pike) < n.twice;
+      if (more) {
+        pike.side = pike.side === 1 ? -1 : 1;
+        pike.snapped = true;
+        pike.from = beside(log);
+        enter('rising');
+      } else enter('rest');
+    }
   } else if (pike.phase === 'rest') {
     pike.y = up;
     if (pike.timer >= n.rest) {
       enter('circling');
-      pike.waited = 0;
+      bide(pike);
     }
   }
 

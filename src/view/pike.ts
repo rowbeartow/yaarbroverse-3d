@@ -5,8 +5,12 @@
 //
 // What shows what the rules are doing:
 //   circling     a long dark shape under the water, going round its log.
-//   on the line  thrashing at the surface at the end of the line, and through a
-//                long thrash leaping clear of the water (pike-leap.ts).
+//   on the line  glowing gold while reeling counts (it tires, and has no
+//                line still to be won back), and its own
+//                dark self while it does not (never red: the owner's word;
+//                the bar on the line says that): thrashing at the surface at the end of the line,
+//                and through a long thrash leaping clear of the water
+//                (pike-leap.ts).
 //   a charge     its back and fin out of the water, a wake ahead of it, and
 //                on Easy a line along the way it will come.
 //   beside the   its head up out of the water with its jaws open (the tell),
@@ -14,7 +18,8 @@
 //                Easy a ring shows where the jaws are aimed.
 //   the opening  while a hit would count it glows gold, pulsing, with a gold
 //                ring on the water round it and an arrow bobbing over it.
-//   a hit        it flashes and thrashes.
+//   a hit        it flashes white, the gold goes at once, and it dives away (on
+//                Easy it thrashes where it is).
 //   a hit that   it flashes a cold steel blue and a pale ring bursts off it:
 //   bounces off  nothing got through.
 //   beaten       it rolls belly up and sinks.
@@ -45,14 +50,15 @@ import {
 } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneRigged } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { lineTaken, type FishingState } from '../game/fishing';
 import { PIKE, pikeOpen, pikeUp, type Pike, type PikePhase, type PikeSpot } from '../game/pike';
 import type { Leap } from './pike-leap';
 import type { WaterView } from './water';
 
 /** How much of its own colour the monster keeps: it is the lake's pike, darker. */
 const DARK = new Color(0.42, 0.5, 0.46);
-/** The colour it flashes when it is hit. */
-const FLASH = new Color(1, 0.86, 0.6);
+/** The colour it flashes when it is hit: white, because gold means a hit would count. */
+const FLASH = new Color(1, 1, 1);
 /** The gold it glows while a hit would count, and the cold blue of a hit that bounces off. */
 const OPEN = new Color(1, 0.74, 0.16);
 const SHRUG = new Color(0.5, 0.74, 1);
@@ -60,6 +66,16 @@ const SHRUG = new Color(0.5, 0.74, 1);
 const SHRUG_TIME = 0.4;
 /** It is neither moved nor drawn when the hero is further than this from its log. */
 const NEAR = 60;
+
+/** What it is at on the line: tiring, with reeling counting (`calm`); tiring, with line to be won back first (`wind`); gathering itself (`tell`); thrashing; or running with the line (`bolt`). */
+export type LineLook = 'calm' | 'wind' | 'tell' | 'thrash' | 'bolt';
+
+export const lineLook = (fishing: FishingState | null): LineLook | null => {
+  if (!fishing) return null;
+  if (fishing.fight === 'thrash') return fishing.bolting ? 'bolt' : 'thrash';
+  if (lineTaken(fishing)) return fishing.fight === 'tell' ? 'thrash' : 'wind';
+  return fishing.fight;
+};
 
 type Clip = 'idle' | 'swim' | 'thrash' | 'gape' | 'snap' | 'beaten';
 
@@ -218,8 +234,8 @@ export class PikeView {
     this.shrug = SHRUG_TIME;
   }
 
-  /** Puts it where the rules have it. `hero` is where the hero is, for leaving it alone when far off; `leap` lifts it out of the water on the line. */
-  update(pike: Pike, hero: { x: number; z: number }, dt: number, leap: Leap | null = null): void {
+  /** Puts it where the rules have it. `hero` is where the hero is, for leaving it alone when far off; `leap` lifts it out of the water on the line; `line` is what it is doing on the line, or null off it. */
+  update(pike: Pike, hero: { x: number; z: number }, dt: number, leap: Leap | null = null, line: LineLook | null = null): void {
     const { spot } = this;
     const n = spot.numbers;
     this.clock += dt;
@@ -241,8 +257,9 @@ export class PikeView {
     this.lastPhase = pike.phase;
 
     const up = pikeUp(pike);
-    const thrashing = pike.phase === 'hooked' || pike.phase === 'stagger';
-    this.play(CLIP_FOR[pike.phase], dt);
+    const fleeing = pike.phase === 'stagger' && n.flees;
+    const thrashing = (pike.phase === 'stagger' && !fleeing) || (pike.phase === 'hooked' && (line === 'tell' || line === 'thrash'));
+    this.play(line === 'calm' || line === 'wind' || line === 'bolt' || fleeing ? 'swim' : CLIP_FOR[pike.phase], dt);
     // Beside the log its head comes up out of the water; beaten, it rolls belly up.
     this.lift += ((pike.phase === 'gape' || pike.phase === 'snap' ? 1 : 0) - this.lift) * (1 - Math.exp(-9 * dt));
     this.roll += ((pike.phase === 'beaten' ? 1 : 0) - this.roll) * (1 - Math.exp(-2.5 * dt));
@@ -273,12 +290,14 @@ export class PikeView {
     }
     this.airborne = leap !== null;
 
-    // Hit: a flash of pale gold over its dark skin.
+    // Hit: a flash of white over its dark skin.
     this.flash = Math.max(0, this.flash - dt);
     const lit = this.flash > 0 && Math.floor(this.flash * 20) % 2 === 0;
     // The opening: it glows gold, beating, for as long as a hit would count. A hit that bounces off: cold blue, fading.
-    const open = pikeOpen(pike);
+    const open = pikeOpen(pike) || line === 'calm' || line === 'tell';
     this.opened += ((open ? 1 : 0) - this.opened) * (1 - Math.exp(-14 * dt));
+    // A hit ends the opening, and its gold goes with it at once.
+    if (pike.phase === 'stagger' || pike.phase === 'beaten') this.opened = 0;
     this.shrug = Math.max(0, this.shrug - dt);
     const beat = 0.5 + 0.5 * Math.sin(this.clock * 9);
     for (const skin of this.skins) {
@@ -287,7 +306,8 @@ export class PikeView {
       else skin.emissive.copy(OPEN).multiplyScalar(this.opened * (0.22 + 0.3 * beat));
     }
     this.halo.visible = this.opened > 0.02;
-    this.arrow.visible = this.halo.visible;
+    // The arrow says where to land: on the line there is nothing to land on.
+    this.arrow.visible = this.halo.visible && line === null;
     if (this.halo.visible) {
       this.halo.position.set(pike.x, spot.surface + 0.07, pike.z);
       this.halo.scale.setScalar((PIKE.radius + 0.5) * (1 + 0.08 * beat) * this.opened);
@@ -317,6 +337,9 @@ export class PikeView {
     if (this.water) {
       // On the line it churns the water; charging, it pushes a wake.
       if (thrashing && !leap && Math.random() < dt * 7) this.water.ring(pike.x, pike.z, 2.6, 0.9);
+      // Bolting for open water with the line, it leaves a wake of white water.
+      if (line === 'bolt' && Math.random() < dt * 16) this.water.ring(pike.x, pike.z, 1.8, 0.7);
+      if (line === 'bolt' && Math.random() < dt * 5) this.water.splash(pike.x, pike.z, 0.5);
       if (pike.phase === 'charge' && Math.random() < dt * 14) this.water.ring(pike.x, pike.z, 1.8, 0.7);
       if (pike.phase === 'charge-tell' && Math.random() < dt * 5) this.water.ring(pike.x, pike.z, 2.2, 0.9);
       if (pike.phase === 'beaten' && pike.timer < PIKE.fade && Math.random() < dt * 6) this.water.bubbles(pike.x, pike.y, pike.z, 2);
@@ -339,7 +362,7 @@ export class PikeView {
   }
 
   /** What is on screen, for the browser checks. */
-  info(): { visible: boolean; clip: string; shade: boolean; flashing: boolean; aim: boolean; leaping: boolean; mouth: { x: number; y: number; z: number }; open: boolean; shrugging: boolean; x: number; y: number; z: number; long: number } {
+  info(): { visible: boolean; clip: string; shade: boolean; flashing: boolean; aim: boolean; leaping: boolean; mouth: { x: number; y: number; z: number }; open: boolean; tiring: boolean; shrugging: boolean; x: number; y: number; z: number; long: number } {
     const size = new Box3().setFromObject(this.body).getSize(new Vector3());
     return {
       visible: this.group.visible,
@@ -350,6 +373,7 @@ export class PikeView {
       leaping: this.airborne,
       mouth: (({ x, y, z }) => ({ x, y, z }))(this.mouth()),
       open: this.halo.visible && this.arrow.visible,
+      tiring: this.halo.visible && !this.arrow.visible,
       shrugging: this.clang.visible,
       x: this.body.position.x,
       y: this.body.position.y,

@@ -36,11 +36,14 @@ test('the pool is drawn, a hero dropping in splashes, and underwater the picture
   await overPool(page, 3, 6);
   await expect.poll(async () => (await water(page))!.drops).toBeGreaterThan(5);
   expect((await water(page))!.rings).toBeGreaterThan(0);
+  // The plunge itself is not a dive: the picture stays above the water.
+  expect((await water(page))!.underwater).toBe(0);
   // Under: the picture takes on the underwater look.
   await page.evaluate(() => {
     const { game } = (window as unknown as { __grove: { game: any } }).__grove;
     const pool = game.level.water[0];
-    Object.assign(game, { y: pool.floor + 0.3, vy: 0 });
+    // As if the player had dived: the plunge of a jump in keeps the view from above.
+    Object.assign(game, { y: pool.floor + 0.3, vy: 0, swimming: true, waterId: pool.id, under: true, dived: true });
   });
   await expect.poll(async () => (await water(page))!.underwater).toBeGreaterThan(0.9);
   // Back up at the surface (the swimmer drifts up on its own), the look goes.
@@ -72,7 +75,7 @@ test('underwater the camera is behind the swimmer, looking where they head with 
   await page.evaluate(() => {
     const { game } = (window as unknown as { __grove: { game: any } }).__grove;
     const pool = game.level.water[0];
-    Object.assign(game, { y: pool.floor + 0.3, vy: 0, facing: 0 });
+    Object.assign(game, { y: pool.floor + 0.3, vy: 0, facing: 0, swimming: true, waterId: pool.id, under: true, dived: true });
   });
   await expect.poll(async () => (await swimView(page)).share).toBeGreaterThan(0.99);
   // The camera has come round behind them: it looks the way they head, from a few metres back, with them drawn in front of it.
@@ -107,7 +110,7 @@ test('in the Rock Tunnel the chase camera stays under the roof and out of the ro
       const side = Math.sign(find('cove-beach').x - rock.x);
       const x = rock.x + side * rock.halfX * share;
       const hold = (): void => {
-        Object.assign(game, { x, z: rock.z, y: rock.bottom - 1.2, vx: 0, vy: 0, vz: 0, facing: Math.atan2(side, 0), grounded: false, groundId: null, breath: 99 });
+        Object.assign(game, { x, z: rock.z, y: rock.bottom - 1.2, vx: 0, vy: 0, vz: 0, facing: Math.atan2(side, 0), grounded: false, groundId: null, breath: 99, under: true, dived: true });
       };
       hold();
       const w = window as unknown as { __held?: number };
@@ -149,7 +152,7 @@ test('underwater a beacon stands at the next place to make for, and an arrow poi
       const x = bar.x + side * (bar.halfX + 1.5);
       const heading = Math.atan2(side, 0) + (ahead ? 0 : Math.PI);
       const hold = (): void => {
-        Object.assign(game, { x, z: bar.z + 2, y: pool.floor + 1, vx: 0, vy: 0, vz: 0, facing: heading, grounded: false, groundId: null, breath: 99 });
+        Object.assign(game, { x, z: bar.z + 2, y: pool.floor + 1, vx: 0, vy: 0, vz: 0, facing: heading, grounded: false, groundId: null, breath: 99, under: true, dived: true });
       };
       hold();
       (window as unknown as { __held?: number }).__held && clearInterval((window as unknown as { __held?: number }).__held);
@@ -190,5 +193,26 @@ test('the way under the arch shows from above: a dark opening at the waterline o
     return names.sort();
   });
   expect(parts).toEqual(['arch-daylight', 'arch-daylight', 'arch-light', 'arch-light', 'arch-opening', 'arch-opening']);
+  expect(problems).toEqual([]);
+});
+
+test('on the lake a shoal is there to see on a dive, and from above there is never a fish of it', async ({ page }) => {
+  const problems = await open(page, 'level=cocolalla');
+  await play(page, 'Yaarbro', 'normal');
+  const shoals = (): Promise<{ shoals: number; fish: number; shown: number }> => page.evaluate(() => (window as unknown as { __grove: { shoals: { shoals: number; fish: number; shown: number } } }).__grove.shoals);
+  await frames(page, 3);
+  const above = await shoals();
+  expect(above.shoals).toBeGreaterThanOrEqual(7);
+  expect(above.fish).toBeGreaterThanOrEqual(35);
+  expect(above.shown).toBe(0);
+  // Into the water off the beach, and under.
+  await page.evaluate(() => {
+    const { game } = (window as unknown as { __grove: { game: any } }).__grove;
+    const pool = game.level.water.find((w: { id: string }) => w.id === 'shore-water');
+    Object.assign(game, { x: 10, z: -5.5, y: pool.floor + 1, vx: 0, vy: 0, vz: 0, swimming: true, waterId: pool.id, under: true, dived: true, grounded: false, groundId: null, breath: 99 });
+  });
+  await expect.poll(async () => (await shoals()).shown, { timeout: 30_000 }).toBeGreaterThan(0);
+  // Never more at once than swim at the jetty.
+  expect((await shoals()).shown).toBeLessThan(8);
   expect(problems).toEqual([]);
 });

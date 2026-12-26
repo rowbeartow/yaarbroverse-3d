@@ -1034,3 +1034,71 @@ Cocolalla Lake drawn in the look he approved for the grove, above and below the 
 ## 2026-12-24: The owner's OK on the lake's new look
 
 The owner's words, after playing the lake on its preview page: "Frame rate stayed consistent." Then: "Yes, I like the new look. There's parts of the gameplay that are off, but the look of it is great." Asked whether to publish the look now or hold it until the gameplay is fixed: "Publish the look now." So the storybook look goes live at Cocolalla Lake, and the gameplay fixes come on their own, once he has said what felt off.
+
+## 2026-12-24: The owner's play of the lake, and what it changes
+
+The owner's words, after playing Cocolalla Lake in its new look on Hard: "Stuff like being able to swim through the legs of the doc or where Walblum is in the middle of the pike and bass. The pike fight is off. When you're reeling, it isn't obvious how you're doing damage. It's generally fun, but you can't really tell what a successful round of fighting looks like verses one that doesn't make damage. Instead of jumping up the sinking logs to get to the dock you can just swim over to where you climb up after defeating the pike. The logs in the water as barriers is kind of weird because then it's just an invisible barrier and it makes it hard to tell where you can go and where you'll be repelled. The fishing isn't actually hard. You cast near the pikes shadow and it takes it every time. Should be a bit harder and the pike should be able to break free easier"
+
+What follows from it is Claude's calls. **None of it merges before he has played it and said yes.**
+
+- **Nobody is held back by nothing.** Where the swimming stops there is land, a rock face or a reef: rocks that stand from the bed to over a swimmer's head, drawn exactly where the rules have them (`src/game/reef.ts`). The log booms that marked the edges of the pools are gone, and the shores and the island are drawn right up to where the swimming stops. **Logs can be got past, rocks cannot**: the two booms across the Open Water stay, because a swimmer goes round them or dives under. `tests/reef.test.ts` holds the lake to it.
+- **What looks solid is solid**: the pier's legs, and the log Walblum is stranded on.
+- **The posts are the way onto the pier.** The steps at the dock hang folded up until a hero has reached the pier's landing once; then they swing down and stay down, as the way out of the water and the way back after the pike.
+- **Walblum's log lies further out** (18.5 m from the jetty, 15 before), and nothing goes through it: not a fish, a lure, the hooked pike or a charge. The four small fish live nearer the jetty than the pike's round, and hide while it is fought.
+- **A hit on the line is something to see**: reeling while the pike tires fills a bar, and a full bar is a hit. The pike glows gold while reeling counts and red while it does not. Reeling through a thrash empties the bar; letting go keeps it.
+- **On Normal and Hard the pike has to be tempted**: it takes a lure in front of its nose, not one behind it, and one on its head frightens it. On Hard it bumps the lure first. **It breaks free more easily**: the line snaps sooner, and a line left slack while it tires lets it shake the hook. Hard: 0.7 s of reeling through a thrash (1 before), 1.3 s of slack. Normal: 1.1 s (1.6 before), 2.6 s.
+- **Easy stays as it was**: any cast near it is a bite, it hooks itself, and nothing on the line can be lost.
+- **The four small fish are a little harder** on Normal and Hard: shorter bites, and a line that snaps a little sooner.
+- **Best times at the lake start over** (its third course): the ones set by swimming past the posts could not be beaten.
+
+Supersedes: "a log boom floats along every open pool edge" (Cocolalla Lake as reshaped); the pike's `pull` and `heavy` (2026-11-25).
+
+## 2026-12-24: The owner's play of the gameplay fixes, and two changes
+
+The owner's words, after playing them: "It all is much better, although I don't want the pike to turn red when it jumps out of the water. When you jump in the water it reorients you and it auto changes direction in an awkward way."
+
+- **The pike is never red.** It glows gold while reeling counts and keeps its own dark colours through a thrash and a leap. The bar on the line still turns red when reeling does nothing.
+- **A jump into the water is not a dive.** The plunge used to bring the underwater view in behind the swimmer for a second and send it back again, and a key pressed in between was read against the turning picture. Now the view stays as it was until the player dives (or is held under a roof for longer than a plunge lasts), and a held direction keeps its meaning from the splash until the hero is out and it is let go.
+- **Real dives turn more gently**: the view comes round behind the swimmer no faster than 150 degrees a second, and comes back to the route's view no faster than 100.
+
+Supersedes: the red glow of the entry above ("red while it does not").
+
+## 2026-12-26: The owner's second play of the gameplay fixes
+
+The owner's words: "Improved. However the text covers up Yaarbro almost when all the lines are on screen. Maybe they should be above the action? The pike attacking on while yaarbro is on the line is sort of predictable on Medium. I like that the pike can attack while you're in the water on Hard."
+
+- **The pike fight's bars and words are at the top of the screen**: its health, the bar for the next hit, the line, and what to do, top down. What the game says stays at the foot. The hero and the water he fishes in are clear between them. The line's bar is at the top for an ordinary fish too. The grove's boss keeps his bar at the bottom.
+- **On Normal nobody can count the pike out.** On the line it used to thrash straight after every hit and never otherwise, so every fight went the same way. Now a thrash can come at any moment, a hit may or may not set it off, and one thrash may follow another. There is as much thrashing as before (about two a fight), never two hits running without one, and never one without its warning.
+- **Beside the log on Normal** it waits 1.8 to 5 seconds (3.6 always before), comes up on either side, and now and then snaps once more from the other side before it lies still, each time with the same second of warning.
+- **Hard and Easy are as they were**: he likes the attacks in the water on Hard.
+- **No two fights are the same**, on any difficulty: where it was hooked decides what it draws from its ranges.
+
+## 2026-12-26: The owner's third play: the fight on the line is longer
+
+The owner's words: "The fishing was a little too easy and short. I only fought him for 10 seconds."
+
+- **Why it was short**: on Normal the line took three hits of 2.6 seconds of reeling, so a fight played well was over in about 12 seconds whatever the pike did. What it ran off with cost nothing to win back.
+- **The pike runs.** In place of a thrash it may bolt for open water, with a warning of its own. Let it go; reeled through, the line snaps as in a thrash. Whatever line it took, thrashing or running, has to be reeled back before reeling fills the Hit bar again. The words say how many metres are left, and the pike glows gold only once reeling counts.
+- **More of the fight is on the line**: 5 hits on Normal (3 before) and 6 on Hard (4 before). The water half is as it was (3 and 4 hits), so the pike has 8 and 10 in all.
+- **A warning always means something**: a hit that lands while the pike gathers itself no longer calls the thrash off.
+- **Hard's line is as varied as Normal's now.** Its attacks in the water are untouched.
+- **Harder to hook on Normal and Hard**: it bumps the lure once or twice on Normal (none or once before) and up to three times on Hard, and Normal's bite is a little shorter.
+- **Measured**, 300 fights each by a player a quarter of a second late, seconds on the line, the middle one: Easy 8 (as before), Normal 32 (12 before), Hard 45 (16 before). A careless player loses it in about half of the fights on Normal (a third before), and nearly always on Hard.
+- **Easy is as it was.**
+
+Supersedes: "half its pips go on the line" (milestone eleven, part two).
+
+## 2026-12-26: The owner's fourth play: the pike's opening is short, and fish to see underwater
+
+The owner's words: "Better but the pike says around too long for a second hit. He turns yellow and just kinda hangs out for you to stomp again." And: "We like seeing the bass and other fish swimming when we're underwater in the fishing scene. It would be cool to have other fish where he can swim underwater. The fishing scene has the most and biggest of course".
+
+- **What was wrong with the pike in the water**: no opening ever took two hits, but each was long. On Normal it was open, and gold, from the moment its jaws opened, through a second of warning and then three seconds of lying still. A quick player hit it before it ever snapped, so its attack never came. And once hit it stayed on the same spot for more than a second, its gold still fading, looking ready for another.
+- **On Normal only the opening after its snap counts now**, as on Hard: it always gets its snap in first, and it is never gold while it attacks. The opening is 2 seconds (it was 4 in all) on Normal and 1.7 (1.9) on Hard. A player who takes 0.8 of a second to see the gold still gets a hit in every one (`tests/pike.test.ts`).
+- **A hit sends it straight down and away** on Normal and Hard (`flees`). The gold, the ring and the arrow go the moment it is hit, and the flash of a hit is white, because gold means a hit would count.
+- **Easy is as it was**: open from the moment its jaws open, and five seconds of lying still.
+- **Its attacks are untouched**, on every difficulty. Measured, 40 fights each by a player 0.4 of a second late, the middle one, on the floating log: Normal 32 seconds (28 before), Hard 33 (32 before), Easy 20 (as before).
+- **Shoals**: small perch, trout and bass, five or six together, going round in the clear water of every pool a hero can dive in (7 pools; 8 shoals on Easy, 10 on Normal and Hard). They part for a swimmer. They are scenery: the rules never see them.
+- **The fishing water keeps the most and the biggest**: 8 fish and the monster pike. No shoal has more than 6, no two are in sight of each other, each fish is smaller than its like at the jetty, and none is a pike or comes near the fishing or Walblum.
+- **They are drawn only when the picture is under the water**, so there is never a small fish, or its shadow, that looks like one to cast at, and above the water they cost nothing. Under it a shoal is one draw and at most 9,200 triangles (the frames there have 290 to 600 thousand; the dock has 840). Lower quality tiers draw fewer.
+
+Supersedes: "a hit counts from the moment they open, 3 s spent" on Normal and "1.9 s spent" on Hard (2026-11-25), and "The pike's attacks on the log stay as they are" (2026-11-30) as far as the opening goes.

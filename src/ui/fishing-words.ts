@@ -53,7 +53,20 @@ export const fishingNews = (event: FishingEvent, touch: boolean, easy: boolean, 
     case 'scared':
       return { text: 'You scared it off.', seconds: 2.5 };
     case 'snapped':
-      return { text: 'Snap! The line broke and it got away.', seconds: 3 };
+      return { text: 'Snap! The line broke. Let go while it thrashes.', seconds: 3.5 };
+    case 'spooked':
+      return {
+        text: event.why === 'head' ? 'That landed on its head and frightened it. Cast in front of its nose.' : event.why === 'bump' ? 'Too soon! It only bumped the lure. Wait for the bobber to go under.' : 'Too slow. It let go of the lure.',
+        seconds: 3.5,
+      };
+    case 'unseen':
+      return { text: 'It did not see that. Cast in front of its nose.', seconds: 3 };
+    case 'bump':
+      return { text: 'It bumped the lure. Wait for it…', seconds: 1.5 };
+    case 'thrown':
+      return { text: 'The line went slack and it shook the hook! Reel whenever it tires.', seconds: 3.5 };
+    case 'wasted':
+      return easy ? null : { text: 'No damage while it thrashes. Let go!', seconds: 1.5 };
     case 'away':
       return { text: 'It took all the line and got away.', seconds: 3 };
     case 'landed':

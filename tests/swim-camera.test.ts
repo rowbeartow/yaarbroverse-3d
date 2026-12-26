@@ -22,14 +22,14 @@ describe('the swimmer\'s view underwater', () => {
     view.begin(0);
     expect(view.yaw).toBe(0);
     let biggest = 0;
-    for (let i = 0; i < 120; i += 1) {
+    for (let i = 0; i < 150; i += 1) {
       const was = view.yaw;
       view.step(0, 4, 0, 1 / 60);
       biggest = Math.max(biggest, Math.abs(wrapDegrees(view.yaw - was)));
     }
     expect(Math.abs(wrapDegrees(view.yaw - 180))).toBeLessThan(1);
-    // Never more than a few degrees in one frame.
-    expect(biggest).toBeLessThan(15);
+    // Never faster than its steady pace.
+    expect(biggest).toBeLessThan(SWIM_CAMERA.turnMost / 60 + 0.01);
   });
 
   it('turns the short way round', () => {

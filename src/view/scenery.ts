@@ -33,6 +33,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MOVE } from '../game/hero';
 import { boulder, crag, deck } from './lake-solids';
 import type { Level, Solid } from '../game/level';
+import { loweredBy } from '../game/moving';
 import { bankOutline, bankSeed } from './bank-outline';
 import type { Materials } from './materials';
 import { noise, rough, smooth } from './noise';
@@ -821,6 +822,8 @@ export interface MovingView {
   crumbs?: Array<{ mesh: Mesh; speed: number }>;
   /** Windy bough: tufts of needles that shiver during its tell. */
   needles?: Mesh[];
+  /** Steps that swing down from a deck: how high the deck's top is, and the ropes from its edge to the step's front corners. */
+  hung?: { from: number; ropes: Mesh[] };
   /** The phase it was in last frame, to notice when something begins. */
   lastPhase?: string;
 }
@@ -972,6 +975,24 @@ const sinkingPiece = (s: Solid, materials: Materials): { shape: Group; view: Mov
 export const placeMoving = (view: MovingView, time: number, dt = 0): void => {
   const { solid: s, holder, body } = view;
   holder.position.set(s.x, s.top, s.z);
+  if (s.motion?.kind === 'lower') {
+    // Hinged at the back: from hanging flat under the deck's edge, out and down to where a hero stands on it.
+    const down = loweredBy(s);
+    const deck = view.hung?.from ?? s.top;
+    const folded = (1 - down) * (Math.PI / 2);
+    const hinge = deck - 0.12 + (s.top - deck + 0.12) * down;
+    holder.position.set(s.x, hinge, s.z - s.halfZ + 0.07);
+    holder.rotation.x = folded;
+    const corner = { y: hinge - Math.sin(folded) * (s.halfZ * 2 - 0.12), z: s.z - s.halfZ + 0.07 + Math.cos(folded) * (s.halfZ * 2 - 0.12) };
+    const [dy, dz] = [deck - 0.05 - corner.y, s.z - s.halfZ + 0.04 - corner.z];
+    view.hung?.ropes.forEach((rope, i) => {
+      const side = i === 0 ? -1 : 1;
+      rope.position.set(s.x + side * (s.halfX - 0.12), corner.y, corner.z);
+      rope.rotation.set(Math.atan2(dz, dy), 0, 0);
+      rope.scale.set(1, Math.max(0.01, Math.hypot(dy, dz)), 1);
+    });
+    return;
+  }
   if (s.motion?.kind === 'sink') {
     // The tell: it rocks about its length, a little, and keeps rocking as it goes under.
     const phase = s.piece?.phase ?? 'rest';
@@ -1052,7 +1073,7 @@ export const buildSolids = (level: Level, materials: Materials, decor: Decor, ra
     // A crocodile stepping stone is drawn from the crocodile's model: `croc-stones.ts`.
     if (s.motion?.kind === 'float') shape.visible = false;
     else if (s.motion) {
-      const made = s.motion.kind === 'tip' ? tippingLog(s, materials) : s.motion.kind === 'crumble' ? mossPad(s, materials) : s.motion.kind === 'sink' ? sinkingPiece(s, materials) : windyBough(s, materials);
+      const made = s.motion.kind === 'tip' ? tippingLog(s, materials) : s.motion.kind === 'crumble' ? mossPad(s, materials) : s.motion.kind === 'sink' || s.motion.kind === 'lower' ? sinkingPiece(s, materials) : windyBough(s, materials);
       shape.add(made.shape);
       moving.push(made.view);
     } else if (s.kind === 'mushroom') {

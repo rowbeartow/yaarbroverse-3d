@@ -39,8 +39,8 @@ describe('the rescue, saved', () => {
 describe('a best time from an older course', () => {
   const run = { levelId: 'cocolalla', hero: 'Yaarbro', difficulty: 'normal', falls: 0, complete: true } as const;
 
-  it('the lake is on its second course: the monster pike stands before the leaf', () => {
-    expect(COCOLALLA.course).toBe(2);
+  it('the lake is on its third course: the monster pike stands before the leaf, and the posts cannot be swum past', () => {
+    expect(COCOLALLA.course).toBe(3);
   });
 
   it('gives way to the first run on the new course, however slow, and from then on only to a faster one', () => {

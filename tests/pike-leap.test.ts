@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { DIFFICULTIES, type Difficulty } from '../src/game/difficulty';
 import { newFishing, setMonster, stepFishing, type FishingInput, type FishingState } from '../src/game/fishing';
 import { STEP } from '../src/game/hero';
-import { PIKE, linePips, newPike, type Pike } from '../src/game/pike';
+import { PIKE, lineNumbers, newPike, type Pike } from '../src/game/pike';
 import { LAKE_DIFFICULTY } from '../src/levels/cocolalla/difficulty';
 import { buildLake } from '../src/levels/cocolalla/layout';
 import { LEAP, leapOf, leaps, pikeLeap } from '../src/view/pike-leap';
@@ -21,7 +21,7 @@ const round = (difficulty: Difficulty): Array<{ fight: FishingState['fight']; fi
   const spot = level.fishing!;
   const n = LAKE_DIFFICULTY[difficulty].pike;
   const state = newFishing(spot);
-  setMonster(state, { pips: linePips(n), pull: n.pull, calm: n.calm, thrash: n.thrash, run: n.run, heavy: n.heavy }, 16, 0);
+  setMonster(state, lineNumbers(n), 16, 0);
   Object.assign(state, { phase: 'wait', out: 16, across: 0, timer: 0 });
   for (let i = 0; i < 5 / STEP && state.phase !== 'bite'; i += 1) stepFishing(state, spot, NOTHING, true, STEP);
   stepFishing(state, spot, BUTTON, true, STEP);
@@ -42,7 +42,7 @@ const round = (difficulty: Difficulty): Array<{ fight: FishingState['fight']; fi
 
 describe("the hooked pike's leap", () => {
   it.each(DIFFICULTIES)('on %s every thrash of the monster is long enough to leap', (difficulty) => {
-    expect(leaps(LAKE_DIFFICULTY[difficulty].pike.thrash)).toBe(true);
+    expect(leaps(LAKE_DIFFICULTY[difficulty].pike.line.thrash[0])).toBe(true);
   });
 
   it('a short thrash has no leap in it', () => {
@@ -66,7 +66,7 @@ describe("the hooked pike's leap", () => {
     expect(top - PIKE.chargeDepth).toBeGreaterThan(4 * PIKE.halfHeight);
     expect(thrash[thrash.length - 1].height).toBeNull();
     const airborne = thrash.filter((step) => step.height !== null).length * STEP;
-    expect(airborne).toBeLessThanOrEqual(Math.min(LEAP.lasts, LAKE_DIFFICULTY[difficulty].pike.thrash) + STEP);
+    expect(airborne).toBeLessThanOrEqual(Math.min(LEAP.lasts, thrash.length * STEP) + STEP);
   });
 
   it('goes out nose up, over on its side, and back in nose down', () => {
@@ -85,8 +85,8 @@ describe("the hooked pike's leap", () => {
     const level = buildLake('normal');
     const state = newFishing(level.fishing!);
     const n = LAKE_DIFFICULTY.normal.pike;
-    setMonster(state, { pips: linePips(n), pull: n.pull, calm: n.calm, thrash: n.thrash, run: n.run, heavy: n.heavy }, 16, 0);
-    Object.assign(state, { phase: 'hooked', fight: 'thrash', fightFor: n.thrash - 0.4 });
+    setMonster(state, lineNumbers(n), 16, 0);
+    Object.assign(state, { phase: 'hooked', fight: 'thrash', fightFor: 1, fightLasts: 1.4 });
     const pike = newPike(level.pike!);
     for (const phase of ['lurking', 'circling', 'charge', 'rest', 'beaten'] as const) {
       pike.phase = phase;
