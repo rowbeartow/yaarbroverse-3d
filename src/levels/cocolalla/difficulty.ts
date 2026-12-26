@@ -195,7 +195,9 @@ export interface LakeNumbers {
    *   snapTell, snapReach       beside the floating log: seconds its jaws stand open, and how far from where the hero
    *                 stood the snap reaches (the log is 8 m long, so there is always room to step clear).
    *   rest          seconds it lies spent after a snap: the opening to land on it.
-   *   guarded       true: only a hit while it lies spent counts. False: from the moment its jaws open.
+   *   guarded       true: only a hit while it lies spent counts, so it always gets its snap in first. False: from the
+   *                 moment its jaws open.
+   *   flees         true: a hit sends it straight down and away. False: it sinks slowly where it was hit.
    *   aimLine       a line shows where it will charge and a ring where it will snap.
    * Easy needs no timing: it takes any lure near it and hooks itself, the line cannot snap or go slack, reeling through a
    * thrash costs nothing, the jaws stand open for two seconds, a hit counts from the moment they
@@ -267,7 +269,7 @@ const FISH: Record<Species, SpeciesNumbers> = {
 
 export const LAKE_DIFFICULTY: Record<Difficulty, LakeNumbers> = {
   easy: {
-    pike: { health: 4, hits: 2, line: { fill: 3, calm: [2.6, 3], thrash: [1.2, 1.4], angry: 1, again: 0, tell: 1.2, bolt: 0, boltFor: [0, 0], boltRun: 0, run: 0, drain: 0, snap: Infinity, slack: Infinity, wary: false, sight: 3, bumps: [0, 0], biteWindow: Infinity }, wait: [4.5, 4.5], sides: false, twice: 0, chargeTell: 1.8, chargeSpeed: 4.5, snapTell: 2, snapReach: 1, rest: 5, guarded: false, aimLine: true },
+    pike: { health: 4, hits: 2, line: { fill: 3, calm: [2.6, 3], thrash: [1.2, 1.4], angry: 1, again: 0, tell: 1.2, bolt: 0, boltFor: [0, 0], boltRun: 0, run: 0, drain: 0, snap: Infinity, slack: Infinity, wary: false, sight: 3, bumps: [0, 0], biteWindow: Infinity }, wait: [4.5, 4.5], sides: false, twice: 0, chargeTell: 1.8, chargeSpeed: 4.5, snapTell: 2, snapReach: 1, rest: 5, guarded: false, flees: false, aimLine: true },
     fishing: { castHelp: true, notice: 3, spook: 0, biteWindow: Infinity, moreNibbles: 0, nibbleScares: false, snap: Infinity, tell: 1.2, drift: 0, reel: 3.2, species: FISH },
     boulderCount: 5, boulderRadius: 1.6, boulderGap: 0.9,
     crossing: 34,
@@ -284,7 +286,7 @@ export const LAKE_DIFFICULTY: Record<Difficulty, LakeNumbers> = {
     jumpAssist: { reach: 1.6, angle: 35 },
   },
   normal: {
-    pike: { health: 8, hits: 5, line: { fill: 2.6, calm: [0.8, 2.4], thrash: [1.1, 2.1], angry: 0.3, again: 0.2, tell: 1, bolt: 0.3, boltFor: [1.6, 2.6], boltRun: 2.4, run: 1.3, drain: 0.5, snap: 1.2, slack: 2.2, wary: true, sight: 3, bumps: [1, 2], biteWindow: 1.4 }, wait: [1.8, 5], sides: true, twice: 0.4, chargeTell: 1, chargeSpeed: 7.5, snapTell: 1, snapReach: 1.4, rest: 3, guarded: false, aimLine: false },
+    pike: { health: 8, hits: 5, line: { fill: 2.6, calm: [0.8, 2.4], thrash: [1.1, 2.1], angry: 0.3, again: 0.2, tell: 1, bolt: 0.3, boltFor: [1.6, 2.6], boltRun: 2.4, run: 1.3, drain: 0.5, snap: 1.2, slack: 2.2, wary: true, sight: 3, bumps: [1, 2], biteWindow: 1.4 }, wait: [1.8, 5], sides: true, twice: 0.4, chargeTell: 1, chargeSpeed: 7.5, snapTell: 1, snapReach: 1.4, rest: 2, guarded: true, flees: true, aimLine: false },
     fishing: { castHelp: false, notice: 3, spook: 0, biteWindow: 2.2, moreNibbles: 0, nibbleScares: false, snap: 1.4, tell: 1.2, drift: 0.2, reel: 2.8, species: FISH },
     boulderCount: 6, boulderRadius: 1.2, boulderGap: 1.8,
     crossing: 48,
@@ -302,7 +304,7 @@ export const LAKE_DIFFICULTY: Record<Difficulty, LakeNumbers> = {
     jumpAssist: { reach: 1, angle: 25 },
   },
   hard: {
-    pike: { health: 10, hits: 6, line: { fill: 2.6, calm: [1, 2.6], thrash: [1.1, 2.2], angry: 0.5, again: 0.25, tell: 0.8, bolt: 0.35, boltFor: [1.6, 2.6], boltRun: 2.6, run: 1.5, drain: 0.7, snap: 0.7, slack: 1.3, wary: true, sight: 2.3, bumps: [1, 3], biteWindow: 0.9 }, wait: [3, 3], sides: false, twice: 0, chargeTell: 0.65, chargeSpeed: 10, snapTell: 0.6, snapReach: 1.8, rest: 1.9, guarded: true, aimLine: false },
+    pike: { health: 10, hits: 6, line: { fill: 2.6, calm: [1, 2.6], thrash: [1.1, 2.2], angry: 0.5, again: 0.25, tell: 0.8, bolt: 0.35, boltFor: [1.6, 2.6], boltRun: 2.6, run: 1.5, drain: 0.7, snap: 0.7, slack: 1.3, wary: true, sight: 2.3, bumps: [1, 3], biteWindow: 0.9 }, wait: [3, 3], sides: false, twice: 0, chargeTell: 0.65, chargeSpeed: 10, snapTell: 0.6, snapReach: 1.8, rest: 1.7, guarded: true, flees: true, aimLine: false },
     fishing: { castHelp: false, notice: 1.8, spook: 0.5, biteWindow: 1, moreNibbles: 1, nibbleScares: true, snap: 0.8, tell: 0.8, drift: 0.5, reel: 2.5, species: FISH },
     boulderCount: 7, boulderRadius: 0.85, boulderGap: 2.6,
     crossing: 54,

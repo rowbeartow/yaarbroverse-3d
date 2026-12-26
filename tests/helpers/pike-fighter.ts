@@ -34,9 +34,12 @@ export interface PikeFighter {
   holdingJump: boolean;
   /** The step, or the route's last solid, the bot is hopping up to. */
   leapTo: string | null;
+  /** Seconds the pike has been open to a hit, and how long the player at the controls takes to see it: 0 for a careful one, more for a slower one. */
+  openFor: number;
+  late: number;
 }
 
-export const newPikeFighter = (): PikeFighter => ({ engaged: false, buttonUp: true, jumpUp: true, idle: 0, leaping: false, holdingJump: false, leapTo: null });
+export const newPikeFighter = (): PikeFighter => ({ engaged: false, buttonUp: true, jumpUp: true, idle: 0, leaping: false, holdingJump: false, leapTo: null, openFor: 0, late: 0 });
 
 const edgeDistance = (s: Solid, x: number, z: number): number =>
   s.shape === 'round' ? Math.max(Math.hypot(x - s.x, z - s.z) - s.halfX, 0) : Math.hypot(Math.max(Math.abs(x - s.x) - s.halfX, 0), Math.max(Math.abs(z - s.z) - s.halfZ, 0));
@@ -139,6 +142,7 @@ export const pikeInput = (state: PikeFighter, game: Game): Input => {
   // THE WATER HALF.
   if (pike.phase !== 'lurking' && pike.phase !== 'hooked') {
     state.buttonUp = true;
+    state.openFor = pikeOpen(pike) ? state.openFor + STEP : 0;
     if (game.swimming) {
       state.leaping = false;
       state.holdingJump = false;
@@ -182,7 +186,7 @@ export const pikeInput = (state: PikeFighter, game: Game): Input => {
     }
     // On the log. Open to a hit, with time to get there: run at it and jump.
     const timeLeft = pike.phase === 'rest' ? n.rest - pike.timer : Infinity;
-    if (pikeOpen(pike) && timeLeft > 0.9) {
+    if (pikeOpen(pike) && state.openFor > state.late && timeLeft > 0.9) {
       if (distance < 3.6) {
         state.leaping = true;
         state.holdingJump = true;

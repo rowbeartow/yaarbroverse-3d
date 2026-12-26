@@ -17,7 +17,9 @@
 //     swimmer. The hero climbs onto the floating log. Then it comes up beside
 //     the log to snap: jaws open (the tell), a snap at where the hero stood,
 //     and then it lies spent at the surface. That is the opening: a landing
-//     on it, Yaarbro's roll or Caputo's pounce takes a pip.
+//     on it, Yaarbro's roll or Caputo's pounce takes a pip. One opening is
+//     worth one hit: on Normal and Hard it then dives and is gone, and only
+//     that opening counts, not its open jaws (2026-12-26).
 //   - How regular it is is the difficulty's: on Normal its waits vary, it comes
 //     up on either side of the log, and it may snap once more before it lies
 //     spent. Every attack has its full warning (2026-12-26).
@@ -64,8 +66,9 @@ export const PIKE = {
   /** A snap takes this long, and reaches a hero whose feet are less than this far over the water. */
   snap: 0.3,
   snapHigh: 2.1,
-  /** A hit staggers it for this long. */
+  /** A hit staggers it for this long. One that flees dives this many times as fast as it changes depth, and swims off once it is under. */
   stagger: 1.1,
+  dive: 2.5,
   /** A hit shoves it this far, over this long. */
   knock: 0.6,
   knockTime: 0.16,
@@ -107,6 +110,8 @@ export interface PikeNumbers {
   rest: number;
   /** True: only a hit while it lies spent counts. False: a hit counts from the moment its jaws open. */
   guarded: boolean;
+  /** True: a hit sends it straight down and off to its log. False: it sinks slowly where it was hit. Either way one opening is worth one hit. */
+  flees: boolean;
   /** Whether a line shows where a charge will go and a ring where a snap will land. The rules do not use this. */
   aimLine: boolean;
 }
@@ -426,7 +431,9 @@ export const stepPike = (
     circle();
     if (pike.timer >= PIKE.drag) enter('circling');
   } else if (pike.phase === 'stagger') {
-    pike.y = approach(pike.y, deep, PIKE.rise * 0.6 * dt);
+    pike.y = approach(pike.y, deep, PIKE.rise * (n.flees ? PIKE.dive : 0.6) * dt);
+    // Under the log it was fought from, never through it: down first, then away.
+    if (n.flees && pike.y <= deep + 0.35) circle();
     if (pike.timer >= PIKE.stagger) {
       enter('circling');
       bide(pike);
@@ -481,7 +488,7 @@ export const stepPike = (
     }
   } else if (pike.phase === 'rising') {
     // From a snap it goes down first, then under the log to its other side.
-    pike.y = approach(pike.y, deep, PIKE.rise * (pike.snapped ? 2.5 : 1) * dt);
+    pike.y = approach(pike.y, deep, PIKE.rise * (pike.snapped ? PIKE.dive : 1) * dt);
     if (pike.snapped && pike.y > deep + 0.35) return outcome;
     if (swimTo(pike.from.x, pike.from.z, PIKE.approach)) {
       // Up it comes, jaws open, aimed at where the hero is right now.

@@ -474,7 +474,7 @@ describe('in the grove', () => {
       };
       const id = game.level.pike!.id;
       const guarded = game.level.pike!.numbers.guarded;
-      expect(guarded).toBe(difficulty === 'hard');
+      expect(guarded).toBe(difficulty !== 'easy');
       // The chime comes once an attack: with the jaws where a hit counts from then, and on Hard only when it lies spent.
       expect(heard({ type: 'pike', id, what: 'phase', phase: 'gape' }).includes('pikeOpen')).toBe(!guarded);
       expect(heard({ type: 'pike', id, what: 'phase', phase: 'rest' }).includes('pikeOpen')).toBe(guarded);

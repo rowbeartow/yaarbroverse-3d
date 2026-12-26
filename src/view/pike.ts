@@ -18,7 +18,8 @@
 //                Easy a ring shows where the jaws are aimed.
 //   the opening  while a hit would count it glows gold, pulsing, with a gold
 //                ring on the water round it and an arrow bobbing over it.
-//   a hit        it flashes and thrashes.
+//   a hit        it flashes white, the gold goes at once, and it dives away (on
+//                Easy it thrashes where it is).
 //   a hit that   it flashes a cold steel blue and a pale ring bursts off it:
 //   bounces off  nothing got through.
 //   beaten       it rolls belly up and sinks.
@@ -56,8 +57,8 @@ import type { WaterView } from './water';
 
 /** How much of its own colour the monster keeps: it is the lake's pike, darker. */
 const DARK = new Color(0.42, 0.5, 0.46);
-/** The colour it flashes when it is hit. */
-const FLASH = new Color(1, 0.86, 0.6);
+/** The colour it flashes when it is hit: white, because gold means a hit would count. */
+const FLASH = new Color(1, 1, 1);
 /** The gold it glows while a hit would count, and the cold blue of a hit that bounces off. */
 const OPEN = new Color(1, 0.74, 0.16);
 const SHRUG = new Color(0.5, 0.74, 1);
@@ -256,8 +257,9 @@ export class PikeView {
     this.lastPhase = pike.phase;
 
     const up = pikeUp(pike);
-    const thrashing = pike.phase === 'stagger' || (pike.phase === 'hooked' && (line === 'tell' || line === 'thrash'));
-    this.play(line === 'calm' || line === 'wind' || line === 'bolt' ? 'swim' : CLIP_FOR[pike.phase], dt);
+    const fleeing = pike.phase === 'stagger' && n.flees;
+    const thrashing = (pike.phase === 'stagger' && !fleeing) || (pike.phase === 'hooked' && (line === 'tell' || line === 'thrash'));
+    this.play(line === 'calm' || line === 'wind' || line === 'bolt' || fleeing ? 'swim' : CLIP_FOR[pike.phase], dt);
     // Beside the log its head comes up out of the water; beaten, it rolls belly up.
     this.lift += ((pike.phase === 'gape' || pike.phase === 'snap' ? 1 : 0) - this.lift) * (1 - Math.exp(-9 * dt));
     this.roll += ((pike.phase === 'beaten' ? 1 : 0) - this.roll) * (1 - Math.exp(-2.5 * dt));
@@ -288,12 +290,14 @@ export class PikeView {
     }
     this.airborne = leap !== null;
 
-    // Hit: a flash of pale gold over its dark skin.
+    // Hit: a flash of white over its dark skin.
     this.flash = Math.max(0, this.flash - dt);
     const lit = this.flash > 0 && Math.floor(this.flash * 20) % 2 === 0;
     // The opening: it glows gold, beating, for as long as a hit would count. A hit that bounces off: cold blue, fading.
     const open = pikeOpen(pike) || line === 'calm' || line === 'tell';
     this.opened += ((open ? 1 : 0) - this.opened) * (1 - Math.exp(-14 * dt));
+    // A hit ends the opening, and its gold goes with it at once.
+    if (pike.phase === 'stagger' || pike.phase === 'beaten') this.opened = 0;
     this.shrug = Math.max(0, this.shrug - dt);
     const beat = 0.5 + 0.5 * Math.sin(this.clock * 9);
     for (const skin of this.skins) {

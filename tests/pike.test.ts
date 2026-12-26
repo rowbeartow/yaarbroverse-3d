@@ -103,7 +103,12 @@ describe('the monster pike on the lake', () => {
       expect(tough.pike.line.bumps[1]).toBeGreaterThan(gentle.pike.line.bumps[1]);
       expect(tough.pike.line.wary).toBe(true);
     }
-    expect(hard.pike.guarded).toBe(true);
+    // On Normal and Hard it always gets its snap in first, and a hit sends it off at once.
+    expect([easy.pike.guarded, normal.pike.guarded, hard.pike.guarded]).toEqual([false, true, true]);
+    expect([easy.pike.flees, normal.pike.flees, hard.pike.flees]).toEqual([false, true, true]);
+    // The opening is short, and still long enough to see it, run and jump (see the slow player below).
+    expect(normal.pike.rest).toBeLessThanOrEqual(2);
+    expect(hard.pike.rest).toBeGreaterThanOrEqual(1.6);
     // More than half of its pips go on the line where the line is a fight, and 2, 3 and 4 are left for the water.
     for (const [difficulty, wet] of [['easy', 2], ['normal', 3], ['hard', 4]] as const) {
       const { pike } = LAKE_DIFFICULTY[difficulty];
@@ -224,17 +229,17 @@ describe('the tug of war', () => {
 
   it('nothing is won while it thrashes: the bar never fills, and what is in it is kept by letting go and lost by reeling', () => {
     for (const difficulty of ['normal', 'hard'] as const) {
-      for (const reeling of [false, true]) {
-        const { state, spot } = hooked(difficulty);
-        Object.assign(state, { fight: 'thrash', fightFor: 1.1, fightLasts: 1.1, work: 0.6, strain: 0, walkFor: 0, told: false });
-        const all: FishingEvent[] = [];
-        for (let i = 0; i < 0.6 / STEP; i += 1) all.push(...stepFishing(state, spot, reeling ? BUTTON : NOTHING, true, STEP));
-        expect(state.phase).toBe('hooked');
-        if (reeling) expect(state.work).toBeLessThan(0.55);
-        else expect(state.work).toBe(0.6);
-        // Said once, so the player is told why nothing happens.
-        expect(all.filter((event) => event.what === 'wasted')).toHaveLength(reeling ? 1 : 0);
-      }
+        for (const reeling of [false, true]) {
+          const { state, spot } = hooked(difficulty);
+          Object.assign(state, { fight: 'thrash', fightFor: 1.1, fightLasts: 1.1, work: 0.6, strain: 0, walkFor: 0, told: false });
+          const all: FishingEvent[] = [];
+          for (let i = 0; i < 0.6 / STEP; i += 1) all.push(...stepFishing(state, spot, reeling ? BUTTON : NOTHING, true, STEP));
+          expect(state.phase).toBe('hooked');
+          if (reeling) expect(state.work).toBeLessThan(0.55);
+          else expect(state.work).toBe(0.6);
+          // Said once, so the player is told why nothing happens.
+          expect(all.filter((event) => event.what === 'wasted')).toHaveLength(reeling ? 1 : 0);
+        }
     }
   });
 
@@ -620,12 +625,12 @@ describe('the water half', () => {
     expect(new Set(snaps)).toEqual(new Set([1, 2]));
   });
 
-  it('a hit counts while it lies spent; on Easy and Normal from the moment its jaws open; on Hard not before', () => {
+  it('a hit counts while it lies spent; on Easy from the moment its jaws open; on Normal and Hard not before', () => {
     for (const difficulty of DIFFICULTIES) {
       const { pike, log, hero } = alone(difficulty);
       const step = () => stepPike(pike, hero, 'log', log, MOVE.bodyRadius, hero.y, false, STEP);
       stepUntil(pike, step, 'gape');
-      expect(pikeOpen(pike), difficulty).toBe(difficulty !== 'hard');
+      expect(pikeOpen(pike), difficulty).toBe(difficulty === 'easy');
       stepUntil(pike, step, 'rest');
       expect(pikeOpen(pike), difficulty).toBe(true);
       stepUntil(pike, step, 'circling');
@@ -651,14 +656,63 @@ describe('the water half', () => {
     expect(strikePike(pike, 1, 0)).toBeNull();
   });
 
-  it('on Hard a landing on it while its jaws are open bounces off', () => {
-    const { pike, log, hero } = alone('hard');
+  it.each(['normal', 'hard'] as const)('on %s a hit sends it straight down and away: it never hangs about for a second one', (difficulty) => {
+    const { pike, log, hero } = alone(difficulty);
+    const idle = () => stepPike(pike, hero, 'log', log, MOVE.bodyRadius, hero.y, false, STEP);
+    stepUntil(pike, idle, 'rest');
+    const from = { x: pike.x, z: pike.z };
+    expect(strikePike(pike, 0, 1)).toBe('stagger');
+    // The gold is over with the hit, and it is under the water within a third of a second.
+    expect(pikeOpen(pike)).toBe(false);
+    for (let i = 0; i < 0.3 / STEP; i += 1) idle();
+    expect(pike.y + PIKE.halfHeight).toBeLessThan(pike.spot.surface - 0.3);
+    // A second later it is metres off, and nowhere on the way does a hit count.
+    for (let i = 0; i < 0.8 / STEP; i += 1) {
+      idle();
+      expect(pikeOpen(pike)).toBe(false);
+    }
+    expect(Math.hypot(pike.x - from.x, pike.z - from.z)).toBeGreaterThan(3);
+  });
+
+  it.each(DIFFICULTIES)('on %s a player who takes 0.8 of a second to see the gold still gets a hit in every opening, and only ever one', (difficulty) => {
+    const level = buildLake(difficulty);
+    const game = new Game(level, difficulty, 'Yaarbro');
+    game.startOn('landing');
+    const pike = game.pike!;
+    const n = pike.spot.numbers;
+    const log = level.solids.find((s) => s.id === pike.spot.log)!;
+    for (const enemy of game.enemies) Object.assign(enemy, { phase: 'defeated', timer: 99 });
+    Object.assign(game, { x: log.x, z: log.z, y: log.top, vx: 0, vy: 0, vz: 0 });
+    Object.assign(pike, { phase: 'dragging', timer: 0, health: n.health - linePips(n) });
+    const bot = new Bot();
+    Object.assign(bot.pike_, { engaged: true, late: 0.8 });
+    let openings = 0;
+    let hits = 0;
+    let was = false;
+    for (let i = 0; i < 90 / STEP && pike.phase !== 'beaten'; i += 1) {
+      const { health } = pike;
+      game.step(bot.input(game));
+      const open = pikeOpen(pike);
+      if (open && !was) openings += 1;
+      if (pike.health < health) hits += 1;
+      was = open;
+    }
+    expect(pike.phase).toBe('beaten');
+    expect(hits).toBe(n.health - linePips(n));
+    expect(openings).toBe(hits);
+    expect(game.heartsLost).toBe(0);
+  });
+
+  it('on Normal and Hard a landing on it while its jaws are open bounces off', () => {
+    for (const difficulty of ['normal', 'hard'] as const) {
+    const { pike, log, hero } = alone(difficulty);
     stepUntil(pike, () => stepPike(pike, hero, 'log', log, MOVE.bodyRadius, hero.y, false, STEP), 'gape');
     const before = pike.health;
     Object.assign(hero, { x: pike.x, z: pike.z, y: pike.y + PIKE.halfHeight - 0.02, vy: -6 });
     const outcome = stepPike(pike, hero, 'away', log, MOVE.bodyRadius, pike.y + PIKE.halfHeight + 0.2, false, STEP);
     expect(outcome.blocked).toBe(true);
     expect(pike.health).toBe(before);
+    }
   });
 
   it('a roll or a pounce into it while no hit counts does nothing, and says so once a touch', () => {
