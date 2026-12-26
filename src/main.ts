@@ -551,7 +551,8 @@ const boot = (): void => {
   let last = performance.now();
   const loop = (now: number): void => {
     if (!view) return;
-    const dt = Math.min((now - last) / 1000, 0.1);
+    // Never backwards: a frame that began before a long load ended would otherwise hold the game still until it had caught up.
+    const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
     last = now;
     const running = (mode === 'playing' || mode === 'ended') && !turned && !preview?.hold?.();
     if (running) {
