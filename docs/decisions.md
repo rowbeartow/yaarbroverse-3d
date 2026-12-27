@@ -1127,3 +1127,21 @@ The owner's words, on his turning, his body at walls, his tilt on a log that tip
 - **How it was judged**: still pictures drawn from the game's own rules and animation, from its camera and from the side, next to the version he played. Nobody but the owner has seen it move.
 
 Supersedes: none. The rule of 2026-11-11 stands: four separate footfalls, and an animator if a script cannot make them read.
+
+## 2026-12-27: Walblum's kick and Claw Slash, brought up to date for the owner to play
+
+The owner's words: "Do the new moves next". Built in November and kept on a branch; now in today's game for him and the kids to play. They do not merge before he has said yes. The rest here is Claude's calls.
+
+- **The rules and numbers are November's**: both moves reach 10 m, fly at 22 m a second and back at 17, and hit whatever a landing on top would hit, exactly when it would.
+- **The C key never worked.** The game did not listen for it, so in November only the touch button sent the move. Fixed, with a test that holds every key the game uses.
+- **A kick that is shrugged off no longer looks like a hit.** A hit that counts bursts gold; one that does not is small and cold.
+- **Easier to see**: Walblum flies feet first and a little bigger than life, with a streak of light behind him, hangs in the air for a moment at the hit, and spins home. The three claw marks tear across what they reach. A hero who sends it on the run keeps running.
+- **From under his arm**: Walblum leaves from Yaarbro's armpit and the marks from Caputo's paw. They used to appear at chest height.
+- **Not while swimming, climbing, on a rope or fishing**, as in November. So it cannot be used on the pike while it is on the line.
+- **Neither boss gets too easy where it should not.** Measured by playing the rules with a player a quarter of a second late: the marmot chief on Easy goes from 51 seconds and 9 hearts lost to 14 seconds and none. On Normal, standing still and pressing the button never wins, and on Hard it never wins either. The pike in the water still takes one hit for each time it glows gold.
+- **The list of controls and the first words of a run name the button**, only for a player who has it.
+- **Two players on one device**: changing player gives and takes the button at once, also when both picked the same hero and difficulty.
+- **Its sounds are borrowed** (the pounce's swish, and the hits there are) until the owner picks from the sound board.
+- **A crocodile that is hit is called a crocodile.** The message said "Mosquito".
+
+Supersedes: none.

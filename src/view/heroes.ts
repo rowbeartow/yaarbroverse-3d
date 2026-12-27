@@ -41,6 +41,8 @@ export interface Pose {
   /** How far a log that tips has rocked under a four-legged hero, for the tail that balances him (radians). */
   rock?: number;
   fishing?: { phase: 'aim' | 'cast' | 'wait' | 'hooked' | 'show'; timer: number; reeling: boolean } | null;
+  /** How many times the new button has been sent this run (see ability.ts): the hero's clip for it plays each time this goes up. */
+  strikes?: number;
 }
 
 /**
@@ -80,6 +82,8 @@ export interface HeroView {
   grip(into: Vector3): boolean;
   /** How much the hero is held by a rope right now, 0 to 1. */
   readonly held: number;
+  /** Where the new button's strike leaves the hero, in the world, as drawn now: under Yaarbro's arm, or Caputo's paw. False for a hero with no such place. */
+  strikeFrom(into: Vector3): boolean;
   /** Its palms or its jaws, for what it holds while fishing, or null for a hero with no fishing clips. Call after `animate`. */
   tackle(): HeroTackle | null;
   info(): HeroInfo;

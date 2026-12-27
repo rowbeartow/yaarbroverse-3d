@@ -311,6 +311,15 @@ describe('what the game sounds like', () => {
     expect(speaker.names()).toContain('pounce');
   });
 
+  it('the new button swishes as it is sent, once for each time, for either hero', () => {
+    for (const hero of ['Yaarbro', 'Caputo'] as const) {
+      const game = new Game(yard(), 'normal', hero, { ability: true });
+      const { speaker, run } = listening(game);
+      run({ moveX: 0, moveZ: 0, jump: false, attack: true }, 1.5);
+      expect(speaker.names().filter((name) => name === 'pounce')).toHaveLength(1);
+    }
+  });
+
   it('a hit, and running out of hearts', () => {
     const game = new Game(yard(), 'hard', 'Yaarbro');
     const { speaker, run } = listening(game);

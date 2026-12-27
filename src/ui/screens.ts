@@ -317,6 +317,19 @@ export class Screens {
   private moveShown = '';
   private pulseTimer = 0;
 
+  /** The new button: shown with its name for a hero who has it (null hides it), and dimmed while it is away. The page only changes when this does. */
+  setAbility(name: string | null, ready = true): void {
+    const key = `${name}/${ready}`;
+    if (key === this.abilityShown) return;
+    this.abilityShown = key;
+    const button = el('#attack-button');
+    button.hidden = name === null;
+    button.textContent = name ?? '';
+    button.setAttribute('aria-label', name ?? '');
+    button.dataset.ready = String(ready);
+  }
+  private abilityShown = '';
+
   /**
    * In the water the round button dives, so it says so: a dive mark (an
    * arrow going down into waves) and "Dive". Out of the water it is the
@@ -402,8 +415,8 @@ export class Screens {
   private linePips = 0;
 
   /** The controls on the pause screen, for this device and hero. */
-  setControls(hero: HeroName, fishing = false): void {
-    showControls(el('#paused-controls'), isTouchDevice(), hero, fishing);
+  setControls(hero: HeroName, fishing = false, ability = false): void {
+    showControls(el('#paused-controls'), isTouchDevice(), hero, fishing, ability);
   }
 
   /** Makes the round button pulse for a few seconds, to show where diving is. */

@@ -4,7 +4,7 @@
 // same moment, so the two can be judged by eye; the L key does the same.
 // Everything else on the page is the game itself.
 //
-// Used by grove-preview.ts, lake-look-preview.ts, and lake-play-preview.ts and caputo-play-preview.ts (which have no looks to compare). What is picked is kept in
+// Used by grove-preview.ts, lake-look-preview.ts, and lake-play-preview.ts, caputo-play-preview.ts and moves-play-preview.ts (which have no looks to compare). What is picked is kept in
 // this browser's storage, so it survives the reload a new place, difficulty or
 // hero needs.
 
@@ -16,8 +16,8 @@ import { Bot } from '../../tests/helpers/bot';
 export interface LookPage {
   /** The level it opens, by its id. */
   level: string;
-  /** Each place's label and the solid the hero starts on. The page opens on the first. */
-  places: [string, string][];
+  /** Each place: the solid the hero starts on, its label, and its level when that is not the page's own. The page opens on the first. */
+  places: [string, string, string?][];
   heroes: HeroName[];
   /** The name its choices are kept under. */
   kept: string;
@@ -25,6 +25,8 @@ export interface LookPage {
   keys: string;
   /** False on a page with nothing to compare: no switch to the look before. */
   looks?: boolean;
+  /** True: the hero has the new button (Walblum's kick, Claw Slash) from the start. */
+  ability?: boolean;
   /** What it opens on, before anything has been picked. */
   first?: Partial<Record<'place' | 'difficulty' | 'panel', string>>;
 }
@@ -35,7 +37,7 @@ const DIFFICULTIES: [string, string][] = [
   ['hard', 'Hard'],
 ];
 
-export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, keys, looks = true, first = {} }: LookPage): Promise<void> => {
+export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, keys, looks = true, ability = false, first = {} }: LookPage): Promise<void> => {
   const HEROES = heroes.map((name): [string, string] => [name, name]);
   const choice = { place: PLACES[0][0], difficulty: 'normal', hero: heroes[0] as string, mode: 'play', look: 'new', panel: 'shut', ...first };
   type Key = keyof typeof choice;
@@ -64,7 +66,8 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
   let bot = new Bot();
   let playing: Game | null = null;
   (window as unknown as { __grovePreview: unknown }).__grovePreview = {
-    level,
+    level: PLACES.find(([id]) => id === choice.place)?.[2] ?? level,
+    ability,
     at: choice.place,
     difficulty: choice.difficulty as Difficulty,
     hero: choice.hero as HeroName,
@@ -132,7 +135,7 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
     lowest = Infinity;
   };
   if (looks) row([['new', 'New look'], ['before', 'Look before']], 'look', 'look', recount);
-  row(PLACES, 'place', 'more', reload);
+  row(PLACES.map(([id, label]) => [id, label]), 'place', 'more', reload);
   row(DIFFICULTIES, 'difficulty', 'more', reload);
   if (HEROES.length > 1) row(HEROES, 'hero', 'more', reload);
   row([['play', 'Play it yourself'], ['watch', 'Watch']], 'mode', 'more', reload);
