@@ -110,18 +110,50 @@ describe('Yaarbro’s roll', () => {
 });
 
 describe('Caputo’s pounce', () => {
-  it('bursts forward the way the stick points, about twice as fast as a walk, for a fifth of a second', () => {
+  it('leaps the way the stick points, starting twice as fast as a walk, and the burst lasts a fifth of a second', () => {
     const game = as('Caputo', longYard());
-    const from = game.x;
     hold(game, { ...RIGHT, ...MOVE_BUTTON }, STEP);
     expect(game.events).toContainEqual({ type: 'pounce' });
-    expect(game.vx).toBeCloseTo(MOVE.pounceSpeed, 5);
-    hold(game, { ...RIGHT, ...MOVE_BUTTON }, MOVE.pounceTime + STEP);
-    // The burst lasts a whole number of steps: a fifth of a second, give or take one step.
-    expect(game.x - from).toBeGreaterThan(MOVE.pounceSpeed * (MOVE.pounceTime - STEP));
-    expect(game.x - from).toBeLessThan(MOVE.pounceSpeed * (MOVE.pounceTime + 2 * STEP));
+    expect(MOVE.pounceSpeed).toBe(MOVE.walkSpeed * 2);
+    expect(game.vx).toBeCloseTo(MOVE.pounceSpeed - MOVE.pounceSlowing * STEP, 5);
+    hold(game, { ...RIGHT, ...MOVE_BUTTON }, MOVE.pounceTime - 2 * STEP);
+    expect(game.pouncing).toBeGreaterThan(0);
+    hold(game, { ...RIGHT, ...MOVE_BUTTON }, 3 * STEP);
     expect(game.pouncing).toBe(0);
-    expect(speed(game)).toBeLessThanOrEqual(MOVE.pounceExitSpeed + 1e-6);
+  });
+
+  it('loses its speed evenly all the way, never in one go, and lands at a run', () => {
+    const game = as('Caputo', longYard());
+    hold(game, RIGHT, 0.5);
+    let was: number = MOVE.pounceSpeed;
+    hold(game, { ...RIGHT, ...MOVE_BUTTON }, STEP);
+    for (let i = 0; i < 120 && !game.grounded; i += 1) {
+      expect(was - speed(game)).toBeLessThanOrEqual(MOVE.pounceSlowing * STEP + 1e-6);
+      expect(speed(game)).toBeGreaterThanOrEqual(MOVE.walkSpeed - 1e-6);
+      was = speed(game);
+      game.step({ ...IDLE, ...RIGHT });
+    }
+    expect(game.grounded).toBe(true);
+    expect(speed(game)).toBeCloseTo(MOVE.walkSpeed, 5);
+  });
+
+  it('carries as far as it did before it was smoothed: 5.1 m from a run, on the level', () => {
+    const game = as('Caputo', longYard());
+    hold(game, RIGHT, 0.5);
+    const from = game.x;
+    hold(game, { ...RIGHT, ...MOVE_BUTTON }, STEP);
+    untilLanded(game, RIGHT);
+    expect(game.x - from).toBeGreaterThan(5);
+    expect(game.x - from).toBeLessThan(5.2);
+  });
+
+  it('with the stick let go after the burst he gathers himself in, and lands short', () => {
+    const game = as('Caputo', longYard());
+    hold(game, RIGHT, 0.5);
+    const from = game.x;
+    hold(game, { ...RIGHT, ...MOVE_BUTTON }, STEP);
+    untilLanded(game);
+    expect(game.x - from).toBeLessThan(4.2);
   });
 
   it('with the stick let go, goes the way he faces', () => {
@@ -129,15 +161,16 @@ describe('Caputo’s pounce', () => {
     hold(game, { moveZ: -1 }, 0.3);
     hold(game, {}, 0.5);
     hold(game, MOVE_BUTTON, STEP);
-    expect(game.vz).toBeCloseTo(-MOVE.pounceSpeed, 5);
+    expect(game.vz).toBeCloseTo(-MOVE.pounceSpeed + MOVE.pounceSlowing * STEP, 5);
     expect(Math.abs(game.vx)).toBeLessThan(1e-6);
   });
 
   it('holds its line whatever the stick does while it lasts', () => {
     const game = as('Caputo', longYard());
     hold(game, { ...RIGHT, ...MOVE_BUTTON }, STEP);
-    hold(game, { moveX: -1, move: true }, MOVE.pounceTime / 2);
-    expect(game.vx).toBeCloseTo(MOVE.pounceSpeed, 5);
+    hold(game, { moveX: -1, moveZ: 1, move: true }, MOVE.pounceTime / 2);
+    expect(game.vx).toBeGreaterThan(MOVE.walkSpeed * 1.5);
+    expect(game.vz).toBe(0);
   });
 
   it('starts with a small hop from the ground, and nothing pulls it down while it lasts', () => {
@@ -194,6 +227,22 @@ describe('Caputo’s pounce', () => {
     hold(game, RIGHT, STEP);
     hold(game, { ...RIGHT, ...MOVE_BUTTON }, STEP);
     expect(game.pouncing).toBeGreaterThan(0);
+  });
+
+  it('says how long he has been in the air from it, and that he came down from one', () => {
+    const game = as('Caputo', longYard());
+    expect(game.leapClock).toBeNull();
+    hold(game, { ...RIGHT, ...MOVE_BUTTON }, STEP);
+    expect(game.leapClock).toBeCloseTo(STEP, 5);
+    hold(game, RIGHT, 0.3);
+    expect(game.leapClock).toBeCloseTo(0.3 + STEP, 5);
+    untilLanded(game, RIGHT);
+    expect(game.events).toContainEqual({ type: 'land', heavy: true });
+    expect(game.leapClock).toBeNull();
+    // A jump is not one.
+    hold(game, RIGHT, 0.2);
+    untilLanded(hold(game, { ...RIGHT, ...JUMP }, 0.1), RIGHT);
+    expect(game.events).toContainEqual({ type: 'land' });
   });
 
   it('counts as a strike for as long as it lasts, and not after', () => {

@@ -1,9 +1,10 @@
 // How a hero moves. Game rules only: no browser or drawing code in this folder,
 // so the tests can run the whole game without a screen.
 //
-// Both heroes walk and jump the same. Each has one move of its own, from
-// Caputo Mountain: Yaarbro rolls while the move button is held, and Caputo
-// pounces when it is pressed.
+// Both heroes walk and jump at the same speeds. Each has one move of its own,
+// from Caputo Mountain: Yaarbro rolls while the move button is held, and Caputo
+// pounces when it is pressed. How Caputo's long body turns and what it bumps
+// into is in cat.ts.
 
 export type HeroName = 'Yaarbro' | 'Caputo';
 
@@ -55,17 +56,26 @@ export const MOVE = {
   /** How tall he is while tucked into a roll. */
   rollHeight: 1,
   /**
-   * Caputo's pounce, when the move button is pressed: a burst at about twice
-   * walking speed for a fifth of a second, the way the stick points (or the
-   * way he faces), flat and with no pull downward while it lasts. From the
-   * ground it starts with a small hop. One pounce for each time in the air,
-   * and a short rest between two. The proportions are Caputo Mountain's.
+   * Caputo's pounce, when the move button is pressed: a leap that starts at
+   * twice walking speed, the way the stick points (or the way he faces). For
+   * the first fifth of a second it flies flat, strikes what it reaches and
+   * cannot be steered. From the ground it starts with a small hop. One pounce
+   * for each time in the air, and a short rest between two. The proportions
+   * are Caputo Mountain's.
    */
-  pounceSpeed: 12.8,
+  pounceSpeed: 12,
   pounceTime: 0.22,
   pounceRest: 0.28,
   pounceHop: 3.5,
-  /** When the burst ends he keeps at most this much speed sideways, and this much upward. */
+  /**
+   * The leap loses its extra speed evenly all the way through, metres a second
+   * each second, so he lands at a run. It carries as far as it did when it was
+   * faster at first and lost half its speed in one go (2026-12-26).
+   */
+  pounceSlowing: 11.5,
+  /** With the stick let go or pulled back after the burst, he gathers himself in and slows this fast instead. */
+  pounceBrake: 28,
+  /** When the burst ends he keeps at most this much speed upward, and when it strikes, this much sideways. */
   pounceExitSpeed: 6.8,
   pounceExitRise: 5.9,
   /**

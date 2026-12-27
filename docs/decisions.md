@@ -1102,3 +1102,28 @@ The owner's words: "Better but the pike says around too long for a second hit. H
 - **They are drawn only when the picture is under the water**, so there is never a small fish, or its shadow, that looks like one to cast at, and above the water they cost nothing. Under it a shoal is one draw and at most 9,200 triangles (the frames there have 290 to 600 thousand; the dock has 840). Lower quality tiers draw fewer.
 
 Supersedes: "a hit counts from the moment they open, 3 s spent" on Normal and "1.9 s spent" on Hard (2026-11-25), and "The pike's attacks on the log stay as they are" (2026-11-30) as far as the opening goes.
+
+## 2026-12-26: Caputo moves like a long animal on four legs
+
+The owner's words: "The Caputo physics aren't quite right" (2026-12-23), and, told the four things that were off in the grove, "Fix Caputo next" (2026-12-26). Built for him to play; it does not merge before he has said yes.
+
+- **He turns in an arc.** He spun about his own middle in a sixth of a second. Now he comes round at a cat's rate (8.5 radians a second at a run, 11 from standing), slower while what he is asked for is behind him, and curves through it: his head looks into the turn, he leans, and his tail swings out. A turn right about and back to a run takes 0.37 of a second (0.28 before). Turning back at an edge never carries him further past it than Yaarbro.
+- **His head and his rump stop at walls.** The rules had him as a post 0.8 m across and he is 2.3 m long, so his head went 0.6 m into things. His head now stops at anything that stands more than 0.9 m above his feet, and reaches over what is lower. A wall never pushes him off what he stands on. In the air only his head counts, and only against what is well above his feet, so jumping up onto a ledge works as before.
+- **What can hurt him has not grown**: enemies and acorns still have to reach his middle, so his longer body does not make the grove harder. His pounce strikes from his head, 0.7 m ahead of his middle, where the picture has it.
+- **He stands along a log that tips**, nose up, nose down or tipped sideways, and comes level in the air.
+- **The pounce keeps its speed.** It went at 12.8 m a second and dropped to 6.8 in one go in mid air. Now it starts at 12, twice a walk, and loses speed evenly until he lands at a run. It carries as far as before, to within 2 cm, however it is started, so nothing in the grove can be skipped or has moved out of reach. Letting go of the stick after the burst brings him down short.
+- **Unchanged**: his walk, his jump, where he can stand, everything about Yaarbro, and the lake. Best times and ghosts stay: no course has changed.
+
+Supersedes: the pounce's numbers of milestone three as far as its speed goes.
+
+## 2026-12-26: Caputo's run, his tilt on logs and his pounce, after the owner played them
+
+The owner's words, on his turning, his body at walls, his tilt on a log that tips, and his pounce: "1. Looks great but running is still pretty awkward. 2. Yes it worked 3. Imperceptibly if it does, I can't tell 4. Pounce doesn't look noticeably different than jump". His turns and his body at walls stay exactly as they were. The rest is drawing only: no speed, distance or route has changed.
+
+- **What was wrong with the run**: it was a shuffle. He took 2.3 short strides a second, his paws slid at 0.7 to 0.9 metres a second while they were down, his body rose and fell 10 cm, his back hardly bent and his front paws never reached. And in every start and stop his legs flickered through a walk and a trot in a sixth of a second.
+- **The run now**: still the rotary gallop he asked for, each paw landing by itself (left hind, right hind, right front, left front), and the two of a pair are now a little further apart in time than they were. What is new is its size: 1.8 longer strides a second. He drives off his hind legs, flies stretched out with his front paws reaching, lands on them, and gathers up tight with his hind paws coming through past them. He is off the ground for a third of it, rises and falls 20 cm, and his paws slide half as much. A start goes straight into it off the hind legs, and a stop goes straight out of it. His skeleton did not limit it. This is the clip `run` made again; idle, walk, trot, jump, falling and landing are untouched.
+- **Why the tilt could not be seen**: it was there, but a run is over a log in under a second, when it has tipped by nothing on Easy and 5 to 7 degrees on Normal, and from behind that hardly shows. Now a log that tips also rocks from side to side about its length under Caputo from the moment he is on it, he rolls with it by up to 16 degrees with his tail swinging against it, and he is drawn a little steeper than the log. The log's own tipping, which the rules go by, is untouched, and it does not rock under Yaarbro.
+- **The pounce is a move of its own**: a crouch (an eighth of a second, while he is already moving, so the button is as quick as it was), a long flat leap with his front legs spread wide, claws out and mouth open, nose down onto his front paws, and a heavy landing that sinks him to the ground, with dust where he pushes off and where he lands and a small drop of the picture. It used to be drawn for a fifth of a second and then turned into the jump's own pose.
+- **How it was judged**: still pictures drawn from the game's own rules and animation, from its camera and from the side, next to the version he played. Nobody but the owner has seen it move.
+
+Supersedes: none. The rule of 2026-11-11 stands: four separate footfalls, and an animator if a script cannot make them read.

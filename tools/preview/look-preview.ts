@@ -4,7 +4,7 @@
 // same moment, so the two can be judged by eye; the L key does the same.
 // Everything else on the page is the game itself.
 //
-// Used by grove-preview.ts, lake-look-preview.ts and lake-play-preview.ts (which has no looks to compare). What is picked is kept in
+// Used by grove-preview.ts, lake-look-preview.ts, and lake-play-preview.ts and caputo-play-preview.ts (which have no looks to compare). What is picked is kept in
 // this browser's storage, so it survives the reload a new place, difficulty or
 // hero needs.
 

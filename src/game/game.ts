@@ -5,6 +5,7 @@
 import { ABILITY_STRIKE, newAbility, stepAbility, type AbilityEvent, type AbilityState, type AbilityTarget } from './ability';
 import { steerJump } from './assist';
 import { BOSS, bossFighting, newBoss, resetBoss, stepBoss, strikeBoss, type Boss, type BossAttack, type BossPhase } from './boss';
+import { CAT, angleBetween, comeRound, keepBodyClear, paceThroughTurn, turnRate } from './cat';
 import { pickupCounts, touchesPickup, type PickupKind } from './collect';
 import type { Difficulty } from './difficulty';
 import { ENEMY, callSidekick, canBeStruck, dismissSidekick, enemyBody, newEnemy, sendHome, stepEnemy, strikeEnemy, type Enemy, type EnemyPhase, type EnemyTuning } from './enemy';
@@ -40,7 +41,8 @@ export const IDLE: Input = { moveX: 0, moveZ: 0, jump: false };
 /** Things that happened during the last step, for sounds and animation. */
 export type GameEvent =
   | { type: 'jump' }
-  | { type: 'land' }
+  /** Came down on something. `heavy`: from a pounce (Caputo). */
+  | { type: 'land'; heavy?: true }
   | { type: 'bounce'; solidId: string }
   | { type: 'fall' }
   /** Caputo's pounce began. */
@@ -162,6 +164,8 @@ export class Game {
   rolling = false;
   /** Seconds left of Caputo's pounce. */
   pouncing = 0;
+  /** Seconds since Caputo's pounce began, for as long as he is in the air from it, or null. For drawing the leap: the rules go by `pouncing`. */
+  leapClock: number | null = null;
   /** How many times the hero's own move has been used: rolls begun and pounces made. */
   movesUsed = 0;
   /** The level's enemies, as they are now. */
@@ -234,6 +238,8 @@ export class Game {
   private knocked = false;
   private pounceReady = true;
   private pounceRest = 0;
+  /** Still flying on the speed of a pounce (see `pounceSlowing` in hero.ts). */
+  private leaping = false;
   private coyote = 0;
   private buffer = 0;
   private jumpWasHeld = false;
@@ -303,6 +309,12 @@ export class Game {
   get striking(): boolean {
     if (this.pouncing > 0) return true;
     return this.rolling && Math.hypot(this.vx, this.vz) > MOVE.walkSpeed * 1.02;
+  }
+
+  /** Where the hero's move strikes from when that is not its middle: Caputo pounces with his head and his front paws. */
+  get strikesAt(): { x: number; z: number } | null {
+    if (this.pouncing <= 0) return null;
+    return { x: this.x + Math.sin(this.facing) * CAT.strikeAhead, z: this.z + Math.cos(this.facing) * CAT.strikeAhead };
   }
 
   /** True when the goal can be taken: always, but for a level whose boss is not yet beaten. */
@@ -565,6 +577,7 @@ export class Game {
     if (this.grounded) {
       this.pounceReady = true;
       this.knocked = false;
+      this.leaping = false;
     }
     const stickLength = Math.hypot(moveX, moveZ);
     if (this.hero === 'Caputo' && movePressed && this.pounceReady && this.pounceRest <= 0) {
@@ -574,6 +587,9 @@ export class Game {
       this.vx = aimX * MOVE.pounceSpeed;
       this.vz = aimZ * MOVE.pounceSpeed;
       this.vy = this.grounded ? MOVE.pounceHop : 0;
+      this.facing = Math.atan2(aimX, aimZ);
+      this.leaping = true;
+      this.leapClock = 0;
       this.grounded = false;
       this.groundId = null;
       this.coyote = 0;
@@ -585,18 +601,22 @@ export class Game {
       this.events.push({ type: 'pounce' });
     }
 
+    // Caputo is a long animal on four legs: on the ground he comes round in an arc, and goes the way he faces.
+    const cat = this.hero === 'Caputo';
     const pouncing = this.pouncing > 0;
+    if (this.leapClock !== null) this.leapClock += dt;
+    // A leap loses its extra speed evenly, from the push to the landing.
+    const flying = Math.hypot(this.vx, this.vz);
+    if (flying <= MOVE.walkSpeed) this.leaping = false;
+    const eased = Math.max(MOVE.walkSpeed, flying - MOVE.pounceSlowing * dt);
     if (pouncing) {
-      // The burst holds its speed and direction, whatever the stick does.
+      // The burst holds its direction, whatever the stick does.
       this.pouncing = Math.max(0, this.pouncing - dt);
-      if (this.pouncing === 0) {
-        const speed = Math.hypot(this.vx, this.vz);
-        if (speed > MOVE.pounceExitSpeed) {
-          this.vx *= MOVE.pounceExitSpeed / speed;
-          this.vz *= MOVE.pounceExitSpeed / speed;
-        }
-        this.vy = Math.min(this.vy, MOVE.pounceExitRise);
+      if (this.leaping) {
+        this.vx *= eased / flying;
+        this.vz *= eased / flying;
       }
+      if (this.pouncing === 0) this.vy = Math.min(this.vy, MOVE.pounceExitRise);
     } else if (!this.grounded && (this.thrown || (this.knocked && stickLength < 0.01))) {
       // Thrown by a hit, with the stick let go: nothing slows the throw until
       // the hero lands, so it carries clear of whatever did the hurting.
@@ -630,6 +650,20 @@ export class Game {
         wantX = steer.want.x;
         wantZ = steer.want.z;
       }
+      if (this.leaping && !this.grounded) {
+        // Flying on after the burst: the stick steers the leap, and letting go or pulling back gathers him in.
+        if (wantX * this.vx + wantZ * this.vz > 0.3 * flying * MOVE.walkSpeed) {
+          const wanted = Math.hypot(wantX, wantZ);
+          wantX *= eased / wanted;
+          wantZ *= eased / wanted;
+        } else accel = MOVE.pounceBrake;
+      } else if (cat && this.grounded && stickLength > 0.01) {
+        const way = Math.atan2(wantX, wantZ);
+        this.facing = comeRound(this.facing, way, turnRate(speed, MOVE.walkSpeed) * dt);
+        const pace = paceThroughTurn(Math.hypot(wantX, wantZ), angleBetween(this.facing, way));
+        wantX = Math.sin(this.facing) * pace;
+        wantZ = Math.cos(this.facing) * pace;
+      }
       const change = accel * dt;
       const gapX = wantX - this.vx;
       const gapZ = wantZ - this.vz;
@@ -642,7 +676,11 @@ export class Game {
         this.vz += (gapZ / gap) * change;
       }
     }
-    if (Math.hypot(this.vx, this.vz) > 0.5) this.facing = Math.atan2(this.vx, this.vz);
+    if (Math.hypot(this.vx, this.vz) > 0.5) {
+      if (!cat) this.facing = Math.atan2(this.vx, this.vz);
+      // In the air he comes round to the way he is flying. Thrown by a hit, he goes backward and still faces what hit him.
+      else if (!this.grounded && !this.knocked) this.facing = comeRound(this.facing, Math.atan2(this.vx, this.vz), CAT.turnAir * dt);
+    }
 
     // Jump: from the ground, or within a moment of walking off an edge.
     if (this.grounded) this.coyote = level.coyoteTime;
@@ -672,6 +710,11 @@ export class Game {
     // Move sideways, then get pushed back out of anything solid at body height.
     let nextX = this.x + this.vx * dt;
     let nextZ = this.z + this.vz * dt;
+    // His head and rump first; his middle has the last word, so he is never inside anything.
+    if (cat) {
+      const stance = { y: this.y, bodyHeight: this.bodyHeight, facing: this.facing, grounded: this.grounded, ledgeHelp: level.ledgeHelp, footRadius: MOVE.footRadius };
+      ({ x: nextX, z: nextZ } = keepBodyClear(level.solids, stance, nextX, nextZ));
+    }
     for (const s of level.solids) {
       if (s.gone) continue;
       // A tilted top is measured at the nearest point of it.
@@ -709,7 +752,7 @@ export class Game {
           this.vy = 0;
           this.grounded = true;
           this.groundId = ground.id;
-          if (!wasGrounded) this.events.push({ type: 'land' });
+          if (!wasGrounded) this.events.push(this.leapClock === null ? { type: 'land' } : { type: 'land', heavy: true });
           this.reachSafe(ground);
         }
       }
@@ -732,6 +775,8 @@ export class Game {
     this.enterWater();
     }
 
+    // The leap is over once he is down, thrown, off a mushroom, on a rope or in the water.
+    if (this.grounded || this.knocked || this.swinging || this.swimming || this.events.some((event) => event.type === 'bounce')) this.leapClock = null;
     if (this.complete) return;
 
     this.useAbility(frozen, Boolean(input.attack), dt);
@@ -758,6 +803,7 @@ export class Game {
           this.pouncing = 0;
           this.pounceReady = true;
           this.pounceRest = 0.12;
+          this.leapClock = null;
           this.grounded = false;
           this.groundId = null;
           this.coyote = 0;
@@ -810,6 +856,7 @@ export class Game {
           this.pouncing = 0;
           this.pounceReady = true;
           this.pounceRest = 0.12;
+          this.leapClock = null;
           this.grounded = false;
           this.groundId = null;
           this.coyote = 0;

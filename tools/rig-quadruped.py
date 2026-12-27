@@ -608,6 +608,13 @@ def straighten_tail(mesh, armature, droop):
 
 # ---------- 5: clips ----------
 
+def curves_of(action):
+    """Every curve of an action. Blender 5 keeps them a level further down than Blender 4 did."""
+    if hasattr(action, 'fcurves'):
+        return list(action.fcurves)
+    return [curve for layer in action.layers for strip in layer.strips for bag in strip.channelbags for curve in bag.fcurves]
+
+
 class Poser:
     """
     Works out a pose one bone at a time, parents first, in the skeleton's own
@@ -1062,16 +1069,17 @@ class Quadruped:
 
     def run_plan(self):
         """
-        Where and when the paws go in a gallop. It is a rotary gallop: each
-        paw lands by itself, going round the body: left hind, right hind,
-        right front, left front. The hind paws land close together and so do
-        the front paws, and he is off the ground twice: stretched out after
-        the hind legs push, and for a moment gathered up after the front legs push.
+        Where and when the paws go in the run: a big cat's gallop, long and
+        springy. Each paw lands by itself (the owner's rule), going round the
+        body: left hind, right hind, right front, left front. He flies
+        stretched out after the hind paws have driven, and flies again
+        gathered up after the front ones, hind paws swinging through past
+        them. He is in the air for a third of it.
         """
-        on_ground = self.setting('run', 'on_ground', 0.24)
-        stride = self.setting('run', 'stride', 0.56)
+        on_ground = self.setting('run', 'on_ground', 0.2)
+        stride = self.setting('run', 'stride', 0.6)
         between = self.setting('run', 'between', 0.13)        # from one paw of a pair landing to the other
-        to_front = self.setting('run', 'to_front', 0.57)      # from the first hind paw landing to the first front paw
+        to_front = self.setting('run', 'to_front', 0.5)       # from the first hind paw landing to the first front paw
         after = {'hind_l': 0.0, 'hind_r': between, 'front_r': to_front, 'front_l': to_front + between}
         # When the first hind paw lands: wherever puts the paws nearest their
         # places in the trot (see `walk_middles`), counting the paw furthest from its own.
@@ -1085,47 +1093,61 @@ class Quadruped:
         on_ground, stride, _, starts = self.run_plan()
         front_middle = self.setting('run', 'front_middle', 0.5)
         hind_middle = self.setting('run', 'hind_middle', -0.2)
+        between = self.setting('run', 'between', 0.13)
+        to_front = self.setting('run', 'to_front', 0.5)
         # The second paw of each pair to land is the leading one: it reaches a little further.
-        lead = self.setting('run', 'lead', 0.04)
+        lead = self.setting('run', 'lead', 0.05)
+        # Time from the moment the first hind paw lands.
+        beat = phase - starts['hind_l']
         paws = {}
         for leg, start in starts.items():
             front = leg.startswith('front')
             middle = (front_middle if front else hind_middle) + (lead if leg in ('hind_r', 'front_l') else 0.0)
-            paws[leg] = self.step(
+            ahead, height, tipped, weight = self.step(
                 phase - start, on_ground, middle + stride / 2, middle - stride / 2,
-                lift=self.setting('run', 'lift', 0.24) * (1.0 if front else 0.85),
-                heel=30 if front else 38,
-                curl=85 if front else 55,
-                toes_up=16 if front else 4,
+                lift=self.setting('run', 'front_lift' if front else 'hind_lift', 0.34 if front else 0.3),
+                heel=34 if front else 48,
+                curl=95 if front else 62,
+                toes_up=20 if front else 6,
                 follow=0.3,
                 heel_from=0.4,
-                # The front paws stay up as they reach and come down late, so
-                # he is seen to be off the ground. The hind paws snatch up.
-                early=-0.45 if front else 0.35,
+                early=-0.3 if front else -0.05,
             )
-        # Time from the moment the first hind paw lands.
-        beat = phase - starts['hind_l']
-        # The spine is a spring: curled tight as the legs gather under him
-        # (just before the hind paws land), stretched long in the air after
-        # they push.
-        curl = wave(beat, 0.96)
-        # He is highest in the air after the hind legs push, and rises a
-        # little again as the front legs push.
-        high = on_ground + self.setting('run', 'between', 0.13) + (self.setting('run', 'to_front', 0.57) - on_ground - self.setting('run', 'between', 0.13)) / 2
+            # In the long flight the front paws reach out past where they will land, and the hind paws trail
+            # behind where they pushed off, before each comes back for the ground: that is what stretches him.
+            swing = ((phase - start) % 1 - on_ground) / (1 - on_ground)
+            if swing > 0 and front:
+                out = flick(swing, 0.42, 0.56)
+                ahead += self.setting('run', 'reach', 0.55) * out
+                height += self.setting('run', 'reach_up', 0.3) * out
+                tipped += 14 * out
+            elif swing > 0:
+                back = flick(swing, 0.0, 0.42)
+                ahead -= self.setting('run', 'trail', 0.3) * back
+                height += self.setting('run', 'trail_up', 0.12) * back
+            paws[leg] = (ahead, height, tipped, weight)
+        # The spine is a spring: curled tight as the legs gather under him,
+        # stretched long in the air after the hind legs push.
+        stretched = (on_ground + between + to_front) / 2
+        curl = wave(beat, stretched + 0.5)
+        # He is highest in the middle of each flight, higher in the long one, and lowest over each pair of paws.
         self.trunk(
-            rise=self.setting('run', 'rise', -0.06) + self.setting('run', 'bound', 0.035) * wave(beat, high) + self.setting('run', 'bob', 0.025) * wave(beat * 2, high * 2),
-            # Nose up as the hind legs drive, nose down to meet the ground with the front paws.
-            lean=self.setting('run', 'lean', 6.5) * wave(beat, 0.16),
-            arch=5.0 + self.setting('run', 'arch', 21.0) * curl,
+            rise=self.setting('run', 'rise', -0.062) + self.setting('run', 'bob', 0.075) * wave(beat * 2, stretched * 2) + self.setting('run', 'bound', 0.03) * wave(beat, stretched),
+            # He rocks like a see-saw: nose up as the hind legs drive him off, nose down onto his front paws.
+            lean=self.setting('run', 'lean', 11.0) * wave(beat, stretched - 0.17),
+            arch=self.setting('run', 'round', 3.0) + self.setting('run', 'arch', 27.0) * curl,
+            forward=self.setting('run', 'surge', 0.05) * wave(beat, stretched),
             # The body rolls a little onto each paw that lands first: the
             # left hind, then the right front.
-            hips_roll=1.6 * wave(beat, 0.08),
-            chest_roll=-1.6 * wave(beat, 0.62),
+            hips_roll=2.4 * wave(beat, 0.08),
+            chest_roll=-2.4 * wave(beat, to_front + 0.08),
         )
         for side in ('l', 'r'):
-            self.blade(side, rise=0.05 * paws[f'front_{side}'][3] - 0.01)
-        self.head(follow=0.3)
-        self.tail_curve(phase, sway=lambda at: 3 * wave(at - starts['hind_l'], 0.3), lift=lambda at: -52 - 16 * wave(at - starts['hind_l'], 0.1), lag=0.06)
+            self.blade(side, rise=0.06 * paws[f'front_{side}'][3] - 0.012)
+        # His head goes with his chest a good deal more than in the slower gaits, and his eyes stay ahead.
+        self.head(follow=self.setting('run', 'follow', 0.5))
+        # The tail streams out behind and whips up and down after his hips.
+        self.tail_curve(phase, sway=lambda at: 5 * wave(at - starts['hind_l'], 0.3), lift=lambda at: self.setting('run', 'tail', -88.0) - 30 * wave(at - starts['hind_l'], stretched - 0.05), lag=0.05)
         for leg, (ahead, height, tipped, _) in paws.items():
             self.paw(leg, at=ahead, lift=height, toes=tipped, soft=True)
 
@@ -1173,21 +1195,48 @@ class Quadruped:
         seconds = 0.6
         self.shape(keyed(self.JUMP, phase), time=phase * seconds, lag=0.035, tail=lambda at: keyed(self.JUMP, max(0.0, at) / seconds)['tail'])
 
-    # The pounce is one movement: he gathers, drives off his hind legs and
-    # goes out long and flat, front paws reaching ahead with the claws up. The
-    # game holds it as a pose that follows how far through the burst he is,
-    # so the clip's length does not matter. It ends near the jump's own pose
-    # over the top, which is what takes over when the burst is done.
+    # The pounce is one movement from the push to the ground, and nothing like
+    # the jump: he drops into a crouch with his haunches bunched under him,
+    # drives off and flies stretched right out, front legs spread wide with
+    # the claws out and his mouth open, then tips over nose down to come down
+    # on whatever is under his paws. The game holds it as a pose that follows
+    # how far through the leap he is (`pounceShare` in src/view/cat-pose.ts),
+    # so the clip's length does not matter.
     POUNCE = [
-        (0.0, dict(rise=-0.2, lean=4, arch=12, follow=0.6, look=4, front=(0.06, 0.02, -10, 0), hind=(0.14, 0, 0, 0), tail=-10)),
-        (0.2, dict(rise=-0.02, lean=10, arch=-8, follow=0.6, look=-6, front=(0.26, 0.3, -10, 0.02), hind=(-0.34, 0.0, -50, 0), tail=-60)),
-        (0.55, dict(rise=0.0, lean=2, arch=-16, follow=0.55, look=-2, front=(0.36, 0.38, 25, 0.04), hind=(-0.5, 0.14, -66, 0), tail=-125)),
-        (1.0, dict(rise=0.0, lean=-10, arch=-4, follow=0.5, look=6, front=(0.3, 0.16, 30, 0.05), hind=(-0.36, 0.14, -50, 0.03), tail=-100)),
+        (0.0, dict(rise=-0.26, lean=-5, arch=20, follow=0.7, look=10, front=(0.1, 0, 0, 0.03), hind=(0.2, 0, 0, 0.03), tail=10, blades=0.05, jaw=0)),
+        (0.1, dict(rise=-0.22, lean=9, arch=16, follow=0.7, look=6, front=(0.18, 0.12, -10, 0.06), hind=(0.16, 0, 0, 0.03), tail=0, blades=0.03, jaw=8)),
+        # The hind legs drive straight and the front legs are thrown up and out.
+        (0.24, dict(rise=0.06, lean=27, arch=-10, follow=0.6, look=-8, front=(0.5, 0.75, 20, 0.2), hind=(-0.42, -0.02, -55, 0.04), tail=-60, blades=0.0, jaw=26)),
+        # Stretched right out, claws spread.
+        (0.46, dict(rise=0.06, lean=9, arch=-24, follow=0.6, look=2, front=(0.62, 0.66, 42, 0.3), hind=(-0.68, 0.24, -74, 0.1), tail=-122, blades=0.0, jaw=30)),
+        (0.66, dict(rise=0.05, lean=-8, arch=-18, follow=0.6, look=6, front=(0.6, 0.48, 46, 0.28), hind=(-0.62, 0.36, -76, 0.12), tail=-130, blades=0.0, jaw=30)),
+        # Over and down: front paws first, haunches high behind.
+        (1.0, dict(rise=0.02, lean=-27, arch=-4, follow=0.6, look=16, front=(0.46, 0.12, 34, 0.18), hind=(-0.42, 0.46, -60, 0.1), tail=-70, blades=0.0, jaw=22)),
     ]
 
     def pounce(self, phase):
-        seconds = 0.3
-        self.shape(keyed(self.POUNCE, phase), time=phase * seconds, lag=0.03, tail=lambda at: keyed(self.POUNCE, max(0.0, at) / seconds)['tail'])
+        seconds = 0.6
+        now = keyed(self.POUNCE, phase)
+        self.shape(now, time=phase * seconds, lag=0.03, tail=lambda at: keyed(self.POUNCE, max(0.0, at) / seconds)['tail'])
+        self.jaw(now['jaw'])
+
+    # Coming down from a pounce, played once: a heavy landing. The front paws
+    # slam down and he sinks right down onto them, his haunches come in after,
+    # and he gathers himself up again.
+    POUNCE_LAND_SECONDS = 0.55
+    POUNCE_LAND = [
+        (0.0, dict(rise=-0.08, lean=-20, arch=0, follow=0.6, look=14, front=(0.22, 0, 6, 0.12), hind=(-0.2, 0.34, -50, 0.08), tail=-40, blades=0.05, jaw=20)),
+        (0.17, dict(rise=-0.3, lean=-11, arch=8, follow=0.7, look=8, front=(0.22, 0, 0, 0.12), hind=(0.1, 0.12, -20, 0.08), tail=10, blades=0.09, jaw=12)),
+        (0.34, dict(rise=-0.34, lean=0, arch=14, follow=0.7, look=4, front=(0.2, 0, 0, 0.1), hind=(0.18, 0, 0, 0.08), tail=36, blades=0.09, jaw=0)),
+        (0.55, dict(rise=-0.24, lean=2, arch=10, follow=0.6, look=0, front=(0.12, 0, 0, 0.06), hind=(0.14, 0, 0, 0.05), tail=8, blades=0.05, jaw=0)),
+        (1.0, dict(rise=0.0, lean=0, arch=0, follow=0.35, look=0, front=(0.0, 0, 0, 0.0), hind=(0.05, 0, 0, 0.0), tail=0, blades=0.0, jaw=0)),
+    ]
+
+    def pounce_land(self, phase):
+        seconds = self.POUNCE_LAND_SECONDS
+        now = keyed(self.POUNCE_LAND, phase)
+        self.shape(now, time=phase * seconds, lag=0.035, tail=lambda at: keyed(self.POUNCE_LAND, max(0.0, at) / seconds)['tail'])
+        self.jaw(now['jaw'])
 
     def falling(self, phase):
         # Dropping: legs reaching down and spread to meet the ground, back a
@@ -1512,11 +1561,12 @@ class Quadruped:
             ('idle', self.idle, self.setting('idle', 'seconds', 8.0)),
             ('walk', self.walk, self.setting('walk', 'seconds', 0.8)),
             ('trot', self.trot, self.setting('trot', 'seconds', 0.4)),
-            ('run', self.run, self.setting('run', 'seconds', 0.4667)),
+            ('run', self.run, self.setting('run', 'seconds', 0.55)),
             ('jump', self.jump, 0.6),
             ('falling', self.falling, 1.0),
             ('landing', self.landing, self.LANDING_SECONDS),
-            ('pounce', self.pounce, 0.3),
+            ('pounce', self.pounce, 0.6),
+            ('pounce_land', self.pounce_land, self.POUNCE_LAND_SECONDS),
             ('paddle', self.paddle, self.setting('paddle', 'seconds', 0.6)),
             ('underwater', self.underwater, self.setting('underwater', 'seconds', 0.9)),
             ('shake', self.shake, self.SHAKE_SECONDS),
@@ -1558,7 +1608,7 @@ class Quadruped:
                 self.poser.begin()
                 pose(frame / frames)
                 self.poser.key(frame)
-            for curve in action.fcurves:
+            for curve in curves_of(action):
                 for point in curve.keyframe_points:
                     point.interpolation = 'LINEAR'
             armature.animation_data.action = None
