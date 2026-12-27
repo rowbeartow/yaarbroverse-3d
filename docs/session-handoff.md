@@ -1,10 +1,23 @@
 # Session handoff
 
-Last updated: 2026-12-24. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. Milestone eleven, part two is otherwise where it was: the pike fight and the rescue are live; Walblum's kick, Claw Slash and seven sounds wait for his OK on their pages. Everything under "The record" is as earlier sessions wrote it.
+Last updated: 2026-12-27. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. The pike fight, the rescue, the lake's gameplay fixes (pull request 113) and Caputo's new movement (114) are live. Walblum's kick and Claw Slash wait for his OK on their play page, and seven sounds wait for his picks. Everything under "The record" is as earlier sessions wrote it.
 
-## How Caputo moves (2026-12-26): built, waiting for the owner's OK
+## Walblum's kick and Claw Slash (2026-12-27): built, waiting for the owner's OK
 
-Four changes, in a draft pull request (114), then a second round after he played them (2026-12-26: his turns and walls are right and stay; the run, the tilt on logs and the pounce were done again). **It does not merge before he has played it and said yes.** What changed and why is in `docs/decisions.md`; where it is:
+The moves of milestone eleven, part two, made in November on `claude/backup-kick-and-slash`, are up to date with today's game on `claude/kick-and-claw-slash-iv30k0`, in a draft pull request. **It does not merge before he has played it and said yes.** What changed and why is in `docs/decisions.md`; where it is:
+
+- **Who has the button**: a player who has rescued Walblum, in every level from then on (`hasAbility` in `src/main.ts`). A player who has not is never told of it. C or E on a keyboard, the orange button on touch.
+- **The rules** are unchanged since November: `src/game/ability.ts`, every number in `ABILITY`.
+- **The drawing**: `src/view/ability.ts` (`ABILITY_LOOK`), `strike` on each hero in `HERO_MODELS` (where it leaves from, and which bones make the move over a run or a jump), `strikeClips` in `src/view/hero-model.ts`.
+- **His play page**: `node tools/preview/moves-play.mjs <folder or file.html>`: a scout, a mosquito, the marmot chief, and the lake's crocodiles, scouts and pike, as either hero, with the button from the start.
+- **The checks**: `tests/ability.test.ts` (rules), `tests/browser/ability.spec.ts` (a rescued player gets it, the key and the touch button send it, it is drawn, another player on the device does not have it).
+- **Sounds**: it borrows the pounce's swish as it is sent, and a hit sounds as any hit does, until he picks from the sound board (A or B for the kick, A or B for the slash).
+- **The download is 19.91 MB of the 20 MB budget.** Whatever comes next that adds a file has to take something out first. The looks from before the storybook look are the place to start.
+- **Not seen**: nobody has watched the moves at full speed. They were judged on still pictures drawn from the game's own rules, models and camera.
+
+## How Caputo moves (2026-12-26): live
+
+Four changes (pull request 114), then a second round after he played them (2026-12-26: his turns and walls are right and stay; the run, the tilt on logs and the pounce were done again). He said to publish it on 2026-12-27. What changed and why is in `docs/decisions.md`; where it is:
 
 - **The rules**: `src/game/cat.ts` (every number is in `CAT`: how fast he turns, where his head and rump are, where a pounce strikes), used by `src/game/game.ts` only when the hero is Caputo. The pounce's numbers are in `MOVE` (`src/game/hero.ts`): `pounceSpeed`, `pounceSlowing`, `pounceBrake`.
 - **The drawing**: `src/view/cat-pose.ts` (`CAT_POSE`: lean, curve, how fast he takes up a tilt) and `followGround` and `curveThrough` in `src/view/hero-model.ts`, for a hero with `fourLegged` in `HERO_MODELS`. A tipping log also rocks under him (`rock` in `CAT_POSE`: looks only, the rules never see it, and not under Yaarbro), a pounce has a pose from its push to the ground (`pounceShare`, on `leapClock` from the rules) and a landing of its own (`pounce_land`), and `src/view/puffs.ts` draws the dust.
@@ -28,9 +41,9 @@ The owner asked for a graphics overhaul (`docs/decisions.md`, 2026-12-23). The w
 - **Its preview pages**: `npm run assets`, then `node tools/preview/grove.mjs <folder>` or `node tools/preview/lake-look.mjs <folder>`. The L key switches looks on the spot. A name ending in `.html` makes one file that opens with a double click.
 - **To make a texture again**: the top of `tools/textures/kit.py`.
 
-## The lake's gameplay fixes (2026-12-24): built, waiting for the owner's OK
+## The lake's gameplay fixes (2026-12-24): live
 
-On the branch `claude/lake-gameplay-fixes-8jk1e2`, in a draft pull request. **It does not merge before he has played it and said yes.** What changed and why is in `docs/decisions.md`; where it is:
+Pull request 113, after five rounds of his play. What changed and why is in `docs/decisions.md`; where it is:
 
 - **Reefs and legs**: `src/game/reef.ts` (the rules), `pillars` on a `Level`, laid at the end of the lake's `layout.ts` ("THE REEFS"), drawn by `src/view/story/reef.ts`. `keepInWater` in `src/game/swim.ts` lets a swimmer pass between pools that touch. `tests/reef.test.ts` floods the whole lake with swimmers and checks that no section can be swum past, and that wherever they are stopped there is something within 0.8 m.
 - **The folded steps**: the `lower` kind of moving piece (`src/game/moving.ts`), drawn by `loweredStep` in `src/view/story/lake-solids.ts`; the words are `stepHints` on the level.
@@ -60,7 +73,7 @@ On the branch `claude/lake-gameplay-fixes-8jk1e2`, in a draft pull request. **It
 
 **Not known:** the owner's first message of 2026-12-02 reached no session. From his later words it asked for the quality fix and for the line to run to the pike's mouth, both done. If it asked for anything else, he has not repeated it.
 
-**Branches.** A cloud session cannot delete a branch on GitHub (it is refused), so the owner deletes them at https://github.com/rowbeartow/yaarbroverse-3d/branches/all . In use and to be kept: `claude/backup-kick-and-slash` (the moves). Every other `claude/backup-*` branch, `claude/pike-leap`, `claude/youthful-hawking-0m9lxu` and `claude/beautiful-brown-b05lj1` can be deleted: their work is merged. So can `claude/backup-underwater-view` and `claude/backup-both`, once pull request 103 is merged.
+**Branches.** A cloud session cannot delete a branch on GitHub (it is refused), so the owner deletes them at https://github.com/rowbeartow/yaarbroverse-3d/branches/all . In use and to be kept: `claude/kick-and-claw-slash-iv30k0` (the moves). `claude/backup-kick-and-slash` can go once that has merged. Every other `claude/backup-*` branch, `claude/pike-leap`, `claude/youthful-hawking-0m9lxu` and `claude/beautiful-brown-b05lj1` can be deleted: their work is merged. So can `claude/backup-underwater-view` and `claude/backup-both`, once pull request 103 is merged.
 
 **Two things that went wrong, to avoid again.**
 
@@ -87,10 +100,10 @@ The owner and the kids could not catch a fish on the Mac; the controls were rewo
 **Where part two stands** (`docs/decisions.md`, 2026-11-25 and 2026-11-26):
 
 1. **The monster pike fight: in the game**, with its leap on the line and its signals in the water (above). `src/game/pike.ts` (rules), `src/view/pike.ts` and `src/view/pike-leap.ts` (drawing), `pike` in the lake's `difficulty.ts` (every number), `tests/pike.test.ts`, `tests/pike-leap.test.ts`, `tests/browser/pike.spec.ts`, and the recipe in `docs/adding-a-level.md` ("A monster to fish for"). It borrows the crocodile's sounds for its growl, bite and splash until its own are picked.
-2. **The new button's rules are in, switched off** (`src/game/ability.ts`, `tests/ability.test.ts`): nobody has the button. `new Game(level, difficulty, hero, { ability: true })` gives a hero the button.
+2. **The new button's rules** are `src/game/ability.ts` and `tests/ability.test.ts`. `new Game(level, difficulty, hero, { ability: true })` gives a hero the button.
 3. **Seven sounds wait for the owner's picks** on the sound board: https://claude.ai/artifact/YcLFsEG5DHJm1WWH6akkGF (A or B for each of pike hooked, line snap, pike surfacing, pike snap, Walblum's kick, Claw Slash, rescue). The table of sources is below.
 4. **Walblum's rescue: in the game.** `src/game/rescue.ts`, `src/view/rescue.ts`, tests in `tests/pike.test.ts` and `tests/rescue-save.test.ts`.
-5. **Still to merge: the moves in the game** (the button and its key, Walblum flying, the claw marks, each hero's clip, and the player's `rescued` turned into the button). **All of it is built on the branch `claude/backup-kick-and-slash`** and was shown on an earlier preview page (https://claude.ai/artifact/Tz8wquxZs9SCgDsSjdDztz , "Walblum's kick and Claw Slash"). **It waits for the owner's and the kids' OK. Nothing of it merges before that.** That branch is well behind `main` now: merge `main` into it before anything else.
+5. **Still to merge: the moves in the game**: see the section at the top of this page.
 
 ### What part two is
 
@@ -119,15 +132,15 @@ The owner and the kids could not catch a fish on the Mac; the controls were rewo
 - **No iPad.** The owner has none to test on. Ask him for nothing on an iPad. The checks on GitHub in WebKit at iPad size still run on every pull request and must pass.
 - **The cloud environment** is `yaarbroverse` (made 2026-11-25): it allows `rowbeartow.github.io` (to open the live site), `opengameart.org` (CC0 recordings) and Playwright's download hosts (WebKit), and its setup script installs Blender and the game's packages. Start sessions on it.
 
-### The models for the moves (made, not merged)
+### The models for the moves
 
-Built in Blender by script on 2026-11-25. They are on the branch `claude/backup-kick-and-slash` with the rest of the moves (not on `main`: a change to a hero waits for the owner's OK):
+Built in Blender by script on 2026-11-25:
 
 - **Walblum** himself is merged (he is in the rescue): `assets/heroes/walblum.glb`, with `kick` and `spin` clips ready for the kick.
 - **Caputo**: one clip more, `claw_slash` (0.5 s), in `tools/rig-quadruped.py` and `tools/caputo.rig.json`. From behind his body hides the paw through the swipe; the claw marks carry the hit.
-- **Yaarbro**: one clip more, `walblum_launch` (0.6 s), made from keys in `tools/yaarbro.guide.json`, which also has the point Walblum leaves from (`"armpit"`). The game does not use that point yet: Walblum leaves from Yaarbro's chest height the moment the button is pressed, while the clip's arm is still lifting.
+- **Yaarbro**: one clip more, `walblum_launch` (0.6 s), made from keys in `tools/yaarbro.guide.json`, which also has the point Walblum leaves from (`"armpit"`). The game draws Walblum leaving from there.
 - Every clip the heroes already had is unchanged, key for key.
-- Not built: the kick's and the slash's sounds (they wait for the picks), and the button on the level card's list of controls for a player who has it (`controlsFor` takes it; nothing passes it yet).
+- Not built: the kick's and the slash's own sounds (they wait for the picks).
 
 ### The sound choices on the board
 

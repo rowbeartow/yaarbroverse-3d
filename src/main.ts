@@ -25,6 +25,7 @@ import { Sound } from './audio/mix';
 import { Player } from './audio/player';
 import { bossFighting, bossOpen } from './game/boss';
 import { PIKE, pikeFighting, pikeOpen } from './game/pike';
+import { ABILITY_NAME } from './game/ability';
 import { Game, IDLE, type GameEvent, type Input } from './game/game';
 import type { Difficulty } from './game/difficulty';
 import type { HeroName } from './game/hero';
@@ -62,6 +63,8 @@ type Mode = 'start' | 'playing' | 'paused' | 'ended';
  */
 interface PreviewHook {
   level?: string;
+  /** True: the hero has the new button (Walblum's kick, Claw Slash), whoever is playing. */
+  ability?: boolean;
   at?: string;
   difficulty?: Difficulty;
   hero?: HeroName;
@@ -94,7 +97,7 @@ const boot = (): void => {
   // A preview page may show any hero anywhere.
   if (preview) choice = { hero: preview.hero ?? choice.hero, difficulty: preview.difficulty ?? choice.difficulty };
   let level: Level = entry.build(choice.difficulty);
-  let game = new Game(level, choice.difficulty, choice.hero);
+  let game = new Game(level, choice.difficulty, choice.hero, { ability: Boolean(preview?.ability) });
   /** How many huckleberries and hidden leaves the level that is up has. */
   let toFind = pickupCounts(level.pickups);
   let mode: Mode = 'start';
@@ -175,6 +178,7 @@ const boot = (): void => {
     document.querySelector<HTMLElement>('#stick-knob')!,
     document.querySelector<HTMLElement>('#jump-zone')!,
     document.querySelector<HTMLElement>('#move-button')!,
+    document.querySelector<HTMLElement>('#attack-button'),
   );
 
   /** What saving this run's huckleberries and hidden leaves said, for the end card. */
@@ -197,13 +201,16 @@ const boot = (): void => {
     return players.collect(who.id, { levelId: entry.id, difficulty: choice.difficulty, berries, leaves });
   };
 
+  /** Whether whoever is playing has won the new button. */
+  const hasAbility = (): boolean => Boolean(preview?.ability || (who && players.get(who.id)?.rescued));
   /** Builds the level and hero for the current choice and stands the hero at the start. */
   const setUp = (): void => {
     saveHaul();
     endFinds = null;
     endFish = null;
     level = entry.build(choice.difficulty);
-    game = new Game(level, choice.difficulty, choice.hero);
+    // The new button is won by rescuing Walblum, and from then on is there from the start of every level.
+    game = new Game(level, choice.difficulty, choice.hero, { ability: hasAbility() });
     toFind = pickupCounts(level.pickups);
     if (preview?.at) game.startOn(preview.at);
     before = { x: game.x, y: game.y, z: game.z };
@@ -240,6 +247,8 @@ const boot = (): void => {
       view?.show(game.level, choice.hero, entry.scenery);
       view?.snapCamera(game);
     };
+    // Yaarbro with the new button brings Walblum: his model comes with whatever level is picked.
+    view.companion = game.ability !== null && game.hero === 'Yaarbro';
     if (view.has(game.level)) {
       const waited = fetching;
       ready();
@@ -280,8 +289,8 @@ const boot = (): void => {
   /** The ghost switch on the picked card follows the player, hero and difficulty picked now. */
   const showGhostSwitch = (): void => {
     // The controls on the picked card follow the hero picked now (and the pause screen's with them).
-    picker.showControls(isTouchDevice(), choice.hero);
-    screens.setControls(choice.hero, Boolean(level.fishing));
+    picker.showControls(isTouchDevice(), choice.hero, hasAbility());
+    screens.setControls(choice.hero, Boolean(level.fishing), hasAbility());
     const slot = ghostSlot();
     if (who && slot) picker.showGhost(ghostOn(who, choice.difficulty), loadGhost(ghosts, slot) !== null);
   };
@@ -313,7 +322,8 @@ const boot = (): void => {
       who = now;
       ownHero = now.hero;
       const hero = heroFor(heroes(), ownHero);
-      const rebuild = now.difficulty !== choice.difficulty || hero !== choice.hero;
+      // A player who has won the new button gets a hero who has it, and one who has not gets a hero without.
+      const rebuild = now.difficulty !== choice.difficulty || hero !== choice.hero || hasAbility() !== (game.ability !== null);
       choice = { hero, difficulty: now.difficulty };
       screens.setChoice(choice);
       screens.setPlayer(now.name, badge(now));
@@ -365,11 +375,13 @@ const boot = (): void => {
     screens.setHearts(game.hearts, level.hearts);
     setMode('playing');
     const moveName = MOVE_NAME[choice.hero];
+    // The new button is told of last, and only to a player who has it.
+    const extra = game.ability ? ABILITY_NAME[choice.hero] : null;
     screens.setMove(moveName);
     screens.say(
       isTouchDevice()
-        ? `Left thumb moves. Right thumb jumps. The ${moveName} button is above Jump.`
-        : `Arrow keys or W A S D to move. Space to jump. X or Shift to ${moveName.toLowerCase()}.`,
+        ? `Left thumb moves. Right thumb jumps. The ${moveName} button is above Jump.${extra ? ` Orange is ${extra}.` : ''}`
+        : `Arrow keys or W A S D to move. Space to jump. X or Shift to ${moveName.toLowerCase()}.${extra ? ` C to ${extra.toLowerCase()}.` : ''}`,
       6,
     );
   };
@@ -469,11 +481,11 @@ const boot = (): void => {
         // A scout that walks a beat was in plain view; one that hides was not.
         news(level.enemyTuning?.patrolSpeed ? 'The marmot scout has spotted you!' : 'A rustle in the roots… Marmot scout!', 2.5);
       } else if (event.type === 'strike') {
-        const name = event.kind === 'marmot' ? 'Marmot' : 'Mosquito';
+        const name = event.kind === 'marmot' ? 'Marmot' : event.kind === 'crocodile' ? 'Crocodile' : 'Mosquito';
         news(event.left > 0 ? `${name} hit! ${event.left} more to go.` : `${name} sent packing!`, 2.5);
       } else if (event.type === 'healed') {
         // The older player's rule. It follows "Back to safety" on the screen, so it waits a moment.
-        healedNews = event.kind === 'marmot' ? 'The marmot scout is back to full strength.' : 'The mosquito is back to full strength.';
+        healedNews = `The ${event.kind === 'marmot' ? 'marmot scout' : event.kind} is back to full strength.`;
       } else if (event.type === 'boss') {
         const name = level.boss?.name ?? 'The boss';
         if (event.what === 'begin') {
@@ -603,6 +615,8 @@ const boot = (): void => {
       );
       screens.setBreath(Number.isFinite(game.maxBreath) && (game.under || game.breath < game.maxBreath) ? game.breath / game.maxBreath : null);
       showBoss();
+      // The new button, for a hero who has it: named, and dimmed while Walblum (or the paw) is away.
+      screens.setAbility(game.ability ? ABILITY_NAME[game.hero] : null, game.ability?.phase === 'ready');
       screens.setFound(level.pickups?.length ? { berries: game.berries, berriesIn: toFind.berry, leaves: game.leaves, leavesIn: toFind.leaf } : null);
       if (game.complete && mode === 'playing') {
         mode = 'ended';
@@ -616,7 +630,7 @@ const boot = (): void => {
         if (who) {
           const { seconds, falls, complete } = game.summary();
           const outcome = players.finish(who.id, { levelId: entry.id, hero: choice.hero, difficulty: choice.difficulty, seconds, falls, complete, course: entry.course });
-          // Walblum rescued: remembered for the player. It is what wins the new button, once that is in the game.
+          // Walblum rescued: remembered for the player. It is what wins the new button (`hasAbility`).
           if (game.summary().rescued) players.rescue(who.id);
           endCard = endBests(outcome);
           // The ghost is the recording of the best time: a new best takes its place.
@@ -695,6 +709,10 @@ const boot = (): void => {
       /** The level's monster pike, if it has one: what is drawn, and what the rules have. */
       get pike() {
         return view && game.pike ? { ...view.pikeInfo(), phase: game.pike.phase, health: game.pike.health } : null;
+      },
+      /** The new button: what is drawn of it, and what the rules have, or null for a hero without it. */
+      get ability() {
+        return view && game.ability ? { ...view.abilityInfo(), phase: game.ability.phase, used: game.ability.used } : null;
       },
       /** The level's rescue (Walblum), if it has one: what is drawn, and what the rules have. */
       get rescue() {

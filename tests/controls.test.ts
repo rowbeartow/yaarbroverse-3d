@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keysToMove, stickToMove } from '../src/input/controls';
+import { isGameKey, keysToMove, stickToMove } from '../src/input/controls';
 import { formatTime, needsTurning } from '../src/ui/screens';
 
 describe('the touch stick', () => {
@@ -48,6 +48,13 @@ describe('the direction keys', () => {
   it('are no stronger on a diagonal', () => {
     const { moveX, moveZ } = keysToMove(false, true, true, false);
     expect(Math.hypot(moveX, moveZ)).toBeCloseTo(1, 10);
+  });
+});
+
+describe('the keys the game listens for', () => {
+  it('are the ones that move, jump, roll or pounce, and the new button', () => {
+    for (const code of ['ArrowUp', 'KeyW', 'Space', 'KeyX', 'ShiftLeft', 'KeyC', 'KeyE']) expect(isGameKey(code), code).toBe(true);
+    for (const code of ['KeyM', 'Escape', 'KeyQ', 'Tab']) expect(isGameKey(code), code).toBe(false);
   });
 });
 

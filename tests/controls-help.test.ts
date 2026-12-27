@@ -37,10 +37,21 @@ describe('the controls shown before a run and on the pause screen', () => {
     }
   });
 
+  it('name the new button for a player who has it, and never mention it to one who does not', () => {
+    for (const hero of ['Yaarbro', 'Caputo'] as const) {
+      const word = hero === 'Yaarbro' ? /^Kick/ : /Slash$/;
+      for (const touch of [false, true]) {
+        const row = controlsFor(touch, hero, false, true).find((each) => word.test(each.does));
+        expect(row?.how).toBe(touch ? 'Orange button' : 'C or E');
+        expect(controlsFor(touch, hero).some((each) => /kick|slash|orange/i.test(each.how + each.does))).toBe(false);
+      }
+    }
+  });
+
   it('keep every row short: a badge of a few words, and words that fit on two lines of a narrow card', () => {
     for (const touch of [false, true]) {
       for (const hero of ['Yaarbro', 'Caputo'] as const) {
-        for (const row of controlsFor(touch, hero, true)) {
+        for (const row of controlsFor(touch, hero, true, true)) {
           expect(row.how.length, row.how).toBeLessThanOrEqual(ROW_LIMITS.how);
           expect(row.does.length, row.does).toBeLessThanOrEqual(ROW_LIMITS.does);
         }

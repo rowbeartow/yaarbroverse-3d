@@ -23,7 +23,7 @@ import {
   Quaternion,
   Vector3,
   type AnimationAction,
-  type AnimationClip,
+  AnimationClip,
   type Material,
   type Mesh,
   type MeshStandardMaterial,
@@ -45,7 +45,7 @@ const UP_AXIS = new Vector3();
 const AXIS = new Vector3();
 const TURN = new Quaternion();
 
-export type ClipRole = 'idle' | 'walk' | 'trot' | 'run' | 'jump' | 'fall' | 'land' | 'slam' | 'roll' | 'tread' | 'swim' | 'under' | 'climb' | 'shake' | 'reach' | 'catch' | 'hang' | 'release' | 'cast' | 'reel' | 'show';
+export type ClipRole = 'idle' | 'walk' | 'trot' | 'run' | 'jump' | 'fall' | 'land' | 'slam' | 'roll' | 'tread' | 'swim' | 'under' | 'climb' | 'shake' | 'strike' | 'reach' | 'catch' | 'hang' | 'release' | 'cast' | 'reel' | 'show';
 
 /** The rope clips, in the order they play: reaching out, catching hold, hanging on, letting go. */
 const ROPE_ROLES = ['reach', 'catch', 'hang', 'release'] as const;
@@ -138,6 +138,15 @@ export interface HeroModelSpec {
    * together.
    */
   fishing?: { grips: Grips } | { jaws: JawGrip };
+  /**
+   * The new button's clip (`strike`). `from` is where Walblum or the claw
+   * marks leave the hero: a point in a bone's own space (Yaarbro's is
+   * `armpit` in his guide file). `skip` is how many seconds of the clip to
+   * leave out at its start, because the rules send the strike off on the
+   * press. `over` names the bones that play it while the hero runs, jumps or
+   * falls; the rest of the body carries on with that.
+   */
+  strike?: { from: { bone: string; at: [number, number, number] }; skip: number; over: string[] };
 }
 
 /** Each hero's model. */
@@ -159,6 +168,8 @@ export const HERO_MODELS: Record<HeroName, HeroModelSpec> = {
       fall: ['falling'],
       land: ['landing'],
       roll: ['roll'],
+      // The new button: he lifts his elbow and Walblum shoots out from under his arm (made by tools/prepare-rigged.py).
+      strike: ['walblum_launch'],
       // From Meshy's animation library and Text to Motion, on a new rig of his model (tools/yaarbro.swim.json).
       tread: ['tread'],
       swim: ['swim'],
@@ -175,6 +186,8 @@ export const HERO_MODELS: Record<HeroName, HeroModelSpec> = {
       show: ['fish_show'],
     },
     // He has no finger bones: what he holds while fishing is held at a grip point in the middle of each palm.
+    // `armpit` in his guide file: under his right arm, where the clip lifts his elbow.
+    strike: { from: { bone: 'Spine', at: [-44.16, 1.12, 12.96] }, skip: 0.06, over: ['Spine', 'neck', 'Head', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'] },
     fishing: {
       grips: {
         right: { bone: 'RightHand', at: [-5.89, 28.82, 2.74], palm: [-0.844, 0.161, -0.511], fingers: [0.444, 0.745, -0.498], rod: [0.3, -0.647, -0.7], reel: [-0.283, 0.641, -0.714] },
@@ -223,12 +236,15 @@ export const HERO_MODELS: Record<HeroName, HeroModelSpec> = {
       catch: ['rope_catch'],
       hang: ['rope_hang'],
       release: ['rope_release'],
+      // The new button: a swipe of his right forepaw (written by tools/rig-quadruped.py).
+      strike: ['claw_slash'],
       // Written by tools/rig-quadruped.py: the rod is in his jaws, so he fishes with his head and his whole body.
       cast: ['fish_cast'],
       reel: ['fish_reel'],
       show: ['fish_show'],
     },
     // He holds the rod in his jaws: one grip point between his teeth, in his head bone's own space ("grips" in tools/caputo.rig.json).
+    strike: { from: { bone: 'front_paw_r', at: [0, 0, 0] }, skip: 0.03, over: ['spine1', 'spine2', 'chest', 'neck', 'head', 'jaw', 'ear_l', 'ear_r', 'blade_r', 'front_upper_r', 'front_lower_r', 'front_paw_r'] },
     fishing: { jaws: { bone: 'head', at: [-0.017, 0.3058, -0.1201], rod: [-0.054, 0.998, 0.027], reel: [0.0, -0.081, -0.997] } },
     // He catches a rope in his teeth and hangs nose up (ROPE_TILT in tools/rig-quadruped.py: 70 degrees).
     rope: { grip: ['jaw'], gripAhead: 0.12, tilt: (70 * Math.PI) / 180 },
@@ -350,6 +366,13 @@ export class ModelHero implements HeroView {
   private deep = 0;
   /** How much of the shake-off shows (Caputo, after climbing out). */
   private shaking = 0;
+  /** How much of the new button's clip shows, how much of that is the whole body, and how many times the button had been sent when last seen (null: not seen yet). */
+  private strikeShown = 0;
+  private strikeWhole = 1;
+  private strikes: number | null = null;
+  /** The same clip for the bones in `strike.over` alone, laid over a run or a jump, and the bone the strike leaves from. */
+  private strikeOver: AnimationAction | null = null;
+  private readonly strikeBone: Object3D | null = null;
   /** The body's tip along a dive or a swim up, in radians. */
   private tip = 0;
   /** How much of each rope clip shows, 0 to 1, and the bones a rope is held by. */
@@ -433,7 +456,7 @@ export class ModelHero implements HeroView {
     this.root.add(this.body);
 
     this.mixer = new AnimationMixer(model);
-    for (const role of ['idle', 'walk', 'trot', 'run', 'jump', 'fall', 'land', 'slam', 'roll', 'tread', 'swim', 'under', 'climb', 'shake', ...ROPE_ROLES, ...FISHING_ROLES] as const) {
+    for (const role of ['idle', 'walk', 'trot', 'run', 'jump', 'fall', 'land', 'slam', 'roll', 'tread', 'swim', 'under', 'climb', 'shake', 'strike', ...ROPE_ROLES, ...FISHING_ROLES] as const) {
       const clip = findClip(source.animations, spec.clips[role]);
       if (!clip) continue;
       const action = this.mixer.clipAction(clip);
@@ -460,6 +483,20 @@ export class ModelHero implements HeroView {
     if (this.actions.climb && this.actions.climb !== this.actions.jump) {
       this.actions.climb.play();
       this.actions.climb.paused = true;
+    }
+    // The new button's own clip (Yaarbro's launch, Caputo's swipe) plays once each time it is sent.
+    if (this.actions.strike) {
+      this.actions.strike.setLoop(LoopOnce, 1);
+      this.actions.strike.clampWhenFinished = true;
+      if (spec.strike) {
+        const { over, from } = spec.strike;
+        const whole = this.actions.strike.getClip();
+        const some = new AnimationClip(`${whole.name}_over`, whole.duration, whole.tracks.filter((track) => over.includes(track.name.split('.')[0])));
+        this.strikeOver = this.mixer.clipAction(some);
+        this.strikeOver.setLoop(LoopOnce, 1);
+        this.strikeOver.clampWhenFinished = true;
+        this.strikeBone = model.getObjectByName(from.bone) ?? null;
+      }
     }
     if (this.actions.shake) {
       this.actions.shake.setLoop(LoopOnce, 1);
@@ -735,6 +772,7 @@ export class ModelHero implements HeroView {
       }
       shake.setEffectiveWeight(this.shaking);
     }
+    this.strikeClips(pose, dt);
     // On a rope: reaching for it, catching it, hanging on, and letting go take over from everything else.
     const ropeTilt = this.ropeClips(pose, dt);
     this.fishingClips(pose, dt);
@@ -753,6 +791,51 @@ export class ModelHero implements HeroView {
 
     this.squashed *= Math.exp(-dt * 10);
     this.body.scale.set(1 + this.squashed * 0.5, 1 - this.squashed, 1 + this.squashed * 0.5);
+  }
+
+  /**
+   * The new button's clip, each time it is sent: the whole body's while the
+   * hero stands, and over a run or a jump only the arm (or the paw) and what
+   * swings with it, so his legs never stop under him.
+   */
+  private strikeClips(pose: Pose, dt: number): void {
+    const { strike } = this.actions;
+    if (!strike) return;
+    const over = this.strikeOver;
+    const sent = pose.strikes ?? 0;
+    if (this.strikes !== null && sent > this.strikes) {
+      for (const action of [strike, over]) {
+        if (!action) continue;
+        action.reset().play();
+        action.time = this.spec.strike?.skip ?? 0;
+      }
+      this.strikeShown = 0.01;
+      this.strikeWhole = pose.grounded && pose.pace < 0.2 ? 1 : 0;
+    }
+    this.strikes = sent;
+    if (this.strikeShown > 0) {
+      const left = 1 - strike.time / Math.max(strike.getClip().duration, 0.001);
+      // In at once, out over its last fifth.
+      this.strikeShown = left <= 0.001 || pose.water ? 0 : Math.min(approach(this.strikeShown, 1, 45, dt), left * 5);
+      this.strikeWhole = over ? approach(this.strikeWhole, pose.grounded && pose.pace < 0.2 ? 1 : 0, 16, dt) : 1;
+      const whole = this.strikeShown * this.strikeWhole;
+      for (const other of Object.values(this.actions)) {
+        if (other && other !== strike) other.setEffectiveWeight(other.getEffectiveWeight() * (1 - whole));
+      }
+    }
+    strike.setEffectiveWeight(this.strikeShown * this.strikeWhole);
+    // Every bone is a weighted mix of the clips that move it. The other clips always come to one between them, so a
+    // share `s` of a bone is a weight of s / (1 - s) beside them.
+    const share = Math.min(0.96, this.strikeShown * (1 - this.strikeWhole));
+    over?.setEffectiveWeight(share / (1 - share));
+  }
+
+  strikeFrom(into: Vector3): boolean {
+    const from = this.spec.strike?.from;
+    if (!from || !this.strikeBone) return false;
+    this.strikeBone.updateWorldMatrix(true, false);
+    this.strikeBone.localToWorld(into.set(...from.at));
+    return true;
   }
 
   /** Puts all three gaits at one share of their cycle: they run on one clock. */

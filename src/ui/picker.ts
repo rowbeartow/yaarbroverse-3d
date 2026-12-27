@@ -136,11 +136,11 @@ export class Picker {
         : 'Finish a run this way first, then race it.';
   }
 
-  /** Shows the controls on the picked card: for a keyboard or for touch, with the hero's own move by name. */
-  showControls(touch: boolean, hero: HeroName): void {
+  /** Shows the controls on the picked card: for a keyboard or for touch, with the hero's own move by name, and the new button if the player has it. */
+  showControls(touch: boolean, hero: HeroName, ability = false): void {
     const card = this.cards.get(this.picked);
     // A card with a fish book is a level with somewhere to fish: its list says how.
-    if (card) showControls(card.controls, touch, hero, card.fish !== null);
+    if (card) showControls(card.controls, touch, hero, card.fish !== null, ability);
   }
 
   /** Fills every card's marks for a player: finished difficulties and best times. */

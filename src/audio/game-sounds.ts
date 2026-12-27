@@ -137,6 +137,8 @@ export class GameSounds {
         this.walked = 0;
       } else if (event.type === 'bounce') sound.play('bounce');
       else if (event.type === 'pounce') sound.play('pounce');
+      // The new button. Until its own sounds are picked on the sound board it borrows the pounce's swish as it is sent; what it strikes sounds as any strike does.
+      else if (event.type === 'ability' && event.what === 'launch') sound.play('pounce', { voice });
       else if (event.type === 'fall') sound.play('fall');
       else if (event.type === 'splash') {
         sound.play('waterIn', { volume: splashVolume(event.speed) });

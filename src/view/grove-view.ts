@@ -52,6 +52,8 @@ import { SHOAL_MODEL, Shoals } from './shoals';
 import { PikeView, lineLook } from './pike';
 import { leapOf } from './pike-leap';
 import { RescueView, WALBLUM_MODEL } from './rescue';
+import { AbilityView } from './ability';
+import type { AbilityEvent } from '../game/ability';
 import { PickupsView } from './pickups';
 import { WeedBeds } from './weed-beds';
 import { CAT_POSE, drawnFacing, pounceShare, readableSlope, rockAt, rockTilt, tiltOn } from './cat-pose';
@@ -309,14 +311,22 @@ export class GroveView {
     return new GroveView(renderer, assets, start, !isTierName(asked), touch);
   }
 
+  /** Set when the hero about to play has Walblum's kick: his model is then fetched with whatever level is picked. */
+  companion = false;
+
+  private filesFor(level: Level): string[] {
+    const files = modelFilesOf(level);
+    return this.companion && !files.includes(WALBLUM_MODEL) ? [...files, WALBLUM_MODEL] : files;
+  }
+
   /** True when every model this level needs is here, so `show` can build it. */
   has(level: Level): boolean {
-    return modelFilesOf(level).every((file) => this.assets.models.has(file));
+    return this.filesFor(level).every((file) => this.assets.models.has(file));
   }
 
   /** Fetches the models this level needs that are not here yet. `onProgress` gets 0 to 1. */
   load(level: Level, onProgress?: (share: number) => void): Promise<void> {
-    return this.assets.loadModels(modelFilesOf(level), onProgress);
+    return this.assets.loadModels(this.filesFor(level), onProgress);
   }
 
   private constructor(
@@ -500,6 +510,8 @@ export class GroveView {
       root.add(rescue.group);
     }
     this.fishingEvents = [];
+    this.abilityEvents = [];
+    this.clearAbility();
     this.levelView = { ...solids, root, forest, scatter, release, lake, water, ropes, stones, under, pickups, weeds, fishing, shoals, pike, rescue };
     this.swimEvents = [];
     this.turn.snap(this.turn.yaw);
@@ -597,6 +609,8 @@ export class GroveView {
       else if (event.type === 'pike' && (event.what === 'blocked' || event.what === 'glanced')) this.levelView?.pike?.shrugOff();
       else if (event.type === 'pike' && event.what === 'beaten') this.sinceOpen = 0;
       else if (event.type === 'goal') this.sinceGoal = 0;
+      // The new button. A strike that is shrugged off is reported with it, in the same step.
+      if (event.type === 'ability') this.abilityEvents.push({ event, counted: !events.some((each) => (each.type === 'boss' || each.type === 'pike') && each.what === 'blocked') });
       if (event.type === 'splash' || event.type === 'dive' || event.type === 'surface' || event.type === 'climb') this.swimEvents.push(event);
     }
   }
@@ -683,6 +697,7 @@ export class GroveView {
           tilt: this.drawnPose.tilt,
           rock: tips ? rocked * cat : 0,
         }),
+        strikes: game.ability?.used ?? 0,
       },
       dt,
     );
@@ -794,6 +809,12 @@ export class GroveView {
     }
     this.fishingEvents = [];
     if (levelView.rescue && game.rescue) levelView.rescue.update(game.rescue, { x, z }, dt);
+    if (game.ability || this.ability) {
+      const drawn = this.abilityFor(game.hero);
+      if (game.ability) for (const { event, counted } of this.abilityEvents) drawn.event(event, game.ability, event.what === 'launch' && hero.strikeFrom(this.strikesFrom) ? this.strikesFrom : null, counted);
+      drawn.update(game.ability, this.camera.position, dt);
+    }
+    this.abilityEvents = [];
 
     // Mushrooms and the golden leaf.
     for (const mushroom of levelView.mushrooms.values()) animateMushroom(mushroom, dt);
@@ -1195,6 +1216,33 @@ export class GroveView {
   /** What the boss on screen is showing, for the browser checks, or null when the level has none. */
   bossInfo(): ReturnType<BossView['info']> | null {
     return this.boss ? this.boss.info() : null;
+  }
+
+  /** The new button drawn, for the hero who is playing: made when first needed, and again when the hero changes. */
+  private ability: AbilityView | null = null;
+  private abilityEvents: { event: AbilityEvent; counted: boolean }[] = [];
+  private readonly strikesFrom = new Vector3();
+  private abilityHero: HeroName | null = null;
+  private abilityFor(hero: HeroName): AbilityView {
+    if (this.ability && this.abilityHero === hero) return this.ability;
+    this.clearAbility();
+    this.ability = new AbilityView(hero, this.assets.models.get(WALBLUM_MODEL) ?? null, this.tier.simple);
+    this.abilityHero = hero;
+    rimLit(this.ability.group);
+    this.scene.add(this.ability.group);
+    return this.ability;
+  }
+  /** Takes it out of the scene: another hero, level or kind of shading makes its own. */
+  private clearAbility(): void {
+    if (!this.ability) return;
+    this.scene.remove(this.ability.group);
+    this.ability.dispose();
+    this.ability = null;
+  }
+
+  /** The new button as drawn, or null when it has not been used. */
+  abilityInfo(): ReturnType<AbilityView['info']> | null {
+    return this.ability?.info() ?? null;
   }
 
   /** The level's rescue as drawn (Walblum), or null in a level with none. */

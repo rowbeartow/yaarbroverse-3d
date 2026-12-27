@@ -44,7 +44,17 @@ describe('the hero model files', () => {
   }
 
   it('Yaarbro: holds one clip from each of his Meshy files, his four swimming clips and his four rope clips', () => {
-    expect(clipNames('yaarbro.glb').sort()).toEqual(['climb', 'fish_cast', 'fish_reel', 'fish_show', 'idle', 'jump', 'landing', 'roll', 'rope_catch', 'rope_hang', 'rope_reach', 'rope_release', 'run', 'swim', 'tread', 'underwater', 'walk']);
+    expect(clipNames('yaarbro.glb').sort()).toEqual(['climb', 'fish_cast', 'fish_reel', 'fish_show', 'idle', 'jump', 'landing', 'roll', 'rope_catch', 'rope_hang', 'rope_reach', 'rope_release', 'run', 'swim', 'tread', 'underwater', 'walblum_launch', 'walk']);
+  });
+
+  it('the new button leaves from a place on each hero that is there: under his arm as the guide file has it, and a front paw', () => {
+    const guide = JSON.parse(readFileSync('tools/yaarbro.guide.json', 'utf8')) as { armpit: { bone: string; at: number[] } };
+    expect(HERO_MODELS.Yaarbro!.strike!.from).toEqual({ bone: guide.armpit.bone, at: guide.armpit.at });
+    for (const spec of Object.values(HERO_MODELS)) {
+      if (!spec.strike) continue;
+      const bones = boneNames(spec.file);
+      expect(bones).toEqual(expect.arrayContaining([spec.strike.from.bone, ...spec.strike.over]));
+    }
   });
 
   it('Yaarbro: every clip happens on the spot, because the rules own where he is', () => {
@@ -89,7 +99,7 @@ describe('the hero model files', () => {
   });
 
   it('Caputo: holds every clip the rig script writes', () => {
-    expect(clipNames('caputo.glb').sort()).toEqual(['falling', 'fish_cast', 'fish_reel', 'fish_show', 'idle', 'jump', 'landing', 'paddle', 'pounce', 'pounce_land', 'rope_catch', 'rope_hang', 'rope_reach', 'rope_release', 'run', 'shake', 'trot', 'underwater', 'walk']);
+    expect(clipNames('caputo.glb').sort()).toEqual(['claw_slash', 'falling', 'fish_cast', 'fish_reel', 'fish_show', 'idle', 'jump', 'landing', 'paddle', 'pounce', 'pounce_land', 'rope_catch', 'rope_hang', 'rope_reach', 'rope_release', 'run', 'shake', 'trot', 'underwater', 'walk']);
   });
 
   it('Caputo: has a spine, neck and head, a jaw that opens, shoulder blades, ears, four legs of three bones, and a tail of at least five', () => {
