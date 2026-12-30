@@ -3,11 +3,11 @@
 // right sounds. A stand-in speaker writes down what it is asked to do.
 
 import { describe, expect, it } from 'vitest';
-import { GameSounds, FAR, LAPPING, NEAR, STROKE, byDistance, lappingAt, splashVolume } from '../src/audio/game-sounds';
+import { GameSounds, FAR, LAPPING, NEAR, RESCUE_RINGS, STROKE, byDistance, lappingAt, splashVolume } from '../src/audio/game-sounds';
 import { buildLake } from '../src/levels/cocolalla/layout';
 import { buildSandbox } from '../src/levels/sandbox/layout';
 import { MUTE_KEY, Sound, type Memory, type PlayOptions, type Speaker } from '../src/audio/mix';
-import { VOICE, type SoundName } from '../src/audio/sounds';
+import { VOICE, soundAt, type SoundName } from '../src/audio/sounds';
 import { Game } from '../src/game/game';
 import { lineNumbers } from '../src/game/pike';
 import { buildGrove } from '../src/levels/bouncing-grove/layout';
@@ -19,6 +19,8 @@ class Notebook implements Speaker {
   loops = new Map<SoundName, number>();
   music: SoundName | null = null;
   tunes: (SoundName | null)[] = [];
+  /** Seconds each tune was asked to wait. */
+  waits: number[] = [];
   muted: boolean | null = null;
   /** Everything it was asked to do that would reach the speakers. */
   calls = 0;
@@ -37,9 +39,10 @@ class Notebook implements Speaker {
     this.calls += 1;
     this.music = name;
   }
-  playTune(name: SoundName | null): void {
+  playTune(name: SoundName | null, after = 0): void {
     this.calls += 1;
     this.tunes.push(name);
+    this.waits.push(after);
   }
   setMuted(muted: boolean): void {
     this.muted = muted;
@@ -311,12 +314,17 @@ describe('what the game sounds like', () => {
     expect(speaker.names()).toContain('pounce');
   });
 
-  it('the new button swishes as it is sent, once for each time, for either hero', () => {
-    for (const hero of ['Yaarbro', 'Caputo'] as const) {
+  it("the new button: Walblum's kick for Yaarbro and Claw Slash for Caputo, once for each time it is sent, as the recording is", () => {
+    for (const [hero, own] of [['Yaarbro', 'kick'], ['Caputo', 'clawSlash']] as const) {
       const game = new Game(yard(), 'normal', hero, { ability: true });
       const { speaker, run } = listening(game);
       run({ moveX: 0, moveZ: 0, jump: false, attack: true }, 1.5);
-      expect(speaker.names().filter((name) => name === 'pounce')).toHaveLength(1);
+      const sent = speaker.played.filter((entry) => ['kick', 'clawSlash', 'pounce'].includes(entry.name));
+      expect(sent.map((entry) => entry.name)).toEqual([own]);
+      // Not in Caputo's softened voice: that would dull the swishes the owner picked.
+      expect(sent[0].options.voice).toBeUndefined();
+      // Every level can play it: a player who has won the button has it everywhere.
+      for (const level of ['bouncing-grove', 'cocolalla', 'sandbox']) expect(soundAt(own, level)).toBe(true);
     }
   });
 
@@ -383,6 +391,9 @@ describe('in the grove', () => {
     run(idle, 0.1);
     expect(game.complete).toBe(true);
     expect(speaker.tunes).toEqual(['leafTune']);
+    // Nobody is rescued here: the tune does not wait.
+    expect(speaker.waits).toEqual([0]);
+    expect(speaker.names()).not.toContain('rescue');
   });
 
   it('a fall off the route', () => {
@@ -493,6 +504,46 @@ describe('in the grove', () => {
       expect(heard({ type: 'pike', id, what: 'glanced' })).toEqual(['pikeShrug']);
       expect(heard({ type: 'pike', id, what: 'hit', how: 'stomp', left: 2 })).toEqual(['crocHit']);
     }
+  });
+
+  it('the monster pike has sounds of its own as it takes the line, comes up beside the log and snaps', () => {
+    for (const difficulty of ['easy', 'normal', 'hard'] as const) {
+      const game = new Game(buildLake(difficulty), difficulty, 'Yaarbro');
+      const { speaker, sounds } = listening(game);
+      const heard = (event: (typeof game.events)[number]): string[] => {
+        const before = speaker.names().length;
+        game.events = [event];
+        sounds.step(game);
+        return speaker.names().slice(before);
+      };
+      const id = game.level.pike!.id;
+      expect(heard({ type: 'pike', id, what: 'hooked' })).toEqual(['pikeHooked']);
+      // Coming up is its own splash, under the growl that is still its warning.
+      expect(heard({ type: 'pike', id, what: 'phase', phase: 'gape' }).filter((name) => name !== 'pikeOpen')).toEqual(['pikeSurface', 'crocTell']);
+      expect(heard({ type: 'pike', id, what: 'phase', phase: 'snap' })).toEqual(['pikeSnap']);
+      // The rest is borrowed still.
+      expect(heard({ type: 'pike', id, what: 'dragged' })).toEqual(['crocSplash']);
+      expect(heard({ type: 'pike', id, what: 'phase', phase: 'charge-tell' })).toEqual(['crocTell']);
+    }
+  });
+
+  it("the rescue: reaching Walblum rings his chime, and the golden leaf tune waits for it", () => {
+    const game = new Game(buildLake('normal'), 'normal', 'Yaarbro');
+    const { speaker, run } = listening(game);
+    const idle = { moveX: 0, moveZ: 0, jump: false };
+    game.startOn('dock');
+    for (const enemy of game.enemies) Object.assign(enemy, { phase: 'defeated', timer: 99 });
+    Object.assign(game.pike!, { phase: 'beaten', health: 0, timer: 99 });
+    Object.assign(game.rescue!, { phase: 'waiting', timer: 0 });
+    run(idle, 0.1);
+    expect(speaker.names()).not.toContain('rescue');
+    const { leaf } = game.level;
+    Object.assign(game, { x: leaf.x, z: leaf.z });
+    run(idle, 0.2);
+    expect(game.complete).toBe(true);
+    expect(speaker.names().filter((name) => name === 'rescue')).toHaveLength(1);
+    expect(speaker.tunes).toEqual(['leafTune']);
+    expect(speaker.waits).toEqual([RESCUE_RINGS]);
   });
 
   it("a boss's warnings, throws and hits are the scout's sounds played lower, and nothing else is", () => {
@@ -678,8 +729,10 @@ describe('fishing', () => {
     expect(thrash.map((each) => each.name)).toEqual(['fishSplash']);
     expect(thrash[0].volume).toBeLessThan(1);
     expect(heard({ what: 'landed', species: 'bass', size: 40 }).map((each) => each.name)).toEqual(['fishLanded']);
+    // The line going: broken by any fish, or shaken off by the monster pike.
+    for (const what of ['snapped', 'thrown']) expect(heard({ what }).map((each) => each.name), what).toEqual(['lineSnap']);
     // Nothing for the moments that have no sound of their own.
-    for (const what of ['start', 'stop', 'nibble', 'hooked', 'calm', 'missed', 'scared', 'snapped', 'away', 'wound']) expect(heard({ what, species: 'bass' }), what).toEqual([]);
+    for (const what of ['start', 'stop', 'nibble', 'hooked', 'calm', 'missed', 'scared', 'away', 'wound']) expect(heard({ what, species: 'bass' }), what).toEqual([]);
   });
 
   it('the reel winds while the button reels a hooked fish, louder through a thrash, and quietly while it winds an empty line in', () => {

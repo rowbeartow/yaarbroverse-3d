@@ -20,7 +20,6 @@ const SETS = {
   rock: 'mossy_rock',
   moss: 'aerial_grass_rock',
   mossWood: 'moss_wood',
-  ground: 'coast_sand_rocks_02',
   // The storybook look's own, drawn by tools/textures/.
   groveBark: 'grove_bark',
   groveMoss: 'grove_moss',

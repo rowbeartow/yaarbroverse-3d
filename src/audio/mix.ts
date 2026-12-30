@@ -28,9 +28,11 @@ export interface Speaker {
   setLoop(name: SoundName, volume: number): void;
   /** The music to play round and round, or null for none. */
   setMusic(name: SoundName | null): void;
-  /** A tune played once. The music makes way for it and comes back after. */
-  /** Null stops a tune that is playing and brings the music back. */
-  playTune(name: SoundName | null): void;
+  /**
+   * A tune played once, `after` seconds from now (0 if left out). The music makes way for it at once and comes back
+   * after it. Null stops a tune that is playing, or about to, and brings the music back.
+   */
+  playTune(name: SoundName | null, after?: number): void;
   setMuted(muted: boolean): void;
   /** The level that is up, by its id: its own sounds and music are fetched now. Left out by a speaker with nothing to fetch. */
   setLevel?(levelId: string): void;
@@ -117,9 +119,10 @@ export class Sound {
     this.speaker.setLevel?.(levelId);
   }
 
-  playTune(name: SoundName): void {
+  /** Plays a tune once, `after` seconds from now. */
+  playTune(name: SoundName, after = 0): void {
     if (!this.unlocked || this.muted) return;
-    this.speaker.playTune(name);
+    this.speaker.playTune(name, after);
   }
 
   /** Cuts a tune short: the player has moved on. */

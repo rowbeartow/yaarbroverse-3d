@@ -149,6 +149,17 @@ export const SOUNDS = {
     what: 'A heavier swish than the jump as he springs.',
     source: { files: ['pounce.wav'] },
   },
+  // The new button, won by rescuing Walblum: the owner's picks on the sound board, 2026-12-30 (choice A of each).
+  kick: {
+    group: 'Hero', label: "Walblum's kick", mix: 'action', level: 2, vary: 0.04,
+    what: 'A punch, as Yaarbro sends Walblum at an enemy. What he then hits sounds as any hit does.',
+    source: { files: ['kick.wav'] },
+  },
+  clawSlash: {
+    group: 'Hero', label: 'Claw Slash', mix: 'action', level: -1, vary: 0.04,
+    what: 'Three quick swishes, each a little higher, as Caputo sends his claw marks.',
+    source: { files: ['claw-slash.wav'] },
+  },
   hit: {
     group: 'Hero', label: 'The hero is hit', mix: 'cue', level: 0,
     what: 'A soft, padded thump when a heart is lost. Clear, not a crash.',
@@ -187,6 +198,25 @@ export const SOUNDS = {
     group: 'Enemies', label: 'A crocodile is struck', mix: 'cue', level: 0,
     what: 'A dull thump when a hero lands on a crocodile or strikes it. The owner picked choice A.',
     source: { files: ['croc-hit.wav'] },
+  },
+  // The monster pike's own: the owner's picks on the sound board, 2026-12-30 (A, B and A).
+  pikeHooked: {
+    home: LAKE,
+    group: 'Enemies', label: 'The monster pike is hooked', mix: 'cue', level: 0,
+    what: 'A dull wooden thump, then a low pluck as the line goes tight: the monster pike has taken the lure and the fight is on.',
+    source: { files: ['pike-hooked.wav'] },
+  },
+  pikeSurface: {
+    home: LAKE,
+    group: 'Enemies', label: 'The monster pike surfaces', mix: 'cue', level: 3,
+    what: 'A long, bright splash as it comes up beside the floating log with its jaws open. The growl of its warning plays over it.',
+    source: { files: ['pike-surface.wav'] },
+  },
+  pikeSnap: {
+    home: LAKE,
+    group: 'Enemies', label: "The monster pike's jaws", mix: 'cue', level: 2,
+    what: "A low crunch with a wet slap as its jaws snap shut: the crocodile's bite, lower and bigger.",
+    source: { files: ['pike-snap.wav'] },
   },
   pikeOpen: {
     home: LAKE,
@@ -308,6 +338,12 @@ export const SOUNDS = {
     what: 'A hooked fish starts to thrash: the tell to let the line run. Played quietly when the lure lands.',
     source: { files: ['fish-splash.wav'] },
   },
+  lineSnap: {
+    home: LAKE,
+    group: 'Fishing', label: 'The line snaps', mix: 'cue', level: 6,
+    what: 'A dry crack, like a stick breaking, as a line breaks or the monster pike shakes the hook and is free. It is so short that it needs the level. The owner picked choice A (2026-12-30).',
+    source: { files: ['line-snap.wav'] },
+  },
   fishLanded: {
     home: LAKE,
     group: 'Fishing', label: 'A fish is landed', mix: 'action', level: 0,
@@ -337,6 +373,12 @@ export const SOUNDS = {
     group: 'Water', label: 'Water lapping', mix: 'step', level: 0, loop: true,
     what: 'Small waves lapping at a shore, round and round, softly while a hero is by or in the water. The owner said OK.',
     source: { files: ['lake-lapping.wav'] },
+  },
+  rescue: {
+    home: LAKE,
+    group: 'World', label: 'The rescue', mix: 'cue', level: 0,
+    what: 'A gentle chime of a second and a half as a hero reaches whoever is being rescued (Walblum, at the end of the dock). The golden leaf tune waits for it. The owner picked choice B (2026-12-30).',
+    source: { files: ['rescue.wav'] },
   },
   leafTune: {
     group: 'Music', label: 'Golden leaf tune', mix: 'music', level: 6,

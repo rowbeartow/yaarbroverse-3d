@@ -4,20 +4,30 @@
 // same moment, so the two can be judged by eye; the L key does the same.
 // Everything else on the page is the game itself.
 //
-// Used by grove-preview.ts, lake-look-preview.ts, and lake-play-preview.ts, caputo-play-preview.ts and moves-play-preview.ts (which have no looks to compare). What is picked is kept in
+// Used by grove-preview.ts, lake-look-preview.ts, and lake-play-preview.ts, caputo-play-preview.ts, moves-play-preview.ts and sounds-play-preview.ts (which have no looks to compare). What is picked is kept in
 // this browser's storage, so it survives the reload a new place, difficulty or
 // hero needs.
 
 import type { Difficulty } from '../../src/game/difficulty';
-import type { Game } from '../../src/game/game';
+import type { Game, Input } from '../../src/game/game';
 import type { HeroName } from '../../src/game/hero';
 import { Bot } from '../../tests/helpers/bot';
+
+/** What a place can bring with it. */
+export interface PlaceMore {
+  /** The solid the hero starts on, when the place's own id is only a name (two places can be the same spot). */
+  at?: string;
+  hero?: HeroName;
+  difficulty?: Difficulty;
+  /** What to do there, in place of the page's keys. */
+  note?: string;
+}
 
 export interface LookPage {
   /** The level it opens, by its id. */
   level: string;
-  /** Each place: the solid the hero starts on, its label, and its level when that is not the page's own. The page opens on the first. */
-  places: [string, string, string?][];
+  /** Each place: the solid the hero starts on, its label, its level when that is not the page's own, and what else comes with it. The page opens on the first. */
+  places: [string, string, string?, PlaceMore?][];
   heroes: HeroName[];
   /** The name its choices are kept under. */
   kept: string;
@@ -27,6 +37,13 @@ export interface LookPage {
   looks?: boolean;
   /** True: the hero has the new button (Walblum's kick, Claw Slash) from the start. */
   ability?: boolean;
+  /** True: each place brings its own hero and difficulty, so the page only asks which place. */
+  onlyPlaces?: boolean;
+  /**
+   * Called before every step of the game, once sound can play, to set a moment up. Until then the page holds the hero
+   * still and asks for a click, because a browser keeps every sound back before one. `fresh` is true on a run's first call.
+   */
+  stage?: (place: string, game: Game, fresh: boolean) => void;
   /** What it opens on, before anything has been picked. */
   first?: Partial<Record<'place' | 'difficulty' | 'panel', string>>;
 }
@@ -37,7 +54,7 @@ const DIFFICULTIES: [string, string][] = [
   ['hard', 'Hard'],
 ];
 
-export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, keys, looks = true, ability = false, first = {} }: LookPage): Promise<void> => {
+export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, keys, looks = true, ability = false, onlyPlaces = false, stage, first = {} }: LookPage): Promise<void> => {
   const HEROES = heroes.map((name): [string, string] => [name, name]);
   const choice = { place: PLACES[0][0], difficulty: 'normal', hero: heroes[0] as string, mode: 'play', look: 'new', panel: 'shut', ...first };
   type Key = keyof typeof choice;
@@ -55,6 +72,10 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
   } catch {
     // Nothing kept here: the page opens on its first choices.
   }
+  const [, , ownLevel, more = {}] = PLACES.find(([id]) => id === choice.place)!;
+  if (more.hero) choice.hero = more.hero;
+  if (more.difficulty) choice.difficulty = more.difficulty;
+  if (onlyPlaces) choice.mode = 'play';
   const keep = (): void => {
     try {
       window.localStorage.setItem(KEPT, JSON.stringify(choice));
@@ -65,10 +86,23 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
 
   let bot = new Bot();
   let playing: Game | null = null;
+  /** True once a sound asked for now would be heard. */
+  const audible = (): boolean => {
+    const sound = (window as unknown as { __grove?: { sound: { ready: boolean; state: string } } }).__grove?.sound;
+    return Boolean(sound?.ready && sound.state === 'running');
+  };
+  const staged = (game: Game): Input | null => {
+    if (!audible()) return { moveX: 0, moveZ: 0, jump: false };
+    stage!(choice.place, game, game !== playing);
+    playing = game;
+    tell(more.note ?? keys);
+    // The step itself is the player's.
+    return null;
+  };
   (window as unknown as { __grovePreview: unknown }).__grovePreview = {
-    level: PLACES.find(([id]) => id === choice.place)?.[2] ?? level,
+    level: ownLevel ?? level,
     ability,
-    at: choice.place,
+    at: more.at ?? choice.place,
     difficulty: choice.difficulty as Difficulty,
     hero: choice.hero as HeroName,
     firstLook: () => choice.look === 'before',
@@ -82,7 +116,9 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
             }
             return bot.input(game);
           }
-        : undefined,
+        : stage
+          ? staged
+          : undefined,
   };
 
   const panel = document.createElement('div');
@@ -136,12 +172,17 @@ export const lookPreview = async ({ level, places: PLACES, heroes, kept: KEPT, k
   };
   if (looks) row([['new', 'New look'], ['before', 'Look before']], 'look', 'look', recount);
   row(PLACES.map(([id, label]) => [id, label]), 'place', 'more', reload);
-  row(DIFFICULTIES, 'difficulty', 'more', reload);
-  if (HEROES.length > 1) row(HEROES, 'hero', 'more', reload);
-  row([['play', 'Play it yourself'], ['watch', 'Watch']], 'mode', 'more', reload);
+  if (!onlyPlaces) {
+    row(DIFFICULTIES, 'difficulty', 'more', reload);
+    if (HEROES.length > 1) row(HEROES, 'hero', 'more', reload);
+    row([['play', 'Play it yourself'], ['watch', 'Watch']], 'mode', 'more', reload);
+  }
   const note = document.createElement('div');
   note.className = 'note more';
-  note.textContent = keys;
+  const tell = (words: string): void => {
+    if (note.textContent !== words) note.textContent = words;
+  };
+  tell(stage ? 'Click anywhere on the picture to turn the sound on.' : (more.note ?? keys));
   const rate = document.createElement('div');
   rate.className = 'note';
   const tip = looks ? 'Press L to switch looks. ' : '';

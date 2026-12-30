@@ -249,6 +249,8 @@ test('it shows and sounds when a hit would count, and a hit at any other moment 
   );
   // On Hard no hit counts yet, and nothing says one would.
   await expect.poll(async () => (await pike(page)).phase).toBe('gape');
+  // It came up with its own splash.
+  await expect.poll(played).toContain('pikeSurface');
   expect((await pike(page)).open).toBe(false);
   await expect(page.locator('#boss-name')).toHaveText('The Monster Pike');
   await expect(page.locator('#boss')).not.toHaveClass(/calling/);

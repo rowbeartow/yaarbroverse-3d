@@ -1145,3 +1145,16 @@ The owner's words: "Do the new moves next". Built in November and kept on a bran
 - **A crocodile that is hit is called a crocodile.** The message said "Mosquito".
 
 Supersedes: none.
+
+## 2026-12-30: The owner's seven sound picks
+
+The owner's words: "Sound picks: Pike hooked A, Line snaps A, Pike surfacing B, Pike jaws A, Walblum's kick A, Claw Slash A, The rescue B". Built for him to hear in the game; they do not go live before he has said yes. The rest here is Claude's calls.
+
+- **Where each plays**: as the board said. The kick sounds as Yaarbro sends Walblum, not as he lands: what he hits has its own sound. The line's crack plays when any fish breaks the line, and when the monster pike shakes the hook and is free.
+- **The pike's growl stays under its splash** as it comes up beside the log: it is the warning. Only the splash was picked.
+- **The splash is a warning's loudness now.** The crocodile's splash it replaces was far in the background, in the same group as jumps and landings.
+- **The golden leaf tune waits for the rescue's chime.** Reaching Walblum and the leaf is one moment, and both together would have been a muddle. The music steps back at once, the chime rings, and the tune starts 1.25 seconds later.
+- **Claw Slash plays as it was picked**, without the softening Caputo's footsteps have.
+- **Room for them**: one ground texture is gone from the download. Only the look before the storybook look used it, which no player sees; the preview pages that still show that look have the storybook's ground in its place.
+
+Supersedes: the borrowed sounds of 2026-11-26 and 2026-12-27 for these seven moments.
