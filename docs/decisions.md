@@ -1148,7 +1148,7 @@ Supersedes: none.
 
 ## 2026-12-30: The owner's seven sound picks
 
-The owner's words: "Sound picks: Pike hooked A, Line snaps A, Pike surfacing B, Pike jaws A, Walblum's kick A, Claw Slash A, The rescue B". Built for him to hear in the game; they do not go live before he has said yes. The rest here is Claude's calls.
+The owner's words: "Sound picks: Pike hooked A, Line snaps A, Pike surfacing B, Pike jaws A, Walblum's kick A, Claw Slash A, The rescue B". He had them to hear in the game on a play page, and then said "Publish them" the same day. The rest here is Claude's calls.
 
 - **Where each plays**: as the board said. The kick sounds as Yaarbro sends Walblum, not as he lands: what he hits has its own sound. The line's crack plays when any fish breaks the line, and when the monster pike shakes the hook and is free.
 - **The pike's growl stays under its splash** as it comes up beside the log: it is the warning. Only the splash was picked.

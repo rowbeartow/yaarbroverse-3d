@@ -1,17 +1,17 @@
 # Session handoff
 
-Last updated: 2026-12-30. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. The pike fight, the rescue, the lake's gameplay fixes (pull request 113) and Caputo's new movement (114) are live. So are Walblum's kick and Claw Slash (115). His seven sound picks are built and wait for his OK on their play page. Everything under "The record" is as earlier sessions wrote it.
+Last updated: 2026-12-30. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. The pike fight, the rescue, the lake's gameplay fixes (pull request 113) and Caputo's new movement (114) are live. So are Walblum's kick and Claw Slash (115). So are his seven sound picks (116). Everything under "The record" is as earlier sessions wrote it.
 
-## Seven new sounds (2026-12-30): built, waiting for the owner's OK
+## Seven new sounds (2026-12-30): live
 
-His picks on the sound board: pike hooked A, line snaps A, pike surfacing B, pike's jaws A, Walblum's kick A, Claw Slash A, the rescue B. They are in the game on `claude/seven-game-sounds-8nzygw`, in a draft pull request. **It does not merge before he has heard them on the play page and said yes.** Why each is as it is: `docs/decisions.md`. Where it is:
+His picks on the sound board: pike hooked A, line snaps A, pike surfacing B, pike's jaws A, Walblum's kick A, Claw Slash A, the rescue B. He had their play page and said "Publish them" on 2026-12-30 (pull request 116), and named no sound to change. Why each is as it is: `docs/decisions.md`. Where it is:
 
 - **The list**: `pikeHooked`, `lineSnap`, `pikeSurface`, `pikeSnap`, `kick`, `clawSlash` and `rescue` in `src/audio/sounds.ts`. To make one louder or quieter, change its `level` there. The kick and the slash are shared; the other five are the lake's.
 - **When they play**: `src/audio/game-sounds.ts`. The golden leaf tune waits `RESCUE_RINGS` seconds for the rescue's chime (`playTune` takes a wait now).
 - **Still borrowed from the crocodile**: the pike's growl, the splash as it drags the hero in and as it leaps, and the thump of a hit. He was not asked about those.
 - **His play page**: `node tools/preview/sounds-play.mjs <folder or file.html>`.
-- **Not heard by anyone in the game yet.** The levels were set by measuring each sound as the game plays it (its evened loudness, the turned-down top end, its group's volume) against the sounds around it.
-- **The recordings he did not pick**, how every one was cut and where each came from are on the branch `claude/backup-pike-sounds`, in `tools/sound-candidates/pike/`. Keep it until he has said yes; if he changes a pick, the other choice is there.
+- **How loud each is**: his word is the only check there is. The levels were set by measuring each sound as the game plays it (its evened loudness, the turned-down top end, its group's volume) against the sounds around it.
+- **The recordings he did not pick**, how every one was cut and where each came from are on the branch `claude/backup-pike-sounds`, in `tools/sound-candidates/pike/`. If he changes a pick, the other choice is there; otherwise the branch can go.
 - **The download is 19.63 MB of the 20 MB budget**: the sounds are 0.25 MB, and one ground texture that only the look before the storybook look used is gone (0.53 MB). Whatever comes next that adds a file has 0.37 MB, and the rest of that old look is the place to find more.
 
 ## Walblum's kick and Claw Slash (2026-12-27): live
@@ -84,7 +84,7 @@ Pull request 113, after five rounds of his play. What changed and why is in `doc
 
 **Not known:** the owner's first message of 2026-12-02 reached no session. From his later words it asked for the quality fix and for the line to run to the pike's mouth, both done. If it asked for anything else, he has not repeated it.
 
-**Branches.** A cloud session cannot delete a branch on GitHub (it is refused), so the owner deletes them at https://github.com/rowbeartow/yaarbroverse-3d/branches/all . In use and to be kept: `claude/seven-game-sounds-8nzygw` (the sounds) and `claude/backup-pike-sounds` (the recordings he did not pick), until he has said yes to the sounds. `claude/kick-and-claw-slash-iv30k0` and `claude/backup-kick-and-slash` can go: the moves are merged. Every other `claude/backup-*` branch, `claude/pike-leap`, `claude/youthful-hawking-0m9lxu` and `claude/beautiful-brown-b05lj1` can be deleted: their work is merged. So can `claude/backup-underwater-view` and `claude/backup-both`, once pull request 103 is merged.
+**Branches.** A cloud session cannot delete a branch on GitHub (it is refused), so the owner deletes them at https://github.com/rowbeartow/yaarbroverse-3d/branches/all . In use and to be kept: none. `claude/seven-game-sounds-8nzygw`, `claude/backup-pike-sounds` (the recordings he did not pick), `claude/kick-and-claw-slash-iv30k0` and `claude/backup-kick-and-slash` can go: the sounds and the moves are merged. Every other `claude/backup-*` branch, `claude/pike-leap`, `claude/youthful-hawking-0m9lxu` and `claude/beautiful-brown-b05lj1` can be deleted: their work is merged. So can `claude/backup-underwater-view` and `claude/backup-both`, once pull request 103 is merged.
 
 **Two things that went wrong, to avoid again.**
 
@@ -180,7 +180,7 @@ Built in Blender by script on 2026-11-25:
 
 ### Not checked, and the owner is the one who can (on the Mac)
 
-0. **Part two.** The owner has now played the pike fight on the Mac: the signals and the leap have his OK. Still his to say: whether Easy needs no timing for the younger player and Hard is work enough for the older; whether Walblum on his log can be made out from the dock; **the frame rate at the jetty and through the fight on Hard in Safari** (the floor is 60, and he asked to be told before 65); and the seven sounds on their play page.
+0. **Part two.** The owner has now played the pike fight on the Mac: the signals and the leap have his OK. Still his to say: whether Easy needs no timing for the younger player and Hard is work enough for the older; whether Walblum on his log can be made out from the dock; **the frame rate at the jetty and through the fight on Hard in Safari** (the floor is 60, and he asked to be told before 65).
 1. **Caputo's fishing in the game, moving.** A cloud session saw still frames: the rod in his jaws through the cast and the reel, the heave, the turn, the fish on the boards and the rod beside him, from the middle of the jetty and from its end. Whether the turn and the fling read well at full speed is his to say.
 2. **Yaarbro's fishing in the game.** He said OK on the page; he has not said he has seen it in the game.
 3. **How fishing feels**: whether the dark shapes read as fish, whether Easy needs no timing for the younger player and Hard is work enough for the older.
@@ -195,7 +195,7 @@ Built in Blender by script on 2026-11-25:
 
 ### The roadmap, in the owner's order
 
-1. **Milestone eleven, part two: under way.** The monster pike fight, the rescue, Walblum's kick and Claw Slash are in; the seven sounds wait for the owner's OK (see the top of this page).
+1. **Milestone eleven, part two: under way.** The monster pike fight, the rescue, Walblum's kick, Claw Slash and the seven sounds are in (see the top of this page).
 2. **The Bouncing Grove reshaped by the route rule.** Today 92% of it runs away from the camera with no camera turns; it is on the route test's waiting list until then. Plan it the way the lake was planned: a map from above with the camera's facing in each part, for the owner's OK before anything is built.
 3. **Simple gripping hands for Yaarbro** (the owner's word, 2026-11-20), before skiing and climbing: one bone that curls his fingers and one for his thumb, on each hand.
 4. Skiing in the Selkirks, with Caputo on a snowboard.
