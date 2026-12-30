@@ -3,6 +3,7 @@
 // together, and each level's own together.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { RESCUE_RINGS } from '../src/audio/game-sounds';
 import { MIX, SOUNDS, SOUND_LIMITS, soundFiles, type SoundDef } from '../src/audio/sounds';
 import { LEVELS } from '../src/levels';
 import { RECIPES } from '../src/audio/synth';
@@ -60,6 +61,14 @@ describe('sound files', () => {
     if (!process.env.SOUND_SIZES) return;
     console.log(`shared: ${bytesOf(soundFiles(null))} bytes of ${SOUND_LIMITS.shared}`);
     for (const level of LEVELS) console.log(`${level.id}: ${bytesOf(soundFiles(level.id))} bytes of ${SOUND_LIMITS.level}`);
+  });
+
+  it('the golden leaf tune waits until the chime of a rescue has all but rung, and no longer', () => {
+    const bytes = readFileSync(`${FOLDER}/${SOUNDS.rescue.source.files[0]}`);
+    // A WAV's header is 44 bytes with these files; the rest is 16-bit mono at the rate it gives.
+    const seconds = (bytes.length - 44) / 2 / bytes.readUInt32LE(24);
+    expect(RESCUE_RINGS).toBeLessThan(seconds);
+    expect(RESCUE_RINGS).toBeGreaterThan(seconds - 0.3);
   });
 
   it('a loop made in code is one second long, so its wobbles fit a whole number of times', () => {

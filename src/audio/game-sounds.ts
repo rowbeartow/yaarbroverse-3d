@@ -36,6 +36,9 @@ export const byDistance = (metres: number): number => {
   return falling ** 0.8 * edge;
 };
 
+/** Seconds the golden leaf tune waits for the chime of a rescue, which fades out over its last third of a second. */
+export const RESCUE_RINGS = 1.25;
+
 /** Metres within which a windy bough's gust is heard. Two boughs taking turns gust often, so far-off ones stay quiet. */
 const GUST_NEAR = 18;
 
@@ -137,8 +140,9 @@ export class GameSounds {
         this.walked = 0;
       } else if (event.type === 'bounce') sound.play('bounce');
       else if (event.type === 'pounce') sound.play('pounce');
-      // The new button. Until its own sounds are picked on the sound board it borrows the pounce's swish as it is sent; what it strikes sounds as any strike does.
-      else if (event.type === 'ability' && event.what === 'launch') sound.play('pounce', { voice });
+      // The new button, as it is sent: Walblum's kick, or Claw Slash. What it strikes sounds as any strike does.
+      // Each is the hero's own already, so Caputo's softer voice is not laid over his.
+      else if (event.type === 'ability' && event.what === 'launch') sound.play(game.hero === 'Caputo' ? 'clawSlash' : 'kick');
       else if (event.type === 'fall') sound.play('fall');
       else if (event.type === 'splash') {
         sound.play('waterIn', { volume: splashVolume(event.speed) });
@@ -159,6 +163,8 @@ export class GameSounds {
         else if (event.what === 'tell') sound.play('fishSplash');
         else if (event.what === 'thrash') sound.play('fishSplash', { volume: 0.6 });
         else if (event.what === 'landed') sound.play('fishLanded');
+        // A line that breaks, on any fish, and the monster shaking the hook out of a slack one: it is free.
+        else if (event.what === 'snapped' || event.what === 'thrown') sound.play('lineSnap');
         else if (event.what === 'bump') sound.play('fishSplash', { volume: 0.3 });
         else if (event.what === 'spooked') sound.play('fishSplash', { volume: 0.7 });
         // The monster on the line has the fight's own two sounds: the chime when reeling begins to count, and the clonk when it does not.
@@ -167,22 +173,27 @@ export class GameSounds {
       }
       else if (event.type === 'strike') sound.play(event.kind === 'crocodile' ? 'crocHit' : 'strike');
       else if (event.type === 'pike') {
-        // The monster pike. Until its own recordings are picked on the sound board it borrows the crocodile's, which
-        // the owner picked for a big thing in the water: the growl as a warning, the chomp, the heavy splash, the thump.
-        if (event.what === 'dragged') sound.play('crocSplash');
+        // The monster pike. Taking the line, coming up and snapping are its own sounds. For the rest it borrows the
+        // crocodile's, which the owner picked for a big thing in the water: the growl as a warning, the heavy splash, the thump.
+        if (event.what === 'hooked') sound.play('pikeHooked');
+        else if (event.what === 'dragged') sound.play('crocSplash');
         else if (event.what === 'hit') sound.play('crocHit');
         // A hit that does not count clonks off it, whether it was a landing (which bounces the hero) or a roll or pounce (which does nothing).
         else if (event.what === 'blocked' || event.what === 'glanced') sound.play('pikeShrug');
         else if (event.what === 'beaten') sound.play('bossBeaten');
         else if (event.what === 'phase' && event.phase === 'charge-tell') sound.play('crocTell');
         else if (event.what === 'phase' && event.phase === 'gape') {
-          sound.play('crocSplash', { volume: 0.7 });
+          sound.play('pikeSurface');
           sound.play('crocTell');
-        } else if (event.what === 'phase' && event.phase === 'snap') sound.play('crocBite');
+        } else if (event.what === 'phase' && event.phase === 'snap') sound.play('pikeSnap');
         // The chime of the opening: the first moment a hit would count.
         if (event.what === 'phase' && event.phase === (game.level.pike?.numbers.guarded ? 'rest' : 'gape')) sound.play('pikeOpen');
       }
-      else if (event.type === 'goal') sound.playTune('leafTune');
+      else if (event.type === 'rescue') {
+        if (event.what === 'rescued') sound.play('rescue');
+      }
+      // Reaching whoever is rescued and the leaf is one moment: their chime first, and the tune when it has rung.
+      else if (event.type === 'goal') sound.playTune('leafTune', events.some((each) => each.type === 'rescue' && each.what === 'rescued') ? RESCUE_RINGS : 0);
       else if (event.type === 'boss') {
         // A boss is loud enough to be heard across its arena: no fading with distance.
         // Its warnings, throws and hits are the scout's sounds played lower, so it sounds its size.

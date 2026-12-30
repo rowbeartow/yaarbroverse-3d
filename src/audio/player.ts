@@ -229,7 +229,7 @@ export class Player implements Speaker {
     this.music = startMusic(graph, buffer, name, now, 1.2);
   }
 
-  playTune(name: SoundName | null): void {
+  playTune(name: SoundName | null, after = 0): void {
     const { ctx, graph } = this;
     if (!ctx || !graph || !this.ready) return;
     const now = ctx.currentTime;
@@ -250,17 +250,18 @@ export class Player implements Speaker {
     if (!buffer) return;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
+    const from = now + after;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(gainOf(LIST[name].level), now + 0.05);
+    gain.gain.setValueAtTime(0, from);
+    gain.gain.linearRampToValueAtTime(gainOf(LIST[name].level), from + 0.05);
     // The tune plays at the music's volume but not through the part that makes way for it.
     const through = ctx.createGain();
     through.gain.value = graph.groups.music.gain.value;
     source.connect(gain).connect(through).connect(graph.master);
     // The grove music makes way, and drifts back in when the tune is over.
     graph.makeWay.gain.setTargetAtTime(0, now, 0.15);
-    graph.makeWay.gain.setTargetAtTime(1, now + buffer.duration, 1.2);
-    source.start();
+    graph.makeWay.gain.setTargetAtTime(1, from + buffer.duration, 1.2);
+    source.start(from);
     this.tune = source;
     this.played.push(name);
   }

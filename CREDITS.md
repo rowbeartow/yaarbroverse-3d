@@ -34,7 +34,6 @@ Each texture is a colour picture (`_diff_`) and a picture of fine bumps (`_nor_g
 | `mossy_rock` | The rock under each bank, bare stone banks, boulders | https://polyhaven.com/a/mossy_rock | CC0 |
 | `aerial_grass_rock` | The tops of the mossy banks | https://polyhaven.com/a/aerial_grass_rock | CC0 |
 | `moss_wood` | Moss growing over bark and rock | https://polyhaven.com/a/moss_wood | CC0 |
-| `coast_sand_rocks_02` | The forest floor in the gully and on the slopes | https://polyhaven.com/a/coast_sand_rocks_02 | CC0 |
 
 ## Sound and music
 
@@ -76,6 +75,13 @@ Recorded files, in `assets/audio/`. All are CC0, from OpenGameArt, downloaded on
 | `croc-bite.wav` | The crocodile's bite, as it lunges: the first 0.27 seconds of a crunchy bite made by voice (`crunchybite.ogg`). Added 2026-11-15. | "Crunchy bite" by fvcalderan: https://opengameart.org/content/crunchy-bite | CC0 |
 | `croc-splash.wav` | The crocodile's splash, as it comes down after a lunge and when it is beaten: the first second of a cannonball landing in the sea (`cannon_miss.ogg`), faded out over 0.25 seconds. Added 2026-11-15. | "Ocean splash" by Thimras: https://opengameart.org/content/ocean-splash | CC0 |
 | `croc-hit.wav` | The crocodile is struck: the first 0.42 seconds of a dull thump (`bfh1_hit_07.ogg`), saved at 22,050 hertz. Added 2026-11-15. | "75 CC0 breaking / falling / hit sfx" by rubberduck: https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | CC0 |
+| `pike-hooked.wav` | The monster pike is hooked: a wooden thump (`bfh1_wood_hit_02.ogg`), with a plucked string (`pluck_002.ogg`) at half its speed 50 ms after it. The owner's pick (A) on the sound board, 2026-12-30. | "75 CC0 breaking / falling / hit sfx" by rubberduck: https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx ; "Interface Sounds" by Kenney (www.kenney.nl): https://opengameart.org/content/interface-sounds | CC0 |
+| `line-snap.wav` | A fishing line snaps (`bfh1_wood_breaking_01.ogg`). The owner's pick (A), 2026-12-30. | "75 CC0 breaking / falling / hit sfx" by rubberduck: https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | CC0 |
+| `pike-surface.wav` | The monster pike comes up beside the log: the first 1.1 seconds of `splash_07.ogg`, with the rumble under 80 hertz taken out. The owner's pick (B), 2026-12-30. | "40 CC0 water / splash / slime SFX" by rubberduck: https://opengameart.org/content/40-cc0-water-splash-slime-sfx | CC0 |
+| `pike-snap.wav` | The monster pike's jaws: the crocodile's crunchy bite (`crunchybite.ogg`) at 0.72 of its speed, with a wet slap (`splash_10.ogg`) at half loudness. The owner's pick (A), 2026-12-30. | "Crunchy bite" by fvcalderan: https://opengameart.org/content/crunchy-bite ; "40 CC0 water / splash / slime SFX" by rubberduck: https://opengameart.org/content/40-cc0-water-splash-slime-sfx | CC0 |
+| `kick.wav` | Walblum's kick: the first 0.3 seconds of `qubodupPunch01`. The owner's pick (A), 2026-12-30. | "Punch" by qubodup: https://opengameart.org/content/punch | CC0 |
+| `claw-slash.wav` | Claw Slash: three swishes (`swish-10`, `swish-11` and `swish-12`) 70 ms apart, each a little higher. The owner's pick (A), 2026-12-30. | "Swishes Sound Pack" by artisticdude: https://opengameart.org/content/swishes-sound-pack | CC0 |
+| `rescue.wav` | Reaching Walblum on the dock (`Chime_Load`). The owner's pick (B), 2026-12-30. | "Chimey UI Sounds" by MouseBYTE: https://opengameart.org/content/chimey-ui-sounds | CC0 |
 
 The giant mosquito's three sounds and the low thump under a landing are made in code by this project (`src/audio/synth.ts`): there is no file, and nothing to credit. A jump and a landing have no files of their own: they play the moss and wood footsteps above.
 
@@ -129,8 +135,6 @@ The Poly Haven files were downloaded straight from Poly Haven on 2026-11-10: the
 | `aerial_grass_rock_nor_gl_1k.jpg` | `1aa3e23bff453f152e089b9f83aa36b4901651e019f7e2ca01d5331a9bbbda78` |
 | `bark_brown_02_diff_1k.jpg` | `920fa0bed0c9d78c1d530e99795113afd532d7db746de440f4a85d7c83ed0f1a` |
 | `bark_brown_02_nor_gl_1k.jpg` | `0d5e691e8ad8bcd093a3587887fda2a6b4a948b5708a4f256f7919584c6eb857` |
-| `coast_sand_rocks_02_diff_1k.jpg` | `78eae8ce6209f79417a15ba863fe828f983c22f7e63a9ee3ef504a0062a05ea9` |
-| `coast_sand_rocks_02_nor_gl_1k.jpg` | `52776374a8f64aaa8334a87ef8484048baa6f689428a9f8b812004871417ef3e` |
 | `moss_wood_diff_1k.jpg` | `758a9720d29ca030d505fac0f8fdd90db172882ff149d8ea730c11d57c98924c` |
 | `moss_wood_nor_gl_1k.jpg` | `008a7f7c7b76f9200bf623418b8d350cd81c42e107e9afed01d1102f176d8797` |
 | `mossy_rock_diff_1k.jpg` | `4dbf37f1b0465c9c8914213163923be159716f5b97fb6946437b6c5e143ef540` |
