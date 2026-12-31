@@ -2,17 +2,19 @@
 
 Last updated: 2026-12-31. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. The pike fight, the rescue, the lake's gameplay fixes (pull request 113) and Caputo's new movement (114) are live. So are Walblum's kick and Claw Slash (115). So are his seven sound picks (116). Everything under "The record" is as earlier sessions wrote it.
 
-## The practice slope (2026-12-31): on a branch, waiting for the owner to play it
+## The practice slope (2026-12-31): on a branch, its second version waiting for the owner to play it
 
-Step one of the ski level: one hill both heroes ride, to judge riding, steepness and the frame rate on. It is on no screen; `?level=practice-slope` opens it. **It does not merge before the owner has played it and said yes.** What he picked for the whole level, Beau Flex as its boss included, and why the slope is as it is: `docs/decisions.md`, 2026-12-31. Where it is:
+Step one of the ski level: one hill both heroes ride, to judge riding, steepness and the frame rate on. It is on no screen; `?level=practice-slope` opens it. **It does not merge before the owner has played it and said yes.** He rode the first version the same day; the second answers his notes on it. What he picked for the whole level, Beau Flex as its boss included, his notes, and why the slope is as it is: `docs/decisions.md`, 2026-12-31 (two entries). Where it is:
 
 - **The hill**: `src/game/hill.ts` (the ground, the two trails, the trees), with its shape in `src/levels/practice-slope/layout.ts`.
-- **The riding**: `src/game/ride.ts`. `RIDE` has the numbers for everyone, `RIDER` what differs between the heroes, `SLOPE` in the level's `difficulty.ts` Easy, Normal and Hard, and `HILLS` there the three steepness settings (`ON_TRIAL` picks one).
-- **What it looks like**: `src/view/story/slope.ts`, the camera `src/view/ski-camera.ts`, the heroes on their skis and board `src/view/ride-pose.ts`, tracks and powder `src/view/ride-snow.ts`.
-- **Its play page**: `node tools/preview/slope-play.mjs <folder or file.html>`, with the steepness, the camera's height, the hero and the difficulty to pick, and the frame rate.
-- **The tests**: `tests/ride.test.ts` rides every hill as both heroes with a bot (`tests/helpers/rider.ts`), `tests/ski-camera.test.ts` holds the camera to its numbers, and `tests/browser/slope.spec.ts` rides it in the browsers and checks that the snow is neither blown out nor dark, and `tests/browser/slope-page.spec.ts` opens its play page from a file and changes the hill, hero and difficulty on it.
-- **Not known yet**: whether it is fun, whether it seems steep, and whether the owner's Mac holds 60 on Hard in Safari.
-- **After his yes**: take out the steepness settings he did not pick, and the slope becomes the level's ground. No route rule, enemies, hearts to find, checkpoints beyond the flags, or music of its own yet.
+- **The riding**: `src/game/ride.ts`. `RIDE` has the numbers for everyone, `RIDER` what differs between the heroes, `SLOPE` in the level's `difficulty.ts` Easy, Normal and Hard, and `HILLS` there the three steepness settings (`ON_TRIAL` picks one, and how turning feels: `TURNS` in `ride.ts`).
+- **What there is to do on it**: `src/game/course.ts` (gates, logs, ice, marmots on sleds and their snowballs), ramps and rocks in `hill.ts`, laid out by `layCourse` in the level's `layout.ts` from the numbers in `difficulty.ts`; `meet` in `game.ts` says what a hit costs.
+- **Yaarbro's hands**: `tools/grip-hands.mjs` puts finger bones in his model as it is in the game, from `tools/yaarbro.hands.json`. Run it again after his model is compressed again. Only skiing closes his hands so far; fishing still holds things at the palms.
+- **What it looks like**: `src/view/story/slope.ts`, the camera `src/view/ski-camera.ts`, the heroes on their skis and board `src/view/ride-pose.ts`, tracks and powder `src/view/ride-snow.ts`, the gates, logs, rocks, ice and ramps `src/view/story/course.ts`, and the marmots on sleds `src/view/sledders.ts` (the scout's own model).
+- **Its play page**: `node tools/preview/slope-play.mjs <folder or file.html>`, with the difficulty (each opens on its own hill: steep, steeper, steepest), the steepness, turning, the camera's height and the hero to pick, and the frame rate with its lowest.
+- **The tests**: `tests/ride.test.ts` rides every hill as both heroes with a bot (`tests/helpers/rider.ts`), `tests/course.test.ts` checks everything on the way down and how often a careless rider is sent back on each difficulty, `tests/ski-camera.test.ts` holds the camera to its numbers, and `tests/browser/slope.spec.ts` rides it in the browsers and checks that the snow is neither blown out nor dark, and `tests/browser/slope-page.spec.ts` opens its play page from a file and changes the hill, hero and difficulty on it.
+- **Not known yet**: whether it is fun, whether it seems steep, and whether the owner's Mac holds 60 on Hard in Safari (the first version went down to 52; what was cut is in `docs/decisions.md`).
+- **After his yes**: take out the steepness settings he did not pick, and the slope becomes the level's ground. No route rule, avalanche, boss, hearts to find, checkpoints beyond the flags, or music of its own yet.
 
 ## Seven new sounds (2026-12-30): live
 

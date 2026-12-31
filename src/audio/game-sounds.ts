@@ -148,6 +148,18 @@ export class GameSounds {
         if (event.what === 'trick') sound.play('hiddenLeaf');
         else if (event.what === 'tree') sound.play('landWood', { voice });
       }
+      // On the way down: a gate rings and every third in a row rings out, a log knocks, and the marmots on sleds sound as the scouts do. A snowball lands softly.
+      else if (event.type === 'course') {
+        if (event.what === 'gate') sound.play(event.row % 3 === 0 ? 'hiddenLeaf' : 'huckleberry');
+        else if (event.what === 'log') sound.play('landWood');
+        else if (event.what === 'snowball') sound.play('landMoss', { volume: event.did === 'hit' ? 1 : 0.6 * byDistance(Math.hypot(event.x - game.x, event.z - game.z)) });
+        else if (event.what === 'sled') {
+          if (event.did === 'winds-up') sound.play('marmotTell');
+          else if (event.did === 'throws') sound.play('marmotThrow');
+          else if (event.did === 'beaten') sound.play('strike');
+          else if (event.did === 'bumped') sound.play('landWood');
+        }
+      }
       else if (event.type === 'fall') sound.play('fall');
       else if (event.type === 'splash') {
         sound.play('waterIn', { volume: splashVolume(event.speed) });

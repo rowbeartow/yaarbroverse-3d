@@ -44,7 +44,9 @@ import { asTexture, canvasOf } from '../pictures';
 import { AIR, SLOPE_AIR } from './air';
 import { Firs } from './firs';
 import type { StoryMaterials } from './materials';
+import { buildCourse } from './course';
 import { mountains } from './mountains';
+import { SKY_LIGHT, skyLit } from './snow-light';
 import { SLOPE_SKY, skyGlsl, storySky } from './sky';
 
 /** Winter sunlight. */
@@ -116,7 +118,7 @@ const drawn = (hill: Hill, x: number, z: number): number => {
   const past = Math.max(0, -z - hill.plan.long - 6);
   // And the ridge on the left rolls over, out of reach among its trees.
   const ridge = Math.max(0, -x - 62);
-  return hill.ground(x, z) + lumps - 0.09 * past * past - 0.022 * ridge * ridge;
+  return hill.snow(x, z) + lumps - 0.09 * past * past - 0.022 * ridge * ridge;
 };
 
 const snowLook = (simple: boolean, noiseMap: DataTexture): Lit => {
@@ -165,8 +167,7 @@ float snowNoise( vec2 p ) { return texture2D( uNoise, p / ${CELLS.toFixed(1)} ).
     if (simple) return;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_fragment_end>',
-      /* glsl */ `#include <lights_fragment_end>
-	reflectedLight.indirectDiffuse += diffuseColor.rgb * mix( vec3( 0.30, 0.36, 0.44 ), vec3( 0.22, 0.36, 0.62 ), dot( normal, viewMatrix[ 1 ].xyz ) * 0.5 + 0.5 );`,
+      `#include <lights_fragment_end>${SKY_LIGHT}`,
     ).replace(
       '#include <normal_fragment_maps>',
       /* glsl */ `#include <normal_fragment_maps>
@@ -273,13 +274,13 @@ const pole = (tall: number, thick: number, stick: number, cloth: number, flag: {
 const TRAIL_COLORS: Record<SideName, { stick: number; cloth: number }> = { green: { stick: 0x1f8a4c, cloth: 0x2fbf6a }, black: { stick: 0x15181f, cloth: 0xff7a1a } };
 
 /** A board with a picture drawn on it, on two legs, standing at the origin and facing up the hill (+z). */
-const board = (draw: (pen: CanvasRenderingContext2D, wide: number, high: number) => void, wide: number, high: number, foot: number): Group => {
+const board = (draw: (pen: CanvasRenderingContext2D, wide: number, high: number) => void, wide: number, high: number, foot: number, simple: boolean): Group => {
   const group = new Group();
   const { canvas, pen } = canvasOf(256, Math.round((256 * high) / wide));
   draw(pen, canvas.width, canvas.height);
-  const face = new Mesh(new PlaneGeometry(wide, high), new MeshLambertMaterial({ map: asTexture(canvas), side: DoubleSide }));
+  const face = new Mesh(new PlaneGeometry(wide, high), skyLit(new MeshLambertMaterial({ map: asTexture(canvas), side: DoubleSide }), simple));
   face.position.y = foot + high / 2;
-  const legs = new MeshLambertMaterial({ color: 0x5a4030 });
+  const legs = skyLit(new MeshLambertMaterial({ color: 0x5a4030 }), simple);
   for (const side of [-1, 1]) {
     const leg = new Mesh(new CylinderGeometry(0.07, 0.08, foot + high, 6), legs);
     leg.position.set(side * wide * 0.38, (foot + high) / 2 - 0.3, -0.08);
@@ -499,7 +500,8 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
   // The firs stand where the rules have them, so what is bumped into is what is seen.
   const firs = new Firs(random, FIR_SQUARES);
   const tints = [0xffffff, 0xeef6ff, 0xf4f1e6, 0xe2eef2];
-  for (const tree of plan.trees) firs.add(tree.x, drawn(hill, tree.x, tree.z) - 0.35, tree.z, tree.tall, tints[Math.floor(random() * tints.length)]);
+  const trees = plan.trees.filter((tree) => !tree.rock);
+  for (const tree of trees) firs.add(tree.x, drawn(hill, tree.x, tree.z) - 0.35, tree.z, tree.tall, tints[Math.floor(random() * tints.length)]);
   firs.build(renderer, materials, { ...SLOPE_SUNLIGHT, from: SLOPE_AIR.light }, materials.snowBoughs, 0.84);
   group.add(firs.group);
 
@@ -511,8 +513,8 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
     new CylinderGeometry(0.02, 0.025, 0.2, 5, 1, true).translate(0, 0.08, 0),
   ]);
   const place = new Object3D();
-  const casters = new InstancedMesh(darkness, new MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: DoubleSide }), plan.trees.length);
-  plan.trees.forEach((tree, i) => {
+  const casters = new InstancedMesh(darkness, new MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: DoubleSide }), trees.length);
+  trees.forEach((tree, i) => {
     place.position.set(tree.x, drawn(hill, tree.x, tree.z) - 0.35, tree.z);
     place.rotation.set(0, random() * Math.PI, 0);
     place.scale.set(tree.tall, tree.tall, tree.tall);
@@ -525,7 +527,7 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
 
   // Poles down both edges of both trails, a flag on each: green for the green trail, black and orange for the black one.
   place.scale.setScalar(1);
-  const cloth = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  const cloth = skyLit(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), simple);
   for (const side of plan.sides) {
     const { stick, cloth: flag } = TRAIL_COLORS[side.name];
     const spots: { x: number; z: number; turn: number }[] = [];
@@ -565,15 +567,18 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
 
   // The signs where the trails part, and the banner over the finish: high enough to ride under, camera and all.
   for (const [name, x] of [['green', -2.6], ['black', 2.6]] as const) {
-    const sign = board(trailSign(name), 2.3, 2.3, 1);
+    const sign = board(trailSign(name), 2.3, 2.3, 1, simple);
     const z = -(plan.parts + 27);
     sign.position.set(x, drawn(hill, x, z), z);
     group.add(sign);
   }
   const across = Math.max(...plan.sides.map((side) => side.half)) * 2 + 2.4;
-  const arch = board(finishBanner, across, across * 0.15, 7.2);
+  const arch = board(finishBanner, across, across * 0.15, 7.2, simple);
   arch.position.set(0, drawn(hill, 0, -plan.finish), -plan.finish);
   group.add(arch);
+
+  const things = level.course ? buildCourse(level.course, hill, (x, z) => drawn(hill, x, z), simple) : null;
+  if (things) group.add(things.group);
 
   const air = flakes(simple ? 40 : 260);
   group.add(air.mesh);
@@ -610,6 +615,7 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
     },
     dispose() {
       firs.dispose();
+      things?.dispose();
       look.dispose();
       noiseMap.dispose();
     },

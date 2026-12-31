@@ -170,8 +170,9 @@ export interface RideState {
   trick: { name: TrickName; sign: number; done: number; to: number } | null;
   /** Speed into the snow at the last landing, for the crouch that takes it up. */
   landed: number;
-  /** Metres off the groomed trail. */
+  /** Metres off the groomed trail, and how well the snow under the hero holds an edge: 1, or far less on ice (course.ts). */
   off: number;
+  holds: number;
   /** Tricks landed this run. */
   tricks: number;
   /** Which line of flags was passed last. */
@@ -223,6 +224,7 @@ export const newRide = (numbers: RideNumbers): RideState => ({
   trick: null,
   landed: 0,
   off: 0,
+  holds: 1,
   tricks: 0,
   flag: -1,
   fastest: 0,
@@ -373,7 +375,7 @@ export const stepRide = (ride: RideState, on: Riding, hill: Hill, input: RideInp
     const going = target * ride.angle > 0 && Math.abs(target) > Math.abs(ride.angle);
     const rate = own.turn * (ride.tucked ? TUCK.turn : 1) * (hand === 0 ? turns.back : going || ride.angle === 0 ? turns.turn : Math.max(turns.turn, turns.back));
     const wanted = Math.max(-rate, Math.min(rate, (target - ride.angle) * 5 * turns.turn));
-    ride.turning += (wanted - ride.turning) * (1 - Math.exp(-own.begins * turns.begins * dt));
+    ride.turning += (wanted - ride.turning) * (1 - Math.exp(-own.begins * turns.begins * (0.4 + 0.6 * ride.holds) * dt));
     ride.angle += ride.turning * dt;
     const facing = trailAngle - ride.angle * RAD;
     on.facing = facing;
@@ -393,7 +395,7 @@ export const stepRide = (ride: RideState, on: Riding, hill: Hill, input: RideInp
     along -= Math.sign(along) * Math.min(Math.abs(along), (RIDE.drag + Math.max(0, along - top * 0.4) * RIDE.deepDrag * deep) * dt);
     ride.braking += ((finished ? 0.8 : Math.max(0, lean)) - ride.braking) * (1 - Math.exp(-12 * dt));
     if (!down) {
-      if (ride.braking > 0.2) along -= Math.sign(along) * Math.min(Math.abs(along), RIDE.brake * ride.braking * dt);
+      if (ride.braking > 0.2) along -= Math.sign(along) * Math.min(Math.abs(along), RIDE.brake * ride.braking * (0.3 + 0.7 * ride.holds) * dt);
       else if (!finished) {
         const pushTo = top * (lean < -0.3 ? RIDE.pushUpTo : RIDE.pushTo);
         ride.pushing = along < pushTo * 1.02;
@@ -401,7 +403,7 @@ export const stepRide = (ride: RideState, on: Riding, hill: Hill, input: RideInp
       }
     } else along -= Math.sign(along) * Math.min(Math.abs(along), 9 * dt);
     // Sliding sideways bites into the snow, and most of it becomes going forward.
-    const kept = across * Math.exp(-own.grip * turns.grip * dt);
+    const kept = across * Math.exp(-own.grip * turns.grip * ride.holds * dt);
     along = Math.sign(along || 1) * Math.sqrt(along * along + RIDE.carve * (across * across - kept * kept));
     across = kept;
     if (out > 0 && along > 0) along = Math.max(along, Math.min(along + out, top * 1.3));

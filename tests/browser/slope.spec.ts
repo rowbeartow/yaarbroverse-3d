@@ -82,7 +82,7 @@ test.describe('the practice slope', () => {
   });
 
   test('with the full lighting: snow that is bright but not blown out, in light and in shade', async ({ page }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(420_000);
     await page.setViewportSize({ width: 480, height: 300 });
     const problems = await open(page, 'level=practice-slope&quality=high');
     await play(page, 'Yaarbro', 'normal');
@@ -106,6 +106,13 @@ test.describe('the practice slope', () => {
     expect(average, report).toBeGreaterThan(130);
     expect(average, report).toBeLessThan(242);
     expect(blown, report).toBeLessThan(0.25);
+    // On to a marmot on his sled, who throws: he and his snowballs draw with the full lighting too.
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>('body > *:not(#view):not(script)').forEach((each) => (each.style.visibility = '')));
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => (window as unknown as { __grove: { game: { startDown(s: number, x: number): void } } }).__grove.game.startDown(192, 17));
+    const out = (): Promise<string> => page.evaluate(() => (window as unknown as { __grove: { game: { course: { sledders: { phase: string }[] } } } }).__grove.game.course.sledders[0].phase);
+    await expect.poll(out, { timeout: 120_000 }).not.toBe('waiting');
+    await frames(page, 6);
     expect(problems).toEqual([]);
   });
 });

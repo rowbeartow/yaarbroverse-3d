@@ -1184,3 +1184,18 @@ The practice slope is step one: one hill with nothing on it but trees, huckleber
 - **Nothing was added to the download**: snow, skis, board, flags and the sound of sliding are all made in code, and the music is the grove's until the level has its own.
 
 Supersedes: the roadmap's order of 2026-12-04, for skiing and the grove's new shape.
+
+## 2026-12-31: The practice slope, second version: turning, poles, a real pounce, and something to do on the way down
+
+The owner's words, after riding the first version: "Feels pretty close. Turning could use a little work, and definitely needs poles. Caputo - X and Space seem to be the same." Then: "Turning was either huge turns or too small to make the adjustments. Both felt WAY too easy with boring obstacles and action. Went from 52-60." He named no hill as the best, so all three stay. Claude's calls on each:
+
+- **Turning**: a tap moves a hero over about half a metre, and a hold builds into a wide carve, with nothing missing in between. Half the trouble was the slide: a hero went on sideways for most of a second after the key was let go, and most of a turn happened then. It is less than half that now. A second, wider feel is on the play page to compare.
+- **Poles for Yaarbro, and fingers to hold them**: nine bones added to each hand of the model he already has, so nothing about how he looks or moves elsewhere has changed. He plants the inside pole in each turn and pushes off with both when he is slow.
+- **Caputo's pounce is a lunge and no longer a second jump**: 0.7 m high where his jump is 2.4 m, at up to nine metres a second faster, paws out. Pressed in the air it is a dive back to the snow.
+- **Something to do every second or two**, on a hill nearly twice as long: gates to ride between, each a push, rocks and logs to dodge or jump, ice that will not hold an edge, ramps, and marmots on sleds who come out in front and throw snowballs back (his pick of who gets in the way). Tuck or pounce into one that is out of breath and he is off his sled. The avalanche is not in: the marmots try out the dodging first.
+- **How hard**: Easy costs no hearts, whatever a rider does. On Normal a careless test rider is sent back to the flags about three or four times. On Hard about ten times, and often is not down in two and a half minutes, where a skilled one is sent back about once. `tests/course.test.ts` holds it to that.
+- **Rings on the snow show where snowballs land on Easy only**, as with every enemy's aim (his rule for Normal and Hard).
+- **Fair**: a marmot never throws at a hero who is in the air, down or hardly moving, nor on the heels of another's snowball.
+- **The frame rate**: the snow and the valley behind it worked out their patterns afresh for every dot of the picture, the valley even where the hill hid it. The patterns come from one small picture now, what is hidden is not drawn, the snow is lit in a simpler way, and only the nearest firs are drawn in full. Only the owner's Mac can say what it holds.
+
+Supersedes: the first version's riding without poles, its hill "with nothing on it but trees, huckleberries and two trails", and its pounce.

@@ -44,7 +44,7 @@ import { Players, endBests, ghostOn, isBiggestYet, type CatchOutcome, type EndBe
 import { DiveHint, diveHintText } from './ui/dive-hint';
 import { fishingButton, fishingHint, fishingNews } from './ui/fishing-words';
 import { pikeNews, rescueNews } from './ui/pike-words';
-import { rideHint, rideMove, rideNews } from './ui/ride-words';
+import { courseNews, rideHint, rideMove, rideNews } from './ui/ride-words';
 import { lineTaken, onSpot } from './game/fishing';
 import { Picker } from './ui/picker';
 import { Screens, isTouchDevice, loadChoice, needsTurning, type Choice } from './ui/screens';
@@ -477,6 +477,10 @@ const boot = (): void => {
       } else if (event.type === 'ride') {
         const words = rideNews(event, game.difficulty);
         if (words) news(words, 1.8);
+      } else if (event.type === 'course') {
+        const words = courseNews(event, game.hero, game.difficulty, !seen.has('sled'));
+        if (event.what === 'sled') seen.add('sled');
+        if (words) news(words.text, words.seconds);
       } else if (event.type === 'fall') screens.say(level.hill ? 'Over the side! Back to the flags…' : 'Back to safety…', 2);
       else if (event.type === 'piece' && event.kind === 'lower' && event.what === 'move' && !seen.has('lowered') && level.stepHints && reachedTop(event.id)) {
         seen.add('lowered');

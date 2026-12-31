@@ -82,7 +82,7 @@ const BOSSES = ['bouncing-grove', 'sandbox', 'cocolalla'] as const;
 /** Sounds only Cocolalla Lake plays. */
 const LAKE = ['cocolalla'] as const;
 /** The marmot scout's sounds, for the levels that have one. */
-const SCOUTS = ['bouncing-grove', 'sandbox', 'cocolalla'] as const;
+const SCOUTS = ['bouncing-grove', 'sandbox', 'cocolalla', 'practice-slope'] as const;
 /** The creak of wood that is about to move: the grove's tipping logs, and the lake's sinking logs and posts. */
 const WOOD = ['bouncing-grove', 'sandbox', 'cocolalla'] as const;
 /** Sounds of riding a hill of snow, for the levels that have one. */

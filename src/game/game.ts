@@ -17,6 +17,7 @@ import { PIKE, dragPike, hookPike, lineNumbers, newPike, pikeFighting, pikeUp, r
 import { slideRound, wallsAt } from './reef';
 import { RESCUE, completeRescue, logAt, newRescue, rescueReady, stepRescue, type Rescue, type RescuePhase } from './rescue';
 import { HANG, ROPE, grab, handOf, handSpeed, letGo, newRope, ropeInReach, stepHeld, stepLoose, type RopeState } from './rope';
+import { newCourse, onIce, resetCourse, stepCourse, type CourseEvent, type CourseState } from './course';
 import { lost, newRide, offTree, stepRide, tumble, type RideEvent, type RideState } from './ride';
 import { SWIM, climbOut, inWater, inWeeds, keepInWater, waterAt, type Water } from './swim';
 
@@ -103,6 +104,8 @@ export type GameEvent =
   | { type: 'pickup'; id: string; kind: PickupKind; found: number }
   /** Riding a hill (see ride.ts): a trick landed, a trick that did not come round, or a tree. Jumps and landings are reported as on foot. */
   | ({ type: 'ride' } & Extract<RideEvent, { what: 'trick' | 'crash' | 'tree' }>)
+  /** On the way down a hill (see course.ts): a gate, a log, a marmot on a sled or a snowball. */
+  | ({ type: 'course' } & CourseEvent)
   /** Something happened at the fishing spot (see fishing.ts). */
   | ({ type: 'fishing' } & FishingEvent)
   | { type: 'goal' };
@@ -138,6 +141,9 @@ export interface Summary {
 const EPSILON = 1e-4;
 /** How far down a hero walking on a tilted surface keeps to it in one step. */
 const STICK_DOWN = 0.3;
+
+/** How much of its hold on the snow an edge keeps on ice. */
+const ICE_HOLDS = 0.1;
 
 export class Game {
   readonly level: Level;
@@ -185,6 +191,8 @@ export class Game {
   readonly ability: AbilityState | null;
   /** How the hero is riding (see ride.ts), on a level with a hill to ride, or null. */
   readonly ride: RideState | null;
+  /** What there is on the way down the hill and how it stands (see course.ts), on a level with a course, or null. */
+  readonly course: CourseState | null;
   /** Hearts left, and hearts lost over the whole run. */
   hearts: number;
   heartsLost = 0;
@@ -271,6 +279,7 @@ export class Game {
     this.rescue = level.rescue ? newRescue(level.rescue) : null;
     this.ability = options.ability ? newAbility() : null;
     this.ride = level.hill && level.ride ? newRide(level.ride) : null;
+    this.course = level.course ? newCourse(level.course) : null;
     const under = surfaceBelow(level, this.x, this.z, this.y, MOVE.footRadius);
     this.groundId = under ? under.id : null;
     this.safeSpot = { ...level.spawn, id: under?.safe ? under.id : null };
@@ -314,6 +323,7 @@ export class Game {
     Object.assign(this, { x, y: hill.ground(x, z), z });
     this.ride.flag = hill.plan.flags.filter((flag) => flag < -z).length - 1;
     this.safeSpot = { x, y: this.y, z, id: null };
+    if (this.course && this.level.course) resetCourse(this.course, this.level.course, -z);
   }
 
   /** The pool the hero is swimming in, if any. */
@@ -451,6 +461,7 @@ export class Game {
     if (this.ride) {
       Object.assign(this.ride, newRide(this.ride.numbers), { flag: this.ride.flag, tricks: this.ride.tricks, fastest: this.ride.fastest });
       this.groundId = null;
+      if (this.course && this.level.course) resetCourse(this.course, this.level.course, -this.z);
     }
     for (const rope of this.ropes) Object.assign(rope, newRope(rope.rope));
     // Tipping logs and crumbling moss are as they were at the start.
@@ -1163,6 +1174,8 @@ export class Game {
     const { hill } = this.level;
     if (!ride || !hill) return;
     const input = { steer: moveX, lean: moveZ, jumpPressed, move: moveHeld, movePressed: moveHeld && !this.moveWasHeld };
+    const before = -this.z;
+    ride.holds = this.level.course && this.grounded && onIce(this.level.course, this.x, this.z) ? ICE_HOLDS : 1;
     // A hit takes a rider's buttons for as long as the tumble lasts, not their speed: only a fall or fainting stops them.
     for (const event of stepRide(ride, this, hill, input, this.returning > 0, this.complete || this.fainting > 0, dt)) {
       if (event.what === 'jump') this.events.push({ type: 'jump' });
@@ -1180,6 +1193,7 @@ export class Game {
         }
       }
     }
+    if (this.course && this.level.course) this.meet(this.course, before, frozen, dt);
     this.rolling = false;
     // Riding past a line of flags makes it the place a fall goes back to.
     const { flags } = hill.plan;
@@ -1200,6 +1214,30 @@ export class Game {
     offTree(ride, this, event.tree);
     if (ride.numbers.tree === 'bump' || !this.crashed(x, z)) return;
     tumble(ride, this);
+  }
+
+  /** One step of what there is on the way down (see course.ts), and what running into it costs. */
+  private meet(course: CourseState, before: number, frozen: boolean, dt: number): void {
+    const { ride } = this;
+    const { hill } = this.level;
+    if (!ride || !hill || !this.level.course) return;
+    const rams = ride.tucked || ride.springing;
+    for (const event of stepCourse(course, this.level.course, ride, this, hill, before, rams, frozen || this.complete || this.fainting > 0, dt)) {
+      this.events.push({ type: 'course', ...event });
+      const runsInto = event.what === 'log' || (event.what === 'sled' && event.did === 'bumped');
+      if (!runsInto && !(event.what === 'snowball' && event.did === 'hit')) continue;
+      const { tree } = ride.numbers;
+      // A log or a marmot costs what a tree does, and throws the hero over the top of it. A snowball only slows, short of Hard.
+      const keeps = runsInto ? { bump: 0.6, tumble: 0.4, stop: 0.25 }[tree] : { bump: 0.8, tumble: 0.65, stop: 0.4 }[tree];
+      this.vx *= keeps;
+      this.vz *= keeps;
+      if (event.what === 'log') {
+        this.vy = Math.max(this.vy, 3.2);
+        this.grounded = false;
+      }
+      if (tree === 'bump' || !this.crashed(this.x, this.z)) continue;
+      if (runsInto || tree === 'stop') tumble(ride, this);
+    }
   }
 
   /** Costs a rider a heart without throwing them: the ride says what a crash does to their speed. False while nothing can hurt them. */

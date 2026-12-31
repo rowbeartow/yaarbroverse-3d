@@ -103,6 +103,8 @@ export const modelFilesOf = (level: Level): string[] => {
   // The fish of a level with a fishing spot.
   if (level.fishing) for (const file of [...fishModelFiles(), SHOAL_MODEL]) files.add(file);
   if (level.boss) files.add(ENEMY_MODELS[level.boss.look.model].file);
+  // The marmots on their sleds.
+  if (level.course?.sleds.length) files.add(ENEMY_MODELS.marmot.file);
   // Whoever the level's rescue is of: Walblum.
   if (level.rescue) files.add(WALBLUM_MODEL);
   return [...files];

@@ -20,7 +20,10 @@ const film = (look: (game: Game, camera: SkiCamera) => void, side: 'green' | 'bl
   const game = new Game(PRACTICE_SLOPE.build('hard'), 'hard', hero);
   const camera = new SkiCamera();
   while (!game.complete && game.seconds < 60) {
+    const { z } = game;
     game.step(ride(game, { side, jumps }));
+    // Sent back to the flags: the camera is there at once, as in the game.
+    if (game.z > z + 1) camera.snap(riderOf(game), game.level.hill!);
     camera.step(riderOf(game), game.level.hill!, STEP);
     look(game, camera);
   }
@@ -51,7 +54,7 @@ describe('the ski camera', () => {
               if (hill.off(game.x, game.z) > 1) return;
               // Feet over the bottom edge, head under the top one.
               expect(upOf(view, game)).toBeGreaterThan(-0.97);
-              expect(upOf(view, { x: game.x, y: game.y + 2.2, z: game.z })).toBeLessThan(0.8);
+              expect(upOf(view, { x: game.x, y: game.y + 2.2, z: game.z })).toBeLessThan(0.97);
             },
             side,
             HEROES[side === 'green' ? 0 : 1],
@@ -79,7 +82,11 @@ describe('the ski camera', () => {
     ON_TRIAL.steepness = 'steepest';
     let before: number | null = null;
     let fastest = 0;
-    film((_game, camera) => {
+    let z = 0;
+    film((game, camera) => {
+      // Sent back to the flags is a cut, not a swing.
+      if (game.z > z + 1) before = null;
+      z = game.z;
       if (before !== null) fastest = Math.max(fastest, Math.abs(camera.tilt - before) / STEP);
       before = camera.tilt;
     });

@@ -12,16 +12,18 @@ import { ON_TRIAL, type Steepness } from '../../src/levels/practice-slope/diffic
 import { SKI_CAMERA_AT } from '../../src/view/ski-camera';
 import { ride } from '../../tests/helpers/rider';
 
-const KEPT = 'slope-play-preview-choice';
+const KEPT = 'slope-play-preview-choice-2';
 const ROWS = {
+  difficulty: [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']],
   hill: [['steep', 'Steep'], ['steeper', 'Steeper'], ['steepest', 'Steepest']],
-  turns: [['quick', 'Turning: quick'], ['carving', 'Turning: wide'], ['first', 'Turning: as before']],
+  turns: [['quick', 'Turning: quick'], ['carving', 'Turning: wide']],
   camera: [['low', 'Lower camera'], ['high', 'Higher camera']],
   hero: [['Yaarbro', 'Yaarbro'], ['Caputo', 'Caputo']],
-  difficulty: [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']],
   mode: [['play', 'Play it yourself'], ['watch', 'Watch']],
 } as const;
 type Key = keyof typeof ROWS;
+/** The hill each difficulty opens on. Any hill can still be picked after it. */
+const OPENS_ON: Record<string, string> = { easy: 'steep', normal: 'steeper', hard: 'steepest' };
 const choice: Record<Key, string> = { hill: 'steeper', turns: 'quick', camera: 'low', hero: 'Yaarbro', difficulty: 'normal', mode: 'play' };
 try {
   const kept = JSON.parse(window.localStorage.getItem(KEPT) ?? '{}') as Partial<Record<Key, string>>;
@@ -83,7 +85,8 @@ const pilot = (game: Game): Input | null => {
       finished = performance.now();
       const metres = game.ride?.fastest ?? 0;
       const tricks = game.ride?.tricks ?? 0;
-      last.textContent = `Last run: ${game.seconds.toFixed(1)} seconds, ${Math.round(metres * 2.237)} miles an hour at the fastest, ${tricks} trick${tricks === 1 ? '' : 's'}.`;
+      const through = game.course?.through ?? 0;
+      last.textContent = `Last run: ${game.seconds.toFixed(1)} seconds, ${Math.round(metres * 2.237)} miles an hour at the fastest, ${through} gate${through === 1 ? '' : 's'} threaded, ${tricks} trick${tricks === 1 ? '' : 's'}, ${game.heartsLost} heart${game.heartsLost === 1 ? '' : 's'} lost.`;
     }
     // From the top again a moment after the finish, before the game's own end card.
     if (finished && performance.now() - finished > 1500) asked = null;
@@ -107,18 +110,24 @@ panel.innerHTML = `<style>
 #preview-panel .rate { font-weight: 700; }
 #preview-panel.shut .more { display: none; }
 </style>`;
+const rows: Partial<Record<Key, HTMLButtonElement[]>> = {};
+/** Shows every choice as it stands. */
+const press = (): void => {
+  for (const key of Object.keys(ROWS) as Key[]) for (const each of rows[key] ?? []) each.setAttribute('aria-pressed', String(each.dataset.pick === choice[key]));
+};
 for (const key of Object.keys(ROWS) as Key[]) {
   const row = document.createElement('div');
-  row.className = `row ${key === 'hill' ? 'big' : key === 'turns' ? '' : 'more'}`;
-  const buttons = ROWS[key].map(([id, label]) => {
+  row.className = `row ${key === 'hill' || key === 'difficulty' ? 'big' : 'more'}`;
+  rows[key] = ROWS[key].map(([id, label]) => {
     const button = document.createElement('button');
     button.textContent = label;
     button.dataset.pick = id;
     button.addEventListener('click', () => {
       choice[key] = id;
+      if (key === 'difficulty') choice.hill = OPENS_ON[id];
       keep();
       settle();
-      for (const each of buttons) each.setAttribute('aria-pressed', String(each === button));
+      press();
       // The keys go to the game, not to the button just pressed.
       button.blur();
       recount();
@@ -140,7 +149,7 @@ top.addEventListener('click', () => {
 });
 const keys = document.createElement('div');
 keys.className = 'note more';
-keys.textContent = 'Left and right steer, Down slows, Up pushes along. Space jumps. X tucks (Yaarbro) or pounces low and fast (Caputo; in the air, he dives). In the air, hold a direction: up or down flips, left or right spins. Green poles are the easier way, black and orange the steeper one.';
+keys.textContent = 'Left and right steer, Down slows, Up pushes along. A tap is a small turn, a hold a big one. Space jumps logs and rocks. X tucks (Yaarbro) or pounces low and fast (Caputo; in the air, he dives), and either knocks a marmot off his sled. On Easy, red rings show where his snowballs land. Ride between the red or blue flags for a push. In the air, hold a direction: up or down flips, left or right spins. Green poles are the easier way, black and orange the steeper one.';
 const last = document.createElement('div');
 last.className = 'note more';
 last.textContent = 'Last run: none yet.';

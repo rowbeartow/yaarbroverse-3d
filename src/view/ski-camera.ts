@@ -34,9 +34,11 @@ export const SKI_CAMERA = {
   aside: 6.5,
   rise: 13,
   riseInAir: 5,
-  /** How much of the way the hero points shows in the way the camera faces, and how much of a jump lifts it. */
+  /** How much of the way the hero points shows in the way the camera faces, and how much of a jump lifts it: more of what is over `tall` metres, so a hero thrown high stays in the picture. */
   turn: 0.4,
   jump: 0.4,
+  tall: 2.5,
+  lifts: 0.85,
   /** Degrees from the bottom of the picture to the top, at rest and at full speed. */
   sees: 60,
   seesFast: 68,
@@ -114,7 +116,8 @@ export class SkiCamera {
     at.x = ease(at.x, rider.x, SKI_CAMERA.aside, dt);
     at.z = ease(at.z, rider.z, SKI_CAMERA.follow, dt);
     const snow = hill.ground(rider.x, rider.z);
-    at.y = ease(at.y, snow + (rider.y - snow) * SKI_CAMERA.jump, rider.grounded ? SKI_CAMERA.rise : SKI_CAMERA.riseInAir, dt);
+    const up = rider.y - snow;
+    at.y = ease(at.y, snow + up * SKI_CAMERA.jump + Math.max(0, up - SKI_CAMERA.tall) * (SKI_CAMERA.lifts - SKI_CAMERA.jump), rider.grounded ? SKI_CAMERA.rise : SKI_CAMERA.riseInAir, dt);
     this.fast = ease(this.fast, rider.springing ? 1.5 : Math.min(1, Math.max(0, speed / rider.top - 0.4) / 0.9), rider.springing ? 9 : 2, dt);
     const { back, over } = SKI_CAMERA[SKI_CAMERA_AT.height];
     this.back = ease(this.back, back, 3, dt);

@@ -9,6 +9,7 @@ import type { JumpAssist } from './assist';
 import type { BossSpot } from './boss';
 import type { Pickup } from './collect';
 import type { EnemySpot, EnemyTuning } from './enemy';
+import type { Course } from './course';
 import type { Hill } from './hill';
 import type { Motion, Piece } from './moving';
 import type { PikeSpot } from './pike';
@@ -148,6 +149,8 @@ export interface Level {
   /** A hill to ride down in place of footing (see hill.ts), and how this difficulty rides (see ride.ts). A level with one needs no solids. */
   hill?: Hill;
   ride?: RideNumbers;
+  /** What there is to do on the way down it: gates, logs, ice, marmots on sleds (see course.ts). */
+  course?: Course;
   /** Ids of the solids in the order a run crosses them, start to goal. A pool's id stands for swimming across it, and a rope's for swinging on it. */
   route: string[];
   /** The level's sections in order, each with the ids of its solids in route order. */

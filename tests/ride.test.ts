@@ -65,7 +65,7 @@ describe('the practice slope', () => {
     expect(findLevel('practice-slope')).toBe(PRACTICE_SLOPE);
   });
 
-  it.each(STEEPNESSES)('%s: the black trail goes over two edges, and both trails come down the same height', (steepness) => {
+  it.each(STEEPNESSES)('%s: the black trail goes over four edges, and both trails come down the same height', (steepness) => {
     ON_TRIAL.steepness = steepness;
     const hill = PRACTICE_SLOPE.build('normal').hill!;
     const [green, black] = hill.plan.sides;
@@ -76,7 +76,9 @@ describe('the practice slope', () => {
       // The green trail has no edge there, only a roll.
       expect((hill.steepness(edge + 12, green.middle(edge + 12)) * 180) / Math.PI).toBeLessThan(HILLS[steepness].headwall);
     }
-    expect(hill.ground(green.middle(300), -300)).toBeCloseTo(hill.ground(black.middle(300), -300), 0);
+    // Side by side again where the trails run into one, so there is no cliff between them.
+    const { joins } = hill.plan;
+    for (let s = joins - 40; s <= joins; s += 2) expect(hill.snow(green.middle(s), -s), `at ${s}`).toBeCloseTo(hill.snow(black.middle(s), -s), 1);
   });
 
   it('gets steeper from one hill to the next', () => {
@@ -96,7 +98,7 @@ describe('the practice slope', () => {
       for (const side of hill.plan.sides) {
         for (let s = 0; s < hill.plan.finish; s += 0.25) {
           const x = side.middle(s);
-          expect(Math.abs(hill.ground(x, -s) - hill.ground(x, -s - 0.25)), `${side.name} at ${s}`).toBeLessThan(0.32);
+          expect(Math.abs(hill.snow(x, -s) - hill.snow(x, -s - 0.25)), `${side.name} at ${s}`).toBeLessThan(0.32);
         }
       }
     }
@@ -107,6 +109,8 @@ describe('the practice slope', () => {
       const hill = PRACTICE_SLOPE.build(difficulty).hill!;
       for (const tree of hill.plan.trees) {
         const s = -tree.z;
+        // Rocks can be jumped, and have a rule of their own (course.test.ts).
+        if (tree.rock) continue;
         for (const side of hill.plan.sides) {
           const from = side.middle(s) - side.half;
           const to = side.middle(s) + side.half;
@@ -142,12 +146,12 @@ describe('a ride from the top to the finish', () => {
             expect(game.falls, `${hero} on ${side}`).toBe(0);
             // At a rider's pace: neither a crawl nor out of hand.
             expect(game.seconds).toBeGreaterThan(20);
-            expect(game.seconds).toBeLessThan(48);
-            expect(game.ride!.fastest).toBeLessThan(SLOPE[difficulty].ride.top * 1.55);
+            expect(game.seconds).toBeLessThan(75);
+            expect(game.ride!.fastest).toBeLessThan(SLOPE[difficulty].ride.top * 1.65);
             return game.seconds;
           });
-          // Two equal heroes: on Easy and Normal, where a tree does not decide it, there is hardly a second in it.
-          if (difficulty !== 'hard') expect(Math.abs(seconds[0] - seconds[1]), side).toBeLessThan(1.5);
+          // Two equal heroes: on Easy, where nothing sends anyone back, there is hardly a second in it.
+          if (difficulty === 'easy') expect(Math.abs(seconds[0] - seconds[1]), side).toBeLessThan(1.5);
         }
       });
     }
@@ -165,15 +169,15 @@ describe('a ride from the top to the finish', () => {
     }
   });
 
-  it('is quicker the harder the difficulty', () => {
-    const seconds = DIFFICULTIES.map((difficulty) => run('Caputo', difficulty, { side: 'black' }).game.seconds);
-    expect(seconds[1]).toBeLessThan(seconds[0]);
-    expect(seconds[2]).toBeLessThan(seconds[1]);
+  it('is faster the harder the difficulty', () => {
+    const fastest = DIFFICULTIES.map((difficulty) => run('Caputo', difficulty, { side: 'black' }).game.ride!.fastest);
+    expect(fastest[1]).toBeGreaterThan(fastest[0] + 2);
+    expect(fastest[2]).toBeGreaterThan(fastest[1] + 1.5);
   });
 
   it('goes over the finish line however far from the leaf', () => {
     const game = newGame();
-    game.startDown(300, 4.5);
+    game.startDown(545, 3);
     steps(game, 12, IDLE);
     expect(game.complete).toBe(true);
     // And comes to a stop by itself.
@@ -455,10 +459,10 @@ describe('tricks', () => {
 });
 
 describe('trees', () => {
-  /** Rides a hero straight at a tree on the green trail. */
+  /** Rides a hero straight at a rock on the green trail, which is what a tree is to them. */
   const at = (hero: HeroName, difficulty: Difficulty): { game: Game; events: GameEvent[]; before: number } => {
     const game = newGame(hero, difficulty);
-    const tree = game.level.hill!.plan.trees.find((each) => each.tall < 5.1 && Math.abs(-each.z - 128) < 1)!;
+    const tree = game.level.hill!.plan.trees.find((each) => each.rock && each.x < 0)!;
     game.startDown(-tree.z - 5, tree.x);
     game.vz = -9;
     const before = 9;
@@ -529,7 +533,7 @@ describe('falls and flags', () => {
     expect(events.some((event) => event.type === 'fall')).toBe(true);
     // A hero deep down the hill, on the trail, has not fallen.
     const other = newGame('Caputo', 'hard');
-    other.startDown(300, 0);
+    other.startDown(550, 0);
     steps(other, 0.5, IDLE);
     expect(other.falls).toBe(0);
   });

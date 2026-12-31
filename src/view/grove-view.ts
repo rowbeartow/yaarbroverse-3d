@@ -70,6 +70,7 @@ import { buildLake } from './lake';
 import { Materials, WIND } from './materials';
 import { seeded } from './noise';
 import { MIST_COLOR } from './pictures';
+import { SleddersView } from './sledders';
 import { SwimBeacon } from './swim-beacon';
 import { PictureTurn, SWIM_CAMERA, easeOut, mixFacing, pullIn } from './swim-camera';
 import { guideArrow, swimTarget, type SwimTarget } from './swim-guide';
@@ -393,6 +394,8 @@ export class GroveView {
       this.scene.remove(enemy.root, ...enemy.extras);
       enemy.dispose();
     }
+    this.sledders?.dispose();
+    this.sledders = null;
     if (this.boss) {
       this.scene.remove(this.boss.root, ...this.boss.extras);
       this.boss.dispose();
@@ -416,6 +419,12 @@ export class GroveView {
       this.scene.add(enemy.root, ...enemy.extras);
       return enemy;
     });
+    if (level.course?.sleds.length) {
+      const loaded = this.assets.models.get(ENEMY_MODELS.marmot.file);
+      if (!loaded) throw new Error('The marmot was not loaded for his sled');
+      this.sledders = new SleddersView(level.course.sleds.length, loaded, this.tier.simple);
+      this.scene.add(this.sledders.group);
+    }
     this.level = level;
     this.heroName = heroName;
     this.scenery = scenery;
@@ -634,6 +643,8 @@ export class GroveView {
   private readonly tilted = { nose: 0, side: 0 };
   /** Whether a rider was in a pounce when the last frame was drawn, for the snow it throws up as it ends. */
   private pounced = false;
+  /** The marmots on sleds and their snowballs, on a level with any. */
+  private sledders: SleddersView | null = null;
 
   /** What the browser checks can ask about a ride: where the camera is and looks, how far the picture is tipped, how high up it the hero is (0 at the bottom, 1 at the top), and how much powder is in the air. */
   rideInfo(): { from: number[]; look: number[]; tilt: number; heroUp: number; powder: number; valley: boolean } | null {
@@ -702,7 +713,7 @@ export class GroveView {
       else if (event.type === 'goal') this.sinceGoal = 0;
       // The new button. A strike that is shrugged off is reported with it, in the same step.
       if (event.type === 'ability') this.abilityEvents.push({ event, counted: !events.some((each) => (each.type === 'boss' || each.type === 'pike') && each.what === 'blocked') });
-      if (event.type === 'ride' || (this.rideSnow && (event.type === 'land' || event.type === 'jump' || event.type === 'pounce'))) this.rideEvents.push(event);
+      if (event.type === 'ride' || event.type === 'course' || (this.rideSnow && (event.type === 'land' || event.type === 'jump' || event.type === 'pounce'))) this.rideEvents.push(event);
       if (event.type === 'splash' || event.type === 'dive' || event.type === 'surface' || event.type === 'climb') this.swimEvents.push(event);
     }
   }
@@ -848,6 +859,7 @@ export class GroveView {
       this.shadow.scale.set(hero.shadow.across * shrink, hero.shadow.along * shrink, 1);
     }
 
+    if (this.sledders && game.course && level.course && level.hill) this.sledders.update(game.course, level.hill, level.course.marmots, dt);
     if (this.rideSnow && game.ride && level.hill) {
       const { rideSnow } = this;
       // On a hill the soft spot lies along the snow.
@@ -865,6 +877,8 @@ export class GroveView {
         else if (event.type === 'jump') rideSnow.burst(x, z, drift, 8, 0.8);
         // A pounce throws the snow out behind him.
         else if (event.type === 'pounce') rideSnow.burst(x, z, { x: -Math.sin(facing) * 5, z: -Math.cos(facing) * 5 }, 40, 1.4);
+        else if (event.type === 'course' && event.what === 'snowball') rideSnow.burst(event.x, event.z, { x: 0, z: 0 }, 16, 1.1);
+        else if (event.type === 'course' && (event.what === 'log' || (event.what === 'sled' && (event.did === 'beaten' || event.did === 'bumped')))) rideSnow.burst(x, z, drift, 34, 1.6);
         else if (event.type === 'ride' && event.what !== 'trick') rideSnow.burst(x, z, drift, 40, 1.7);
       }
       this.pounced = game.ride.springing;
