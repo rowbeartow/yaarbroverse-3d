@@ -1,6 +1,18 @@
 # Session handoff
 
-Last updated: 2026-12-30. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. The pike fight, the rescue, the lake's gameplay fixes (pull request 113) and Caputo's new movement (114) are live. So are Walblum's kick and Claw Slash (115). So are his seven sound picks (116). Everything under "The record" is as earlier sessions wrote it.
+Last updated: 2026-12-31. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. The pike fight, the rescue, the lake's gameplay fixes (pull request 113) and Caputo's new movement (114) are live. So are Walblum's kick and Claw Slash (115). So are his seven sound picks (116). Everything under "The record" is as earlier sessions wrote it.
+
+## The practice slope (2026-12-31): on a branch, waiting for the owner to play it
+
+Step one of the ski level: one hill both heroes ride, to judge riding, steepness and the frame rate on. It is on no screen; `?level=practice-slope` opens it. **It does not merge before the owner has played it and said yes.** What he picked for the whole level, Beau Flex as its boss included, and why the slope is as it is: `docs/decisions.md`, 2026-12-31. Where it is:
+
+- **The hill**: `src/game/hill.ts` (the ground, the two trails, the trees), with its shape in `src/levels/practice-slope/layout.ts`.
+- **The riding**: `src/game/ride.ts`. `RIDE` has the numbers for everyone, `RIDER` what differs between the heroes, `SLOPE` in the level's `difficulty.ts` Easy, Normal and Hard, and `HILLS` there the three steepness settings (`ON_TRIAL` picks one).
+- **What it looks like**: `src/view/story/slope.ts`, the camera `src/view/ski-camera.ts`, the heroes on their skis and board `src/view/ride-pose.ts`, tracks and powder `src/view/ride-snow.ts`.
+- **Its play page**: `node tools/preview/slope-play.mjs <folder or file.html>`, with the steepness, the camera's height, the hero and the difficulty to pick, and the frame rate.
+- **The tests**: `tests/ride.test.ts` rides every hill as both heroes with a bot (`tests/helpers/rider.ts`), `tests/ski-camera.test.ts` holds the camera to its numbers, and `tests/browser/slope.spec.ts` rides it in the browsers and checks that the snow is neither blown out nor dark.
+- **Not known yet**: whether it is fun, whether it seems steep, and whether the owner's Mac holds 60 on Hard in Safari.
+- **After his yes**: take out the steepness settings he did not pick, and the slope becomes the level's ground. No route rule, enemies, hearts to find, checkpoints beyond the flags, or music of its own yet.
 
 ## Seven new sounds (2026-12-30): live
 
@@ -196,9 +208,9 @@ Built in Blender by script on 2026-11-25:
 ### The roadmap, in the owner's order
 
 1. **Milestone eleven, part two: under way.** The monster pike fight, the rescue, Walblum's kick, Claw Slash and the seven sounds are in (see the top of this page).
-2. **The Bouncing Grove reshaped by the route rule.** Today 92% of it runs away from the camera with no camera turns; it is on the route test's waiting list until then. Plan it the way the lake was planned: a map from above with the camera's facing in each part, for the owner's OK before anything is built.
+2. **Skiing in the Selkirks**, with Yaarbro on skis, Caputo on a snowboard and Beau Flex as the boss: next, ahead of the grove (the owner's picks, 2026-12-30). Step one, the practice slope, is built and waits for him (see the top of this page).
 3. **Simple gripping hands for Yaarbro** (the owner's word, 2026-11-20), before skiing and climbing: one bone that curls his fingers and one for his thumb, on each hand.
-4. Skiing in the Selkirks, with Caputo on a snowboard.
+4. **The Bouncing Grove reshaped by the route rule.** Today 92% of it runs away from the camera with no camera turns; it is on the route test's waiting list until then. Plan it the way the lake was planned: a map from above with the camera's facing in each part, for the owner's OK before anything is built.
 5. Mountain climbing on rock, ice and trees.
 
 ---

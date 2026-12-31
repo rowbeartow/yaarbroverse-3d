@@ -85,6 +85,8 @@ const LAKE = ['cocolalla'] as const;
 const SCOUTS = ['bouncing-grove', 'sandbox', 'cocolalla'] as const;
 /** The creak of wood that is about to move: the grove's tipping logs, and the lake's sinking logs and posts. */
 const WOOD = ['bouncing-grove', 'sandbox', 'cocolalla'] as const;
+/** Sounds of riding a hill of snow, for the levels that have one. */
+const SNOW = ['practice-slope'] as const;
 /** Sounds of rope swings, for the levels that hang any. */
 const ROPES = ['cocolalla'] as const;
 /** Sounds of deep water, for the levels that have any. */
@@ -283,6 +285,12 @@ export const SOUNDS = {
     what: 'A slow wooden creak when a hero lands on a tipping log (its tell), and again as it starts to tip. The owner picked choice A. Also the tell of a log or post that sinks, on the lake.',
     source: { files: ['creak.wav'] },
   },
+  snowSlide: {
+    home: SNOW,
+    group: 'Hero', label: 'Riding over snow', mix: 'action', level: -4, loop: true,
+    what: 'A soft hiss of snow under skis or a board, louder the faster the ride and in a turn, and gone in the air. Made in code.',
+    source: { synth: 'snowSlide' },
+  },
   mossRustle: {
     home: GROVE,
     group: 'World', label: 'Moss about to crumble', mix: 'cue', level: -3, vary: 0.06,
@@ -403,7 +411,8 @@ export const SOUNDS = {
     source: { files: ['boss-music.mp3'] },
   },
   groveMusic: {
-    home: GROVE,
+    // The practice slope borrows it until the ski level has music of its own.
+    home: [...GROVE, ...SNOW],
     group: 'Music', label: 'Grove music', mix: 'music', level: 0, loop: true,
     what: 'A calm forest track, 1 minute 22 seconds, that goes round without a gap. It sits well under the effects.',
     source: { files: ['grove-music.mp3'] },

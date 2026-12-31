@@ -13,7 +13,7 @@ import { noise, rough, seeded } from './noise';
 export const MIST_COLOR = 0x7fb3a6;
 const MIST_CSS = '#7fb3a6';
 
-const canvasOf = (width: number, height = width): { canvas: HTMLCanvasElement; pen: CanvasRenderingContext2D } => {
+export const canvasOf = (width: number, height = width): { canvas: HTMLCanvasElement; pen: CanvasRenderingContext2D } => {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -25,7 +25,7 @@ const canvasOf = (width: number, height = width): { canvas: HTMLCanvasElement; p
   return { canvas, pen };
 };
 
-const asTexture = (canvas: HTMLCanvasElement, repeat = false): CanvasTexture => {
+export const asTexture = (canvas: HTMLCanvasElement, repeat = false): CanvasTexture => {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.minFilter = LinearMipmapLinearFilter;

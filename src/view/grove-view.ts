@@ -33,6 +33,7 @@ import type { Game, GameEvent } from '../game/game';
 import { MOVE, type HeroName } from '../game/hero';
 import { angleBetween } from '../game/cat';
 import { touchesPillar } from '../game/reef';
+import { RIDER } from '../game/ride';
 import { SWIM } from '../game/swim';
 import { surfaceBelow, topAt, type Level } from '../game/level';
 import { loadAssets, type Assets } from './assets';
@@ -58,6 +59,9 @@ import { PickupsView } from './pickups';
 import { WeedBeds } from './weed-beds';
 import { CAT_POSE, drawnFacing, pounceShare, readableSlope, rockAt, rockTilt, tiltOn } from './cat-pose';
 import { Puffs } from './puffs';
+import { SkiCamera } from './ski-camera';
+import { RideSnow } from './ride-snow';
+import type { RideLook } from './ride-pose';
 import { ROUTE_CAMERA, cameraFor, followsRoute, forwardOf, placesCamera } from './route-camera';
 import { ENEMY_MODELS, EnemyView, modelFileFor, modelFilesOf } from './enemies';
 import { enemiesInSight } from './sight';
@@ -74,8 +78,9 @@ import { UNDERWATER_FOG, WaterView, insideSolid, sightBlocked, underwaterCeiling
 import { MIST_FAR, MIST_NEAR, inDetail, inView } from './route';
 import { TIERS, TierChooser, frameRateGoal, isTierName, startingTier, type Tier, type TierName } from './quality';
 import { MIST_BOTTOM, MIST_TOP, animateMushroom, blobShadow, buildSolids, lakeKind, placeMoving, type LevelSolids } from './scenery';
-import { GROVE_AIR, LAKE_AIR, installAir, setAir, setUnder, type AirLook } from './story/air';
+import { GROVE_AIR, LAKE_AIR, SLOPE_AIR, installAir, setAir, setUnder, type AirLook } from './story/air';
 import { STORY_SUNLIGHT, buildStoryForest } from './story/forest';
+import { SLOPE_SUNLIGHT, buildStorySlope } from './story/slope';
 import { LAKE_SUNLIGHT, buildStoryLake, type StoryLake } from './story/lake';
 import { lakeSolid, ropeSnag, sinkingPiece } from './story/lake-solids';
 import { MIRROR } from './story/lake-water';
@@ -146,7 +151,7 @@ export interface ViewStats {
  * entry (`scenery` in its `level.ts`). A new kind of surroundings is a builder
  * added here and a name added to `SceneryName` in `src/levels/entry.ts`.
  */
-const SURROUNDINGS: Record<SceneryName, typeof buildForest> = {
+const SURROUNDINGS: Record<Exclude<SceneryName, 'slope'>, typeof buildForest> = {
   forest: buildForest,
   lake: buildLake,
 };
@@ -155,6 +160,7 @@ const SURROUNDINGS: Record<SceneryName, typeof buildForest> = {
 const STORY: Record<SceneryName, { air: AirLook; sunlight: { color: number; strength: number }; sky: SkyName }> = {
   forest: { air: GROVE_AIR, sunlight: STORY_SUNLIGHT, sky: 'grove' },
   lake: { air: LAKE_AIR, sunlight: LAKE_SUNLIGHT, sky: 'lake' },
+  slope: { air: SLOPE_AIR, sunlight: SLOPE_SUNLIGHT, sky: 'slope' },
 };
 
 interface LevelView extends LevelSolids {
@@ -255,6 +261,8 @@ export class GroveView {
   private size = { width: 1, height: 1 };
   /** Water events waiting for the next frame, which knows where the hero is. */
   private swimEvents: GameEvent[] = [];
+  /** And what a ride reported, for the powder it throws up. */
+  private rideEvents: GameEvent[] = [];
   /** Climbing out of the water, until the hero stands on what it climbed onto. */
   private climbingOut = false;
   /** Hangs the hero from a rope (see ropes.ts). */
@@ -371,6 +379,8 @@ export class GroveView {
 
   /** Builds the scene for a level and hero, replacing whatever was shown before. */
   show(level: Level, heroName: HeroName, scenery: SceneryName = 'forest'): void {
+    // A rider's camera widens with speed: another level gets the usual one back.
+    if (this.level?.hill && !level.hill) this.resize(this.size.width, this.size.height);
     if (this.levelView) {
       this.scene.remove(this.levelView.root);
       this.dispose(this.levelView.root);
@@ -417,7 +427,7 @@ export class GroveView {
     let forest: Forest;
     let release: LevelView['release'] = null;
     let lake: StoryLake | null = null;
-    if (this.storybook(scenery)) {
+    if (this.storybook(scenery) || scenery === 'slope') {
       const materials = this.story();
       const onLake = scenery === 'lake';
       const plants = new Plants(onLake ? 36 : null);
@@ -430,7 +440,11 @@ export class GroveView {
           ? { solid: (s, random) => lakeSolid(s, materials, level, plants, random), sink: (s, random) => sinkingPiece(s, materials, random, level) }
           : { solid: (s) => lakeKind(s, this.materials, level) },
       );
-      const surroundings = onLake ? (lake = buildStoryLake(level, materials, plants, this.renderer)) : buildStoryForest(level, materials, plants, this.renderer);
+      const surroundings = onLake
+        ? (lake = buildStoryLake(level, materials, plants, this.renderer))
+        : scenery === 'slope'
+          ? buildStorySlope(level, materials, this.renderer)
+          : buildStoryForest(level, materials, plants, this.renderer);
       if (lake) for (const piece of solids.pieces) piece.shape.traverse((part) => part.layers.enable(MIRROR));
       forest = surroundings;
       release = () => surroundings.dispose();
@@ -522,7 +536,12 @@ export class GroveView {
     this.scene.add(root, this.hero.root);
     for (const character of [this.hero.root, ...this.enemies.map((enemy) => enemy.root), ...(this.boss ? [this.boss.root] : [])]) rimLit(character);
     if (lake) this.hero.root.traverse((part) => part.layers.enable(MIRROR));
-    this.lowestGround = Math.min(...level.solids.map((s) => s.top));
+    this.lowestGround = Math.min(...level.solids.map((s) => s.top), level.hill ? -Infinity : Infinity);
+    this.clearRideSnow();
+    if (level.hill) {
+      this.rideSnow = new RideSnow(heroName, (x, z) => level.hill!.ground(x, z));
+      this.scene.add(this.rideSnow.group);
+    }
     this.follow = { ...level.spawn };
     this.sinceGoal = -1;
     this.blink = 0;
@@ -550,6 +569,71 @@ export class GroveView {
     this.ghost = buildHero(heroName, this.assets, this.tier.simple, true);
     this.ghost.root.visible = false;
     this.scene.add(this.ghost.root);
+  }
+
+  /** The camera behind a rider, and the tracks and powder of the ride, on a level with a hill. */
+  private readonly ski = new SkiCamera();
+  private rideSnow: RideSnow | null = null;
+  /** How far the last trick has still to settle once the hero is down, degrees. */
+  private settling = { flip: 0, spin: 0 };
+  private clearRideSnow(): void {
+    if (!this.rideSnow) return;
+    this.scene.remove(this.rideSnow.group);
+    this.rideSnow.dispose();
+    this.rideSnow = null;
+  }
+
+  /** What a rider is doing this frame, for drawing them. */
+  private rideLook(game: Game, facing: number, dt: number): RideLook | undefined {
+    const { ride } = game;
+    const hill = this.level?.hill;
+    if (!ride || !hill) return undefined;
+    // The snow's tilt along the way they head and across it; in the air, the way they fly.
+    const slope = hill.slope(game.x, game.z);
+    const ahead = { x: Math.sin(facing), z: Math.cos(facing) };
+    const along = -(slope.x * ahead.x + slope.z * ahead.z);
+    const across = slope.x * ahead.z - slope.z * ahead.x;
+    const nose = game.grounded ? Math.atan(along) : Math.max(-0.2, Math.min(0.75, Math.atan(along) * 0.6 - game.vy * 0.018));
+    this.tilted.nose = ease(this.tilted.nose, nose, game.grounded ? 16 : 6, dt);
+    this.tilted.side = ease(this.tilted.side, game.grounded ? Math.max(-0.5, Math.min(0.5, Math.atan(across))) : 0, 12, dt);
+    const { trick } = ride;
+    const { settling } = this;
+    if (trick) {
+      const round = trick.sign * trick.done;
+      settling.flip = trick.name === 'Spin' ? 0 : round;
+      settling.spin = trick.name === 'Spin' ? round : 0;
+    } else {
+      // Down (or once round): the nearest whole turn is the same as none, and what is left comes round quickly.
+      for (const key of ['flip', 'spin'] as const) {
+        const left = settling[key] - Math.round(settling[key] / 360) * 360;
+        settling[key] = Math.abs(left) < 0.5 ? 0 : left * Math.exp(-14 * dt);
+      }
+    }
+    const lies = ride.tumble / RIDER[game.hero].tumble;
+    const done = 1 - lies;
+    // A tumble: over twice, slower and slower, and up again at the end of it.
+    const rolled = ride.tumble > 0 ? 720 * (1 - (1 - Math.min(1, done / 0.8)) ** 2) : 0;
+    return {
+      lean: game.grounded ? Math.max(-1, Math.min(1, ride.angle / 42 + ride.turning / 420)) * Math.min(1, Math.hypot(game.vx, game.vz) / 5) : ride.angle / 90,
+      brake: game.grounded ? Math.min(1, ride.braking) : 0,
+      tuck: ride.tucked ? 1 : 0,
+      air: game.grounded ? 0 : Math.min(1, ride.air / 0.12),
+      landed: ride.landed,
+      nose: this.tilted.nose * (ride.tumble > 0 ? 0.6 : 1),
+      side: -this.tilted.side,
+      flip: settling.flip + rolled,
+      spin: settling.spin,
+      down: ride.tumble > 0 ? Math.min(1, lies * 3) : 0,
+    };
+  }
+  private readonly tilted = { nose: 0, side: 0 };
+
+  /** What the browser checks can ask about a ride: where the camera is and looks, how far the picture is tipped, how high up it the hero is (0 at the bottom, 1 at the top), and how much powder is in the air. */
+  rideInfo(): { from: number[]; look: number[]; tilt: number; heroUp: number; powder: number; valley: boolean } | null {
+    if (!this.level?.hill || !this.hero) return null;
+    const look = this.camera.getWorldDirection(new Vector3());
+    const on = this.hero.root.position.clone().add(new Vector3(0, 1, 0)).project(this.camera);
+    return { from: this.camera.position.toArray(), look: look.toArray(), tilt: this.ski.tilt, heroUp: on.y * 0.5 + 0.5, powder: this.rideSnow?.count ?? 0, valley: Boolean(this.levelView?.forest.place) };
   }
 
   /** What the browser checks can ask about how a four-legged hero is drawn: how he is tilted, how far through a pounce, the log rocking under him, and the dust in the air. */
@@ -611,6 +695,7 @@ export class GroveView {
       else if (event.type === 'goal') this.sinceGoal = 0;
       // The new button. A strike that is shrugged off is reported with it, in the same step.
       if (event.type === 'ability') this.abilityEvents.push({ event, counted: !events.some((each) => (each.type === 'boss' || each.type === 'pike') && each.what === 'blocked') });
+      if (event.type === 'ride' || (this.rideSnow && (event.type === 'land' || event.type === 'jump' || event.type === 'pounce'))) this.rideEvents.push(event);
       if (event.type === 'splash' || event.type === 'dive' || event.type === 'surface' || event.type === 'climb') this.swimEvents.push(event);
     }
   }
@@ -666,7 +751,9 @@ export class GroveView {
     // A hero on four legs curves through his turns and stands along a log that tips.
     const footing = hero.fourLegged && game.grounded ? level.solids.find((s) => s.id === game.groundId) : undefined;
     const tips = footing?.motion?.kind === 'tip';
-    const pace = Math.min(Math.hypot(game.vx, game.vz) / MOVE.walkSpeed, 1);
+    const riding = this.rideLook(game, facing, dt);
+    if (riding) hero.root.rotation.y = facing;
+    const pace = riding ? 0 : Math.min(Math.hypot(game.vx, game.vz) / MOVE.walkSpeed, 1);
     const { rocking } = this;
     if (tips && footing.id !== rocking.id) this.rocking = { id: footing.id, strength: 0, seconds: 0 };
     const { still, up, down, log, cat } = CAT_POSE.rock;
@@ -684,10 +771,11 @@ export class GroveView {
     hero.animate(
       {
         pace,
-        grounded: game.grounded,
-        rise: game.vy,
+        grounded: game.grounded || Boolean(riding),
+        rise: riding ? 0 : game.vy,
         rolling: game.rolling,
-        pounce: this.drawnPose.pounce,
+        pounce: riding ? null : this.drawnPose.pounce,
+        ...(riding && { ride: riding }),
         water: game.swimming ? (game.under ? 'under' : 'surface') : null,
         climbing: game.climbing > 0 ? 1 - game.climbing / SWIM.climbTime : null,
         rope: game.swinging ? 'hang' : ropeNear ? 'reach' : null,
@@ -753,6 +841,30 @@ export class GroveView {
       this.shadow.scale.set(hero.shadow.across * shrink, hero.shadow.along * shrink, 1);
     }
 
+    if (this.rideSnow && game.ride && level.hill) {
+      const { rideSnow } = this;
+      // On a hill the soft spot lies along the snow.
+      const snowY = level.hill.ground(x, z);
+      const slope = level.hill.slope(x, z);
+      const shrink = 1 / (1 + Math.max(0, y - snowY) * 0.12);
+      this.shadow.visible = true;
+      this.shadow.position.set(x, snowY + 0.06, z);
+      this.shadow.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(-slope.x, 1, -slope.z).normalize());
+      this.shadow.scale.set(shrink, shrink, 1);
+      const right = { x: -Math.cos(facing), z: Math.sin(facing) };
+      for (const event of this.rideEvents) {
+        const drift = { x: game.vx * 0.4, z: game.vz * 0.4 };
+        if (event.type === 'land') rideSnow.burst(x, z, drift, event.heavy ? 34 : 14, event.heavy ? 1.5 : 1);
+        else if (event.type === 'jump' || event.type === 'pounce') rideSnow.burst(x, z, drift, 8, 0.8);
+        else if (event.type === 'ride' && event.what !== 'trick') rideSnow.burst(x, z, drift, 40, 1.7);
+      }
+      rideSnow.update(
+        { x, z, facing, vx: game.vx, vz: game.vz, grounded: game.grounded, slide: game.vx * right.x + game.vz * right.z, brake: game.ride.braking, off: game.ride.off, down: game.ride.tumble > 0 },
+        dt,
+      );
+    }
+    this.rideEvents = [];
+
     // Water: splashes, rings behind a swimmer, bubbles from one underwater, drips from one climbing out.
     if (levelView.water) {
       const water = levelView.water;
@@ -786,7 +898,10 @@ export class GroveView {
       if (hero.fourLegged && piece.solid.id === this.rocking.id) piece.holder.rotation.z += rocked * log;
     }
     // A pounce kicks up dust where it pushes off and more where it comes down, and the picture drops with the landing.
-    if (this.heavy) {
+    if (this.heavy && level.hill) {
+      // A rider's landing is taken up by his knees and thrown up as powder; the picture keeps still.
+      this.heavy = null;
+    } else if (this.heavy) {
       const ahead = { x: Math.sin(game.facing), z: Math.cos(game.facing) };
       if (this.heavy === 'down') {
         this.puffs.burst(x + ahead.x * 0.6, y, z + ahead.z * 0.6, { x: game.vx * 0.35, z: game.vz * 0.35 }, 14, 1.25);
@@ -859,8 +974,11 @@ export class GroveView {
     this.follow.x = ease(this.follow.x, aim.x, 7, dt);
     this.follow.z = ease(this.follow.z, aim.z, 7, dt);
     this.follow.y = ease(this.follow.y, followY, game.grounded || game.swimming ? 5 : 2.6, dt);
-    this.aimCamera();
-    this.aimUnderwater(game);
+    if (level.hill && game.ride) this.aimSki(game, { x, y, z }, dt);
+    else {
+      this.aimCamera();
+      this.aimUnderwater(game);
+    }
     if (this.eye) {
       this.camera.position.set(...this.eye.from);
       this.camera.lookAt(...this.eye.at);
@@ -876,6 +994,7 @@ export class GroveView {
       for (const part of piece.fine) part.visible = close;
     }
     levelView.forest.sky.position.copy(this.camera.position);
+    levelView.forest.place?.(this.camera.position);
     if (levelView.lake) {
       // The water mirrors a picture half as fine as the screen's.
       const ratio = this.renderer.getPixelRatio() * 0.5;
@@ -887,8 +1006,24 @@ export class GroveView {
     else this.renderer.render(this.scene, this.camera);
   }
 
+  /** The camera behind a rider (ski-camera.ts). */
+  private aimSki(game: Game, at: { x: number; y: number; z: number }, dt: number): void {
+    const hill = this.level?.hill;
+    if (!hill || !game.ride) return;
+    const rider = { ...at, vx: game.vx, vz: game.vz, grounded: game.grounded, top: game.ride.numbers.top };
+    this.ski.step(rider, hill, dt);
+    const { from, look, sees } = this.ski.view(hill);
+    this.camera.position.set(from.x, from.y - this.thump, from.z);
+    this.camera.lookAt(from.x + look.x, from.y - this.thump + look.y, from.z + look.z);
+    if (Math.abs(this.camera.fov - sees) > 0.05) {
+      this.camera.fov = sees;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
   /** Puts the camera straight on the hero, with no easing (after a restart). */
   snapCamera(game: Game): void {
+    if (game.ride && game.level.hill) this.ski.snap({ x: game.x, y: game.y, z: game.z, vx: 0, vz: 0, grounded: true, top: game.ride.numbers.top }, game.level.hill);
     this.follow = { x: game.x, y: game.y, z: game.z };
     this.turns = followsRoute(game.level);
     this.lastStood = game.groundId;
@@ -1068,6 +1203,9 @@ export class GroveView {
   private aimSun(): void {
     const ahead = forwardOf(this.turn.yaw);
     const middle = new Vector3(this.follow.x * this.lean().sun + ahead.x * 14, this.follow.y, this.follow.z + ahead.z * 14);
+    // Down a hill the middle of the picture is lower than the hero.
+    const hill = this.level?.hill;
+    if (hill) middle.y = hill.ground(middle.x, middle.z);
     if (this.tier.shadowSize > 0) {
       const right = new Vector3(0, 1, 0).cross(this.sunFrom).normalize();
       const up = this.sunFrom.clone().cross(right);
@@ -1083,7 +1221,7 @@ export class GroveView {
 
   /** Whether these surroundings are drawn in the storybook look. */
   private storybook(scenery: SceneryName = this.scenery): boolean {
-    return scenery in STORY && !this.firstLook;
+    return scenery in STORY && (!this.firstLook || scenery === 'slope');
   }
 
   /** For a preview page: the same place in the first look (true) or the storybook look, changed on the spot. */

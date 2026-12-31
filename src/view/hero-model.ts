@@ -36,6 +36,7 @@ import { airPhase, approach, groundMix, landingWeight, movingShare, nextGait, st
 import { CAT_POSE, CURVE_BONES, bendOf, gaitFor, slamWeight } from './cat-pose';
 import { CAST, GAME_UNIT, type Grips, type JawGrip } from './held-tackle';
 import type { HeroInfo, HeroTackle, HeroView, Pose } from './heroes';
+import { RideRig } from './ride-pose';
 
 /** How fast a roll clip turns at full rolling speed, against how it was made. */
 const ROLL_RATE = 1.6;
@@ -402,6 +403,9 @@ export class ModelHero implements HeroView {
   /** The bones that curve, with the way his clips left each one: put back before the clips play on. */
   private readonly curve: { bone: Object3D; share: number; from: Quaternion }[] = [];
 
+  /** What bends him onto his skis or his snowboard, made the first time he rides (see ride-pose.ts). Null for a model it does not fit. */
+  private rig: RideRig | null | undefined;
+
   /** Materials made for this hero alone (see `simple` and `ghost`), freed with it. */
   private readonly ownMaterials: Material[] = [];
 
@@ -412,7 +416,7 @@ export class ModelHero implements HeroView {
   constructor(
     private readonly spec: HeroModelSpec,
     source: GLTF,
-    simple = false,
+    private readonly simple = false,
     /** A ghost is the same model, see-through: it casts no shadow and hides nothing behind it. */
     ghost = false,
   ) {
@@ -786,11 +790,27 @@ export class ModelHero implements HeroView {
     const lift = this.wet * ((1 - this.deep) * (swimSpec.tread + (swimSpec.swim - swimSpec.tread) * movingShare(pose.pace)) + this.deep * swimSpec.under);
     this.body.position.y = climbing ? 0 : lift;
     for (const { bone, from } of this.curve) bone.quaternion.copy(from);
+    this.rig?.restore();
     this.mixer.update(dt);
     this.curveThrough();
+    if (pose.ride) {
+      if (this.rig === undefined) this.rig = this.riding();
+      this.rig?.apply(pose.ride, dt);
+    }
 
     this.squashed *= Math.exp(-dt * 10);
     this.body.scale.set(1 + this.squashed * 0.5, 1 - this.squashed, 1 + this.squashed * 0.5);
+  }
+
+  /** The rig he rides with, made while he stands at rest on level ground. */
+  private riding(): RideRig | null {
+    const name = (Object.keys(HERO_MODELS) as HeroName[]).find((each) => HERO_MODELS[each] === this.spec);
+    const model = this.body.children[0];
+    if (!name || !model) return null;
+    this.body.rotation.set(0, this.spec.turn, 0);
+    this.body.position.set(0, 0, 0);
+    this.body.scale.setScalar(1);
+    return RideRig.of(name, this.body, model, this.simple);
   }
 
   /**
@@ -1048,5 +1068,6 @@ export class ModelHero implements HeroView {
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.mixer.getRoot());
     for (const material of this.ownMaterials) material.dispose();
+    this.rig?.dispose();
   }
 }

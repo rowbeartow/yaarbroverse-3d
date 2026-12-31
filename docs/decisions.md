@@ -1158,3 +1158,29 @@ The owner's words: "Sound picks: Pike hooked A, Line snaps A, Pike surfacing B, 
 - **Room for them**: one ground texture is gone from the download. Only the look before the storybook look used it, which no player sees; the preview pages that still show that look have the storybook's ground in its place.
 
 Supersedes: the borrowed sounds of 2026-11-26 and 2026-12-27 for these seven moments.
+
+## 2026-12-31: The ski level's picks, and a practice slope to judge riding on
+
+The owner's words, of 2026-12-30 and 2026-12-31: "Plan the ski level". Then, on a board of choices: "The mountain C, Speed A, Caputo's board A, In the air A, The big danger A, Who gets in your way A, The ending C, One for the grown-up A. Our own idea: I don't love the ending options. I think he should battle Beau Flex who has a snowball cannon/gun. Morlock would be my second choice, which could also be cool if we want to save Beau for later levels. Also, the options are all for Caputo. I would want Yaarbro to be playable as well." Then, on a board about that fight: "Where you fight A, How you get him A, His biggest trick A, When he loses A. Our own idea: It needs to seem steep. In the preview, it looks flat." Then "Yes, install and start", to a practice slope being built.
+
+What he picked:
+
+- **The mountain**: green and black trails that fork and come back together, so each player takes the one that suits them.
+- **Speed**: the hill does the pulling. A rider steers and slows.
+- **Caputo rides a snowboard with all four paws on it.** Yaarbro skis. Both can play the whole level.
+- **In the air**: tricks. **The big danger**: an avalanche. **In the way**: marmots on sleds.
+- **The ending is a fight with Beau Flex**: chased down the last slope on his sled, hit when his snowball cannon runs empty, a giant snowball for his biggest trick, and he rolls away inside it, so that he can come back. Morlock is kept for a later level.
+- **The ski level comes before the grove is reshaped.**
+- **It has to seem steep.** That comes first.
+
+The practice slope is step one: one hill with nothing on it but trees, huckleberries and two trails, for the owner to judge whether riding is fun, whether it seems steep and whether it holds 60 frames a second. It is on no screen of the game, and it does not merge before he has played it and said yes. The rest here is Claude's calls:
+
+- **What makes it seem steep**: it is steep (30 to 42 degrees on its steepest part, with three settings to pick from), the way down goes over edges that hide what is past them, the camera sits low and tips down with the hill, and there is a lake in a valley far below that comes up as the hero goes down.
+- **The two heroes are equals**: the same top speed, jump and hearts. Yaarbro turns wide and steady, is sooner on his way after a crash, and tucks for speed. Caputo turns sharp and quick, and pounces.
+- **Tricks**: a direction held in the air. Easy always lands them, Normal finishes one that is nearly round, and on Hard it has to be lined up.
+- **Trees**: a bump on Easy, a tumble and a heart on Normal and Hard. A tree that has been hit lets the hero by, so nobody is stuck behind one.
+- **The edge of the trail** is a bank on Easy, deep snow on Normal and a drop on Hard.
+- **Yaarbro skis without poles for now**: gripping hands come before poles (his word of 2026-11-20).
+- **Nothing was added to the download**: snow, skis, board, flags and the sound of sliding are all made in code, and the music is the grove's until the level has its own.
+
+Supersedes: the roadmap's order of 2026-12-04, for skiing and the grove's new shape.

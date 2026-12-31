@@ -101,7 +101,8 @@ export const onFoothill = (turn: number, in_: number): { x: number; y: number; z
   return { x: Math.sin(turn) * radius, y: heightOf(range, turn, in_), z: -Math.cos(turn) * radius };
 };
 
-export const mountains = (simple: boolean): Group => {
+/** `sky` is the sky they stand against: their haze is its colour at the horizon. */
+export const mountains = (simple: boolean, sky = LAKE_SKY): Group => {
   const group = new Group();
   group.name = 'lake-mountains';
   const look = new ShaderMaterial({
@@ -122,7 +123,7 @@ void main() {
 	gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
 }`,
     fragmentShader: /* glsl */ `
-${skyGlsl(LAKE_SKY)}
+${skyGlsl(sky)}
 ${WET_GLSL}
 varying vec3 vOwn;
 varying vec3 vFace;

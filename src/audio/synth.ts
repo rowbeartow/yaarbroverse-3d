@@ -1,5 +1,6 @@
 // The sounds that are made in code, with Web Audio, instead of being recorded.
-// Only the giant mosquito's three are, and the low thump under a landing: no
+// Only the giant mosquito's three are, the low thump under a landing, and the
+// hiss of snow under skis (a trial, until a recording is picked): no
 // recording of a mosquito that could be used was found, and a whine is the
 // one sound a made tone does well. The
 // owner found the other made sounds read as beeps beside the recordings, so
@@ -165,6 +166,15 @@ export const RECIPES = {
       lfo.start(0);
       flutter.connect(out);
       tone(ctx, flutter, { wave: 'sawtooth', from: 236, for: 2.1, level: 0.4, struck: false, soften: 950, wobble: { rate: 3, depth: 6 } });
+    },
+  },
+  /** Snow going by under skis or a board: soft hiss with a low rush under it. The same all through, so its join cannot be heard. */
+  snowSlide: {
+    length: 1,
+    loop: true,
+    draw: (ctx, out) => {
+      breath(ctx, out, { kind: 'band', from: 1500, for: 2.1, level: 0.5, struck: false, q: 0.6 });
+      breath(ctx, out, { kind: 'low', from: 320, for: 2.1, level: 0.35, struck: false });
     },
   },
   /** The mosquito's warning: the whine climbs and quickens before it dives. */

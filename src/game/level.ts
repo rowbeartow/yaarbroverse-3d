@@ -9,10 +9,12 @@ import type { JumpAssist } from './assist';
 import type { BossSpot } from './boss';
 import type { Pickup } from './collect';
 import type { EnemySpot, EnemyTuning } from './enemy';
+import type { Hill } from './hill';
 import type { Motion, Piece } from './moving';
 import type { PikeSpot } from './pike';
 import type { Pillar } from './reef';
 import type { RescueSpot } from './rescue';
+import type { RideNumbers } from './ride';
 import type { Rope } from './rope';
 import type { Water } from './swim';
 
@@ -143,6 +145,9 @@ export interface Level {
   pike?: PikeSpot;
   /** Someone to rescue at the very end, if the level has anyone (see rescue.ts): stranded until the pike is beaten, then waiting at the goal. The goal cannot be taken until they wait there. */
   rescue?: RescueSpot;
+  /** A hill to ride down in place of footing (see hill.ts), and how this difficulty rides (see ride.ts). A level with one needs no solids. */
+  hill?: Hill;
+  ride?: RideNumbers;
   /** Ids of the solids in the order a run crosses them, start to goal. A pool's id stands for swimming across it, and a rope's for swinging on it. */
   route: string[];
   /** The level's sections in order, each with the ids of its solids in route order. */

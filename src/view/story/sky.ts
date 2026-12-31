@@ -88,8 +88,27 @@ vec3 skyColor( vec3 ray ) {
 /** What a shader that draws with a sky needs before it. */
 export const skyGlsl = (sky: string): string => `${AIR_GLSL}\nuniform float uWindTime;\n${NOISE_GLSL}\n${sky}`;
 
-export type SkyName = 'grove' | 'lake';
-const SKIES: Record<SkyName, string> = { grove: GROVE_SKY, lake: LAKE_SKY };
+/** The sky over the ski slope: clear and high, pale at the horizon, with a few thin streaks of cloud. */
+export const SLOPE_SKY = /* glsl */ `
+vec3 skyColor( vec3 ray ) {
+	float up = max( ray.y, 0.0 );
+	float sun = max( dot( ray, uAirSun ), 0.0 );
+	vec3 color = mix( airTint( ray, uAirShape.z ), vec3( 0.20, 0.47, 0.90 ), smoothstep( 0.0, 0.32, up ) );
+	color = mix( color, vec3( 0.05, 0.20, 0.62 ), smoothstep( 0.2, 0.9, up ) );
+	#ifndef PLAIN_SKY
+	vec2 at = ray.xz / ( up + 0.3 ) * vec2( 1.1, 3.4 ) + uWindTime * 0.003;
+	float streak = skyNoise( at ) * 0.6 + skyNoise( at * 2.3 + 4.0 ) * 0.4;
+	color = mix( color, vec3( 1.0, 0.98, 0.96 ), smoothstep( 0.55, 0.85, streak ) * smoothstep( 0.04, 0.3, up ) * 0.55 );
+	#endif
+	color += vec3( 1.5, 1.15, 0.7 ) * ( pow( sun, 8.0 ) * 0.22 + pow( sun, 90.0 ) * 1.0 );
+	color += vec3( 8.0, 6.5, 4.5 ) * smoothstep( 0.9988, 0.9993, sun );
+	return color;
+}`;
+
+export type SkyName = 'grove' | 'lake' | 'slope';
+const SKIES: Record<SkyName, string> = { grove: GROVE_SKY, lake: LAKE_SKY, slope: SLOPE_SKY };
+/** What throws light back up from below under each sky: greenery, water, or snow. */
+const GROUND: Record<SkyName, number> = { grove: 0x3d6b52, lake: 0x2f6f86, slope: 0xb4c6dc };
 
 const material = (name: SkyName, fragment: string): ShaderMaterial =>
   new ShaderMaterial({
@@ -123,15 +142,15 @@ export const storySky = (name: SkyName = 'grove', plain = false): Mesh => {
 /** The light the sky and the ground (or the water) give, ready for every solid thing to use. */
 export const storyLight = (renderer: WebGLRenderer, name: SkyName = 'grove'): Texture => {
   const scene = new Scene();
-  const lake = name === 'lake';
-  const ground = new Color(lake ? 0x2f6f86 : 0x3d6b52);
+  const open = name !== 'grove';
+  const ground = new Color(GROUND[name]);
   const dome = new Mesh(
     new SphereGeometry(10, 48, 24),
     material(name, /* glsl */ `
 	vec3 ray = normalize( vRay );
 	vec3 above = skyColor( vec3( ray.x, max( ray.y, 0.02 ), ray.z ) );
 	// Boughs overhead keep some of the sky out, more on the side away from the sun.
-	above *= mix( ${lake ? '0.95' : '0.62'}, 1.0, smoothstep( -0.4, 0.8, dot( ray, uAirSun ) ) );
+	above *= mix( ${open ? '0.95' : '0.62'}, 1.0, smoothstep( -0.4, 0.8, dot( ray, uAirSun ) ) );
 	vec3 below = mix( vec3( ${ground.r.toFixed(3)}, ${ground.g.toFixed(3)}, ${ground.b.toFixed(3)} ), airTint( ray, uAirShape.z - 12.0 ), 0.35 ) * 0.62;
 	gl_FragColor = vec4( mix( below, above, smoothstep( -0.12, 0.12, ray.y ) ), 1.0 );`),
   );

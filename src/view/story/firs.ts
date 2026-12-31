@@ -52,7 +52,8 @@ export class Firs {
     return this.trees.length;
   }
 
-  build(renderer: WebGLRenderer, materials: StoryMaterials, sun: { color: number; strength: number; from: Vector3 }): void {
+  /** `boughs` and `stems` are for firs in snow: their own boughs, and how far up them the trunk goes, as a share, where bare wood would show at the tip. */
+  build(renderer: WebGLRenderer, materials: StoryMaterials, sun: { color: number; strength: number; from: Vector3 }, boughs = materials.boughs, stems = 1): void {
     const { random } = this;
     const simple = materials.simple;
     const trunk = firTrunk(simple ? 5 : 8);
@@ -64,8 +65,8 @@ export class Firs {
     const portrait = (kind: number): Group => {
       const tree = new Group();
       const stem = new Mesh(trunk, materials.bark);
-      stem.scale.set(0.022, 1, 0.022);
-      tree.add(stem, new Mesh(crowns[kind], materials.boughs));
+      stem.scale.set(0.022, stems, 0.022);
+      tree.add(stem, new Mesh(crowns[kind], boughs));
       return tree;
     };
     this.standIns = new StandIns(renderer, crowns.map((_, kind) => portrait(kind)), sun.color, sun.strength, sun.from, simple ? 0.5 : 1);
@@ -82,8 +83,8 @@ export class Firs {
       for (let kind = 0; kind < KINDS && !simple; kind += 1) {
         const some = list.filter((tree) => tree.kind === kind);
         if (!some.length) continue;
-        const crown = new InstancedMesh(crowns[kind], materials.boughs, some.length);
-        const stems = new InstancedMesh(trunk, materials.bark, some.length);
+        const crown = new InstancedMesh(crowns[kind], boughs, some.length);
+        const trunks = new InstancedMesh(trunk, materials.bark, some.length);
         some.forEach((tree, n) => {
           place.position.set(tree.x, tree.y, tree.z);
           place.rotation.set(0, random() * TAU, 0);
@@ -91,15 +92,15 @@ export class Firs {
           place.updateMatrix();
           crown.setMatrixAt(n, place.matrix);
           crown.setColorAt(n, tint.setHex(tree.tint));
-          place.scale.set(tree.tall * 0.02 + 0.06, tree.tall, tree.tall * 0.02 + 0.06);
+          place.scale.set(tree.tall * 0.02 + 0.06, tree.tall * stems, tree.tall * 0.02 + 0.06);
           place.updateMatrix();
-          stems.setMatrixAt(n, place.matrix);
+          trunks.setMatrixAt(n, place.matrix);
         });
-        stems.receiveShadow = true;
+        trunks.receiveShadow = true;
         crown.computeBoundingSphere();
-        stems.computeBoundingSphere();
+        trunks.computeBoundingSphere();
         this.crowns.push(crown);
-        full.push(crown, stems);
+        full.push(crown, trunks);
       }
       const flat = this.standIns.plant(list);
       // The card stands up from its foot, so its box is the tree's own.
