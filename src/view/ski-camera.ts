@@ -28,12 +28,14 @@ export const SKI_CAMERA = {
   read: 14,
   /** How quickly it tips, comes round and follows along, across and up and down (shares a second). */
   tip: 2.4,
-  round: 2.6,
+  round: 3.4,
   follow: 11,
+  /** Across the hill it follows more loosely, so a turn takes the hero across the picture as well as the picture across the hill. */
+  aside: 6.5,
   rise: 13,
   riseInAir: 5,
   /** How much of the way the hero points shows in the way the camera faces, and how much of a jump lifts it. */
-  turn: 0.3,
+  turn: 0.4,
   jump: 0.4,
   /** Degrees from the bottom of the picture to the top, at rest and at full speed. */
   sees: 60,
@@ -66,6 +68,8 @@ export interface Rider {
   grounded: boolean;
   /** The ride's top speed on ordinary snow. */
   top: number;
+  /** In a pounce: the picture opens out at once, as at full speed and a little more. */
+  springing?: boolean;
 }
 
 const ease = (from: number, to: number, rate: number, dt: number): number => from + (to - from) * (1 - Math.exp(-rate * dt));
@@ -107,11 +111,11 @@ export class SkiCamera {
     const trail = Math.atan2(way.x, way.z);
     const heads = speed > 1 ? wrap(Math.atan2(rider.vx, rider.vz) - trail) : 0;
     this.yaw += wrap(trail + Math.max(-1.2, Math.min(1.2, heads)) * SKI_CAMERA.turn - this.yaw) * (1 - Math.exp(-SKI_CAMERA.round * dt));
-    at.x = ease(at.x, rider.x, SKI_CAMERA.follow, dt);
+    at.x = ease(at.x, rider.x, SKI_CAMERA.aside, dt);
     at.z = ease(at.z, rider.z, SKI_CAMERA.follow, dt);
     const snow = hill.ground(rider.x, rider.z);
     at.y = ease(at.y, snow + (rider.y - snow) * SKI_CAMERA.jump, rider.grounded ? SKI_CAMERA.rise : SKI_CAMERA.riseInAir, dt);
-    this.fast = ease(this.fast, Math.min(1, Math.max(0, speed / rider.top - 0.4) / 0.9), 2, dt);
+    this.fast = ease(this.fast, rider.springing ? 1.5 : Math.min(1, Math.max(0, speed / rider.top - 0.4) / 0.9), rider.springing ? 9 : 2, dt);
     const { back, over } = SKI_CAMERA[SKI_CAMERA_AT.height];
     this.back = ease(this.back, back, 3, dt);
     this.over = ease(this.over, over, 3, dt);

@@ -11,8 +11,8 @@ import { firLeaves, firTrunk } from './trees';
 
 const TAU = Math.PI * 2;
 const KINDS = 3;
-/** Metres across a square of trees. */
-const CELL = 44;
+/** Metres across a square of trees, and how near the hero the middle of one is for its trees to be drawn in full. */
+const SQUARES = { across: 44, near: 34 };
 
 interface Square {
   x: number;
@@ -30,7 +30,10 @@ export class Firs {
   private readonly shapes: BufferGeometry[] = [];
   private standIns: StandIns | null = null;
 
-  constructor(private readonly random: () => number) {}
+  constructor(
+    private readonly random: () => number,
+    private readonly by: { across: number; near: number } = SQUARES,
+  ) {}
 
   private readonly backdrop: FarTree[] = [];
 
@@ -72,7 +75,7 @@ export class Firs {
     this.standIns = new StandIns(renderer, crowns.map((_, kind) => portrait(kind)), sun.color, sun.strength, sun.from, simple ? 0.5 : 1);
     const squares = new Map<string, FarTree[]>();
     for (const tree of this.trees) {
-      const key = `${Math.floor(tree.x / CELL)}:${Math.floor(tree.z / CELL)}`;
+      const key = `${Math.floor(tree.x / this.by.across)}:${Math.floor(tree.z / this.by.across)}`;
       squares.set(key, [...(squares.get(key) ?? []), tree]);
     }
     const place = new Object3D();
@@ -109,7 +112,7 @@ export class Firs {
       flat.frustumCulled = true;
       // Close by, the picture gives way to the tree itself.
       this.group.add(...full, flat);
-      this.squares.push({ x: (i + 0.5) * CELL, z: (k + 0.5) * CELL, full, flat });
+      this.squares.push({ x: (i + 0.5) * this.by.across, z: (k + 0.5) * this.by.across, full, flat });
     }
     // What the water mirrors is every tree's picture, in one draw.
     const image = this.standIns.plant(this.trees);
@@ -120,7 +123,7 @@ export class Firs {
   /** `plain` true draws every tree as its picture. */
   show(x: number, z: number, plain: boolean): void {
     for (const square of this.squares) {
-      const close = !plain && square.full.length > 0 && Math.hypot(square.x - x, square.z - z) < 34;
+      const close = !plain && square.full.length > 0 && Math.hypot(square.x - x, square.z - z) < this.by.near;
       for (const mesh of square.full) mesh.visible = close;
       square.flat.visible = !close;
     }

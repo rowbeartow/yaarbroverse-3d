@@ -10,10 +10,11 @@
 
 import type { Difficulty } from '../../game/difficulty';
 import type { Rim } from '../../game/hill';
-import type { RideNumbers } from '../../game/ride';
+import type { RideNumbers, TurnFeel } from '../../game/ride';
 
 export interface SlopeNumbers {
-  ride: RideNumbers;
+  /** The rest of how it rides, how turning feels, is on trial (ON_TRIAL). */
+  ride: Omit<RideNumbers, 'turns'>;
   /** How wide each trail is. */
   wide: number;
   /** What is past the right-hand edge: snow banked up, level powder, or a drop. */
@@ -47,5 +48,5 @@ export const HILLS: Record<Steepness, { flat: number; headwall: number }> = {
   steepest: { flat: 12, headwall: 42 },
 };
 
-/** Which hill is built. The play page changes it; the game itself never does. */
-export const ON_TRIAL: { steepness: Steepness } = { steepness: 'steeper' };
+/** Which hill is built, and how turning feels on it. The play page changes them; the game itself never does. */
+export const ON_TRIAL: { steepness: Steepness; turns: TurnFeel } = { steepness: 'steeper', turns: 'quick' };

@@ -14,18 +14,22 @@ import {
   ConeGeometry,
   Color,
   CylinderGeometry,
+  DataTexture,
   DoubleSide,
   Float32BufferAttribute,
   Group,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   InstancedMesh,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
-  MeshStandardMaterial,
   Object3D,
   PlaneGeometry,
+  RGBAFormat,
+  RepeatWrapping,
   ShaderMaterial,
   type Vector3,
   type WebGLRenderer,
@@ -51,6 +55,55 @@ export const VALLEY_BELOW = 360;
 /** The valley is drawn this many times smaller, and that much nearer. */
 const SMALLER = 12;
 
+/** Metres across a square of firs, and how near one is drawn as trees and not as their pictures: closer than on the lake, because there are hundreds of them beside a trail. */
+const FIR_SQUARES = { across: 22, near: 27 };
+
+/**
+ * Soft noise as a picture, once and for all: how high it is in red, and which way it slopes in green and blue. The snow
+ * and the valley fill the whole screen, and working noise out for every point of them in every frame was the dearest
+ * thing on the slope (52 frames a second at the lowest on the owner's Mac, 2026-12-31).
+ */
+const CELLS = 32;
+const noisePicture = (): DataTexture => {
+  const size = 256;
+  const random = seeded(23);
+  const corners = Float32Array.from({ length: CELLS * CELLS }, () => random());
+  const corner = (i: number, k: number): number => corners[(((k % CELLS) + CELLS) % CELLS) * CELLS + (((i % CELLS) + CELLS) % CELLS)];
+  const at = (x: number, y: number): number => {
+    const i = Math.floor(x);
+    const k = Math.floor(y);
+    const fx = (x - i) ** 2 * (3 - 2 * (x - i));
+    const fy = (y - k) ** 2 * (3 - 2 * (y - k));
+    return (corner(i, k) * (1 - fx) + corner(i + 1, k) * fx) * (1 - fy) + (corner(i, k + 1) * (1 - fx) + corner(i + 1, k + 1) * fx) * fy;
+  };
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const p = (x * CELLS) / size;
+      const q = (y * CELLS) / size;
+      const here = at(p, q);
+      data.set([here * 255, 127.5 + (here - at(p + 0.25, q)) * 200, 127.5 + (here - at(p, q + 0.25)) * 200, 255], (y * size + x) * 4);
+    }
+  }
+  const picture = new DataTexture(data, size, size, RGBAFormat);
+  picture.wrapS = RepeatWrapping;
+  picture.wrapT = RepeatWrapping;
+  picture.magFilter = LinearFilter;
+  picture.minFilter = LinearMipmapLinearFilter;
+  picture.generateMipmaps = true;
+  picture.needsUpdate = true;
+  return picture;
+};
+
+/** Draws something far off after everything near, and only where nothing near covers it: the sky and the valley are most of the picture, and the snow hides most of them. */
+const behindAll = (mesh: Mesh, order: number): void => {
+  const look = mesh.material as ShaderMaterial;
+  if (!look.vertexShader.includes('gl_Position.z =')) look.vertexShader = look.vertexShader.replace(/(gl_Position = [^;]+;)/, '$1\n\tgl_Position.z = gl_Position.w * 0.9999995;');
+  look.depthTest = true;
+  look.depthWrite = false;
+  mesh.renderOrder = order;
+};
+
 /** How far to the left and the right of the middle the snow is drawn. */
 const LEFT = -112;
 const RIGHT = 84;
@@ -66,9 +119,11 @@ const drawn = (hill: Hill, x: number, z: number): number => {
   return hill.ground(x, z) + lumps - 0.09 * past * past - 0.022 * ridge * ridge;
 };
 
-const snowLook = (simple: boolean): Lit => {
-  const material = simple ? new MeshLambertMaterial({ color: 0xffffff }) : new MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0 });
+const snowLook = (simple: boolean, noiseMap: DataTexture): Lit => {
+  // Snow has no shine to speak of: it is lit by the sun and by one soft light from the sky and the valley, worked out here, in place of the whole sky's reflection.
+  const material = new MeshLambertMaterial({ color: 0xffffff });
   patched(material, `snow:${simple}`, (shader) => {
+    shader.uniforms.uNoise = { value: noiseMap };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 lie;\nvarying vec3 vLie;\nvarying vec3 vSnowAt;\nvarying float vUpright;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvLie = lie;\n\tvSnowAt = position;\n\tvUpright = normal.y;');
@@ -80,13 +135,8 @@ const snowLook = (simple: boolean): Lit => {
 varying vec3 vLie;
 varying vec3 vSnowAt;
 varying float vUpright;
-float snowHash( vec2 p ) { return fract( sin( dot( p, vec2( 41.3, 289.1 ) ) ) * 23758.5453 ); }
-float snowNoise( vec2 p ) {
-	vec2 i = floor( p );
-	vec2 f = fract( p );
-	f = f * f * ( 3.0 - 2.0 * f );
-	return mix( mix( snowHash( i ), snowHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( snowHash( i + vec2( 0.0, 1.0 ) ), snowHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
-}`,
+uniform sampler2D uNoise;
+float snowNoise( vec2 p ) { return texture2D( uNoise, p / ${CELLS.toFixed(1)} ).r; }`,
       )
       .replace(
         '#include <map_fragment>',
@@ -114,16 +164,18 @@ float snowNoise( vec2 p ) {
       );
     if (simple) return;
     shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_fragment_end>',
+      /* glsl */ `#include <lights_fragment_end>
+	reflectedLight.indirectDiffuse += diffuseColor.rgb * mix( vec3( 0.30, 0.36, 0.44 ), vec3( 0.22, 0.36, 0.62 ), dot( normal, viewMatrix[ 1 ].xyz ) * 0.5 + 0.5 );`,
+    ).replace(
       '#include <normal_fragment_maps>',
       /* glsl */ `#include <normal_fragment_maps>
 	{
 		vec3 nudge = vec3( cos( ridge ) * 0.16 * fine, 0.0, 0.0 );
 		float deepness = 1.0 - groomed;
 		float close = 1.0 - smoothstep( 25.0, 90.0, length( vViewPosition ) );
-		vec2 p = vSnowAt.xz * 1.6;
-		float here = snowNoise( p );
-		nudge.x += ( here - snowNoise( p + vec2( 0.25, 0.0 ) ) ) * 0.9 * deepness * close;
-		nudge.z += ( here - snowNoise( p + vec2( 0.0, 0.25 ) ) ) * 0.9 * deepness * close;
+		vec2 lumps = ( texture2D( uNoise, vSnowAt.xz * ${(1.6 / CELLS).toFixed(4)} ).gb - 0.5 ) * ${(255 / 200).toFixed(3)};
+		nudge.xz += lumps * 0.9 * deepness * close;
 		normal = normalize( normal + ( viewMatrix * vec4( nudge, 0.0 ) ).xyz );
 	}`,
     );
@@ -297,7 +349,7 @@ const valleyHeight = (x: number, z: number): number => {
 };
 
 /** The valley far below: its ground, woods, fields and lake, drawn small and close and moved as something far off. */
-const valley = (simple: boolean): Mesh => {
+const valley = (simple: boolean, noiseMap: DataTexture): Mesh => {
   const rings = simple ? 26 : 52;
   const around = simple ? 60 : 132;
   const positions: number[] = [];
@@ -331,10 +383,9 @@ const valley = (simple: boolean): Mesh => {
   shape.setIndex(index);
   const look = new ShaderMaterial({
     fog: false,
-    depthWrite: false,
-    depthTest: false,
     side: DoubleSide,
-    uniforms: { ...AIR.uniforms, uWindTime: WIND.time },
+    defines: { PLAIN_SKY: '' },
+    uniforms: { ...AIR.uniforms, uWindTime: WIND.time, uNoise: { value: noiseMap } },
     vertexShader: /* glsl */ `
 attribute vec3 own;
 varying vec3 vOwn;
@@ -348,14 +399,16 @@ void main() {
 }`,
     fragmentShader: /* glsl */ `
 ${skyGlsl(SLOPE_SKY)}
+uniform sampler2D uNoise;
+float landNoise( vec2 p ) { return texture2D( uNoise, p / ${CELLS.toFixed(1)} ).r; }
 varying vec3 vOwn;
 varying vec3 vAt;
 varying vec3 vRay;
 void main() {
 	vec3 ray = normalize( vRay );
 	vec2 at = vAt.xz;
-	float broad = skyNoise( at * 0.0021 + 7.0 ) * 0.6 + skyNoise( at * 0.0062 ) * 0.4;
-	float fine = skyNoise( at * 0.021 ) * 0.6 + skyNoise( at * 0.052 + 3.0 ) * 0.4;
+	float broad = landNoise( at * 0.0021 + 7.0 ) * 0.6 + landNoise( at * 0.0062 ) * 0.4;
+	float fine = landNoise( at * 0.021 ) * 0.6 + landNoise( at * 0.052 + 3.0 ) * 0.4;
 	vec3 facing = normalize( vec3( vOwn.x, 1.0, vOwn.y ) + vec3( fine - 0.5, 0.0, broad - 0.5 ) * 0.5 );
 	float sun = clamp( dot( facing, uAirSun ) * 1.25, 0.0, 1.0 );
 	vec3 wood = mix( vec3( 0.022, 0.055, 0.075 ), vec3( 0.075, 0.115, 0.085 ), sun ) * ( 0.7 + 0.6 * fine );
@@ -365,9 +418,9 @@ void main() {
 	vec3 color = mix( wood, field, open );
 	// The lake: long, with bays and points, straight down the hill from the trail.
 	vec2 l = ( at - vec2( 260.0, -1650.0 ) ) / vec2( 1150.0, 620.0 );
-	float shore = length( l ) + ( broad - 0.5 ) * 0.9 + ( skyNoise( at * 0.0045 + 20.0 ) - 0.5 ) * 0.35;
+	float shore = length( l ) + ( broad - 0.5 ) * 0.9 + ( landNoise( at * 0.0045 + 20.0 ) - 0.5 ) * 0.35;
 	float lake = 1.0 - smoothstep( 0.86, 0.885, shore );
-	vec3 up = reflect( ray, normalize( vec3( ( skyNoise( at * 0.03 + uWindTime * 0.05 ) - 0.5 ) * 0.05, 1.0, ( fine - 0.5 ) * 0.05 ) ) );
+	vec3 up = reflect( ray, normalize( vec3( ( landNoise( at * 0.03 + uWindTime * 0.05 ) - 0.5 ) * 0.05, 1.0, ( fine - 0.5 ) * 0.05 ) ) );
 	vec3 water = mix( vec3( 0.015, 0.075, 0.16 ), skyColor( normalize( vec3( up.x, max( up.y, 0.02 ), up.z ) ) ) * 0.75, 0.38 );
 	color = mix( color, vec3( 0.75, 0.80, 0.86 ), ( 1.0 - smoothstep( 0.885, 0.92, shore ) ) * ( 1.0 - lake ) * 0.8 );
 	color = mix( color, water, lake );
@@ -383,7 +436,6 @@ void main() {
   const mesh = new Mesh(shape, look);
   mesh.name = 'valley';
   mesh.frustumCulled = false;
-  mesh.renderOrder = -8;
   return mesh;
 };
 
@@ -439,12 +491,13 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
   group.name = 'ski-slope';
   const random = seeded(11);
 
-  const look = snowLook(simple);
+  const noiseMap = noisePicture();
+  const look = snowLook(simple, noiseMap);
   const lengths = snow(hill, look, simple);
   for (const { mesh } of lengths) group.add(mesh);
 
   // The firs stand where the rules have them, so what is bumped into is what is seen.
-  const firs = new Firs(random);
+  const firs = new Firs(random, FIR_SQUARES);
   const tints = [0xffffff, 0xeef6ff, 0xf4f1e6, 0xe2eef2];
   for (const tree of plan.trees) firs.add(tree.x, drawn(hill, tree.x, tree.z) - 0.35, tree.z, tree.tall, tints[Math.floor(random() * tints.length)]);
   firs.build(renderer, materials, { ...SLOPE_SUNLIGHT, from: SLOPE_AIR.light }, materials.snowBoughs, 0.84);
@@ -525,9 +578,14 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
   const air = flakes(simple ? 40 : 260);
   group.add(air.mesh);
 
+  // Farthest first among themselves, and all of them after what is near.
   const sky = storySky('slope', simple);
-  sky.add(mountains(simple, SLOPE_SKY));
-  const below = valley(simple);
+  behindAll(sky, 1);
+  const ranges = mountains(simple, SLOPE_SKY);
+  ranges.children.forEach((range, i) => behindAll(range as Mesh, 1.1 + i * 0.1));
+  sky.add(ranges);
+  const below = valley(simple, noiseMap);
+  behindAll(below, 1.9);
   sky.add(below);
   group.add(sky);
 
@@ -553,6 +611,7 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
     dispose() {
       firs.dispose();
       look.dispose();
+      noiseMap.dispose();
     },
   };
 };

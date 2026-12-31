@@ -42,6 +42,8 @@ export interface RideSnowFrame {
   /** Metres off the groomed trail, and down in the snow after a tumble. */
   off: number;
   down: boolean;
+  /** In a pounce: it leaves a plume behind it, low over the snow. */
+  leaping: boolean;
 }
 
 export class RideSnow {
@@ -135,6 +137,13 @@ export class RideSnow {
         );
       }
     } else {
+      if (now.leaping) {
+        this.owed = Math.min(6, this.owed + 170 * dt);
+        while (this.owed >= 1) {
+          this.owed -= 1;
+          this.add(now.x - ahead.x * 1.1 + (this.random() - 0.5) * 0.6, this.ground(now.x, now.z), now.z - ahead.z * 1.1 + (this.random() - 0.5) * 0.6, now.vx * 0.45, 0.8 + this.random() * 1.8, now.vz * 0.45, 0.8 + this.random() * 0.9);
+        }
+      }
       this.edge = null;
       this.last = null;
     }

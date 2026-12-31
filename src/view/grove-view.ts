@@ -593,7 +593,8 @@ export class GroveView {
     const ahead = { x: Math.sin(facing), z: Math.cos(facing) };
     const along = -(slope.x * ahead.x + slope.z * ahead.z);
     const across = slope.x * ahead.z - slope.z * ahead.x;
-    const nose = game.grounded ? Math.atan(along) : Math.max(-0.2, Math.min(0.75, Math.atan(along) * 0.6 - game.vy * 0.018));
+    const flies = Math.atan(along) * 0.6 - game.vy * 0.018;
+    const nose = game.grounded ? Math.atan(along) : Math.max(-0.2, Math.min(ride.springing ? 1 : 0.75, flies + (ride.springing ? 0.12 : 0)));
     this.tilted.nose = ease(this.tilted.nose, nose, game.grounded ? 16 : 6, dt);
     this.tilted.side = ease(this.tilted.side, game.grounded ? Math.max(-0.5, Math.min(0.5, Math.atan(across))) : 0, 12, dt);
     const { trick } = ride;
@@ -614,7 +615,8 @@ export class GroveView {
     // A tumble: over twice, slower and slower, and up again at the end of it.
     const rolled = ride.tumble > 0 ? 720 * (1 - (1 - Math.min(1, done / 0.8)) ** 2) : 0;
     return {
-      lean: game.grounded ? Math.max(-1, Math.min(1, ride.angle / 42 + ride.turning / 420)) * Math.min(1, Math.hypot(game.vx, game.vz) / 5) : ride.angle / 90,
+      // Mostly how fast he is coming round, so he is over on his edges as a turn begins and over the other way as he straightens out of it.
+      lean: game.grounded ? Math.max(-1, Math.min(1, ride.angle / 85 + ride.turning / 170)) * Math.min(1, Math.hypot(game.vx, game.vz) / 5) : ride.angle / 90,
       brake: game.grounded ? Math.min(1, ride.braking) : 0,
       tuck: ride.tucked ? 1 : 0,
       air: game.grounded ? 0 : Math.min(1, ride.air / 0.12),
@@ -624,9 +626,14 @@ export class GroveView {
       flip: settling.flip + rolled,
       spin: settling.spin,
       down: ride.tumble > 0 ? Math.min(1, lies * 3) : 0,
+      push: ride.pushing && game.grounded && ride.tumble <= 0 ? 1 : 0,
+      gather: ride.gathering === null ? 0 : 1,
+      leap: ride.springing ? 1 : 0,
     };
   }
   private readonly tilted = { nose: 0, side: 0 };
+  /** Whether a rider was in a pounce when the last frame was drawn, for the snow it throws up as it ends. */
+  private pounced = false;
 
   /** What the browser checks can ask about a ride: where the camera is and looks, how far the picture is tipped, how high up it the hero is (0 at the bottom, 1 at the top), and how much powder is in the air. */
   rideInfo(): { from: number[]; look: number[]; tilt: number; heroUp: number; powder: number; valley: boolean } | null {
@@ -854,12 +861,15 @@ export class GroveView {
       const right = { x: -Math.cos(facing), z: Math.sin(facing) };
       for (const event of this.rideEvents) {
         const drift = { x: game.vx * 0.4, z: game.vz * 0.4 };
-        if (event.type === 'land') rideSnow.burst(x, z, drift, event.heavy ? 34 : 14, event.heavy ? 1.5 : 1);
-        else if (event.type === 'jump' || event.type === 'pounce') rideSnow.burst(x, z, drift, 8, 0.8);
+        if (event.type === 'land') rideSnow.burst(x, z, drift, this.pounced ? 60 : event.heavy ? 34 : 14, this.pounced ? 2 : event.heavy ? 1.5 : 1);
+        else if (event.type === 'jump') rideSnow.burst(x, z, drift, 8, 0.8);
+        // A pounce throws the snow out behind him.
+        else if (event.type === 'pounce') rideSnow.burst(x, z, { x: -Math.sin(facing) * 5, z: -Math.cos(facing) * 5 }, 40, 1.4);
         else if (event.type === 'ride' && event.what !== 'trick') rideSnow.burst(x, z, drift, 40, 1.7);
       }
+      this.pounced = game.ride.springing;
       rideSnow.update(
-        { x, z, facing, vx: game.vx, vz: game.vz, grounded: game.grounded, slide: game.vx * right.x + game.vz * right.z, brake: game.ride.braking, off: game.ride.off, down: game.ride.tumble > 0 },
+        { x, z, facing, vx: game.vx, vz: game.vz, grounded: game.grounded, slide: game.vx * right.x + game.vz * right.z, brake: game.ride.braking, off: game.ride.off, down: game.ride.tumble > 0, leaping: game.ride.springing },
         dt,
       );
     }
@@ -1010,7 +1020,7 @@ export class GroveView {
   private aimSki(game: Game, at: { x: number; y: number; z: number }, dt: number): void {
     const hill = this.level?.hill;
     if (!hill || !game.ride) return;
-    const rider = { ...at, vx: game.vx, vz: game.vz, grounded: game.grounded, top: game.ride.numbers.top };
+    const rider = { ...at, vx: game.vx, vz: game.vz, grounded: game.grounded, top: game.ride.numbers.top, springing: game.ride.springing };
     this.ski.step(rider, hill, dt);
     const { from, look, sees } = this.ski.view(hill);
     this.camera.position.set(from.x, from.y - this.thump, from.z);

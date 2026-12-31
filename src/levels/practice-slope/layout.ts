@@ -145,7 +145,7 @@ export const buildSlope = (difficulty: Difficulty): Level => {
     protection: numbers.protection,
     knockback: 1,
     hill,
-    ride: numbers.ride,
+    ride: { ...numbers.ride, turns: ON_TRIAL.turns },
     pickups: [
       ...line('top', green, 20, 34, 5, 0, 0),
       ...line('green-a', green, 82, 116, 8, -0.5, 0.4),

@@ -1,5 +1,6 @@
 // Builds the practice slope's play page: the game itself, opening at the top of
 // a snowy hill, with a panel that changes the hill (steep, steeper, steepest),
+// how turning feels (quick, wide, as it first was),
 // the camera (lower, higher), the hero and the difficulty while riding, and
 // shows the frame rate. The owner and the kids judge three things on it before
 // the ski level is built: whether riding is fun, whether the hill looks steep,

@@ -34,6 +34,8 @@ test('the play page opens from a file, rides, and changes the hill, the hero and
     // From the same place on the hill, not from the top.
     expect((await snapshot(page)).z).toBeLessThan(top.z - 8);
 
+    await page.getByRole('button', { name: 'Turning: wide' }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __grove: { game: { ride: { numbers: { turns: string } } } } }).__grove.game.ride.numbers.turns)).toBe('carving');
     await page.getByRole('button', { name: 'Caputo' }).click();
     await expect.poll(async () => (await snapshot(page)).hero).toBe('Caputo');
     await page.getByRole('button', { name: 'Hard' }).click();

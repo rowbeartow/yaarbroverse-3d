@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Game, IDLE, type GameEvent, type Input } from '../src/game/game';
 import { HEROES, STEP, type HeroName } from '../src/game/hero';
-import { RIDE, RIDER } from '../src/game/ride';
+import { RIDE, RIDER, TURN_FEELS, type TurnFeel } from '../src/game/ride';
 import type { SideName } from '../src/game/hill';
 import type { Difficulty } from '../src/game/difficulty';
 import { LEVELS, TRIALS, findLevel, listedLevels, shownLevels } from '../src/levels';
@@ -53,6 +53,7 @@ const fly = (game: Game, up: number, speed = 10, rise = 0): void => {
 
 afterEach(() => {
   ON_TRIAL.steepness = 'steeper';
+  ON_TRIAL.turns = 'quick';
 });
 
 describe('the practice slope', () => {
@@ -212,16 +213,72 @@ describe('steering', () => {
     const turned = (hero: HeroName): number => {
       const game = newGame(hero);
       steps(game, 2, IDLE);
-      steps(game, 0.25, { ...IDLE, moveX: 1 });
+      steps(game, 0.15, { ...IDLE, moveX: 1 });
       return game.ride!.angle;
     };
-    expect(turned('Caputo')).toBeGreaterThan(turned('Yaarbro') * 1.5);
+    expect(turned('Caputo')).toBeGreaterThan(turned('Yaarbro') * 1.25);
     const going = (hero: HeroName): number => {
       const game = newGame(hero);
       steps(game, 0.4, IDLE);
       return Math.hypot(game.vx, game.vz);
     };
     expect(going('Yaarbro')).toBeGreaterThan(going('Caputo') * 1.2);
+  });
+
+  /** How a turn goes at a rider's pace on open snow: metres moved over by a press this long, by the time it is let go and in all, and seconds from then until the hero runs straight. */
+  const turnOf = (feel: TurnFeel, hero: HeroName, hold: number): { held: number; all: number; straight: number } => {
+    ON_TRIAL.turns = feel;
+    const game = newGame(hero);
+    const { hill } = game.level;
+    hill!.treesNear = () => [];
+    game.startDown(40, hill!.plan.sides[0].middle(40));
+    steps(game, 2.2, IDLE);
+    let all = 0;
+    let held = 0;
+    let straight = 0;
+    for (let t = 0; t < 2.5; t += STEP) {
+      game.step({ ...IDLE, moveX: t < hold ? 1 : 0 });
+      const way = hill!.way(game.x, game.z);
+      const right = game.vx * -way.z + game.vz * way.x;
+      all += right * STEP;
+      if (t < hold) held = all;
+      else if (straight === 0 && right < 0.8) straight = t - hold;
+    }
+    return { held, all, straight };
+  };
+
+  it('a hero goes where the key says and stops when it is let go, where the first version slid on', () => {
+    for (const hero of HEROES) {
+      const first = turnOf('first', hero, 0.6);
+      const now = turnOf('quick', hero, 0.6);
+      // Most of the way over is made while the key is down, and little of it after.
+      expect(now.held / now.all, hero).toBeGreaterThan(0.55);
+      expect(first.held / first.all, hero).toBeLessThan(0.45);
+      expect(now.straight, hero).toBeLessThan(0.45);
+      expect(now.straight, hero).toBeLessThan(first.straight * 0.6);
+    }
+  });
+
+  it('a tap moves a hero over a little, and a hold a lot', () => {
+    for (const hero of HEROES) {
+      const tap = turnOf('quick', hero, 0.1).all;
+      expect(tap, hero).toBeGreaterThan(0.3);
+      expect(tap, hero).toBeLessThan(1);
+      expect(turnOf('quick', hero, 0.6).all, hero).toBeGreaterThan(tap * 5);
+    }
+  });
+
+  it.each(TURN_FEELS)('%s turning gets both heroes down both trails on Easy and Normal without a fall', (feel) => {
+    for (const difficulty of ['easy', 'normal'] as const) {
+      for (const hero of HEROES) {
+        for (const side of SIDES) {
+          ON_TRIAL.turns = feel;
+          const { game } = run(hero, difficulty, { side });
+          expect(game.complete, `${hero} ${difficulty} ${side}`).toBe(true);
+          expect(game.falls, `${hero} ${difficulty} ${side}`).toBe(0);
+        }
+      }
+    }
   });
 
   it('Down slows a hero to a stop, even on the steepest headwall, and Up gets along a flat stretch faster', () => {
@@ -277,6 +334,56 @@ describe('the moves', () => {
     expect(game.ride!.fastest).toBeGreaterThan(before + 3);
     // Held down it does not go off again.
     expect(steps(game, 3, { ...IDLE, move: true }).filter((event) => event.type === 'pounce')).toHaveLength(0);
+  });
+
+  it("Caputo's pounce goes long and low where his jump goes up", () => {
+    const leap = (press: Partial<Input>): { high: number; quick: number; pounces: number } => {
+      const game = newGame('Caputo');
+      game.level.hill!.treesNear = () => [];
+      game.startDown(40, 0);
+      steps(game, 2, IDLE);
+      let high = 0;
+      const before = Math.hypot(game.vx, game.vz);
+      let quick = 0;
+      let pounces = 0;
+      for (let i = 0; i < 70; i += 1) {
+        game.step({ ...IDLE, ...press });
+        high = Math.max(high, game.y - game.level.hill!.ground(game.x, game.z));
+        quick = Math.max(quick, Math.hypot(game.vx, game.vz) - before);
+        pounces += game.events.filter((event) => event.type === 'pounce').length;
+      }
+      return { high, quick, pounces };
+    };
+    const jump = leap({ jump: true });
+    const pounce = leap({ move: true });
+    expect(jump.pounces).toBe(0);
+    expect(pounce.pounces).toBe(1);
+    expect(pounce.high).toBeLessThan(jump.high * 0.4);
+    expect(jump.quick).toBeLessThan(1.5);
+    expect(pounce.quick).toBeGreaterThan(8);
+  });
+
+  it('pressed in the air it is a dive back to the snow, but never out of a trick', () => {
+    const down = (move: boolean, trick = false): { seconds: number; dived: boolean } => {
+      const game = newGame('Caputo');
+      game.level.hill!.treesNear = () => [];
+      game.startDown(40, 0);
+      fly(game, 3, 9, 6);
+      if (trick) game.ride!.trick = { name: 'Backflip', sign: -1, done: 20, to: 360 };
+      let seconds = 0;
+      let dived = false;
+      while (!game.grounded && seconds < 3) {
+        game.step({ ...IDLE, move });
+        dived ||= game.ride!.springing;
+        seconds += STEP;
+      }
+      return { seconds, dived };
+    };
+    const fall = down(false);
+    const dive = down(true);
+    expect(dive.dived).toBe(true);
+    expect(dive.seconds).toBeLessThan(fall.seconds * 0.4);
+    expect(down(true, true).dived).toBe(false);
   });
 
   it('a jump is the same for both, and a press just before landing still counts', () => {

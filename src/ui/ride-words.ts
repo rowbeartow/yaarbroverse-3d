@@ -10,10 +10,10 @@ export const rideMove = (hero: HeroName): string => (hero === 'Yaarbro' ? 'Tuck'
 
 /** The controls, said as a ride begins. */
 export const rideHint = (hero: HeroName, touch: boolean): string => {
-  const move = hero === 'Yaarbro' ? 'to tuck and go faster' : 'to pounce, board and all';
+  const move = hero === 'Yaarbro' ? 'to tuck and go faster' : 'to pounce: long, low and fast';
   return touch
-    ? `Left thumb steers, and pulls down to slow. Right thumb jumps. ${rideMove(hero)} is above Jump. Hold a direction in the air for a trick.`
-    : `Left and right steer. Down slows. Space jumps. X ${move}. In the air, hold a direction for a trick.`;
+    ? `Left thumb steers, and pulls down to slow. Right thumb jumps. ${rideMove(hero)} is above Jump${hero === 'Caputo' ? ', and dives out of a jump' : ''}. Hold a direction in the air for a trick.`
+    : `Left and right steer. Down slows. Space jumps. X ${move}${hero === 'Caputo' ? ', or a dive out of a jump' : ''}. In the air, hold a direction for a trick.`;
 };
 
 const TIMES = ['', '', 'Double ', 'Triple ', 'Quadruple '];

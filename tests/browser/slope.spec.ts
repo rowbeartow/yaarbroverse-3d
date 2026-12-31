@@ -60,6 +60,16 @@ test.describe('the practice slope', () => {
         await expect.poll(async () => (await snapshot(page)).x, { timeout: 60_000 }).toBeLessThan(down.x - 1.5);
         await page.keyboard.up('ArrowLeft');
         await page.keyboard.press('Space', { delay: 200 });
+        // X is not a second jump: Yaarbro tucks while it is held, and Caputo pounces.
+        const move = (): Promise<boolean> =>
+          page.evaluate(() => {
+            const { ride, movesUsed } = (window as unknown as { __grove: { game: { ride: { tucked: boolean }; movesUsed: number } } }).__grove.game;
+            return ride.tucked || movesUsed > 0;
+          });
+        await expect.poll(async () => page.evaluate(() => (window as unknown as { __grove: { game: { grounded: boolean } } }).__grove.game.grounded), { timeout: 60_000 }).toBe(true);
+        await page.keyboard.down('KeyX');
+        await expect.poll(move, { timeout: 60_000 }).toBe(true);
+        await page.keyboard.up('KeyX');
       }
       await frames(page, 5);
       expect(problems).toEqual([]);

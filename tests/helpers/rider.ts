@@ -35,7 +35,8 @@ export const ride = (game: Game, { side = 'green', jumps = false, tricks, moves 
   }
   const want = (Math.atan2(aim - game.x, look) * 180) / Math.PI;
   // On a keyboard a direction is held or it is not: hold it until the hero points the way they want to go.
-  const off = want - (game.ride?.angle ?? 0);
+  // A turn under way carries on a little after a key is let go, and a player learns to let go before it.
+  const off = want - (game.ride?.angle ?? 0) - (game.ride?.turning ?? 0) * 0.05;
   const steer = keys ? (Math.abs(off) < 4 || Math.sign(off) !== Math.sign(want) ? 0 : Math.sign(want)) : Math.max(-1, Math.min(1, want / 50));
   const input: Input = { moveX: steer, moveZ: 0, jump: false, move: false };
   if (jumps && game.grounded) input.jump = Math.floor(game.seconds * 2) % 3 === 0 && Math.floor(game.seconds * 60) % 2 === 0;

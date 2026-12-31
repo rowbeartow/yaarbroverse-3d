@@ -7,6 +7,7 @@
 import type { Difficulty } from '../../src/game/difficulty';
 import type { Game, Input } from '../../src/game/game';
 import type { HeroName } from '../../src/game/hero';
+import type { TurnFeel } from '../../src/game/ride';
 import { ON_TRIAL, type Steepness } from '../../src/levels/practice-slope/difficulty';
 import { SKI_CAMERA_AT } from '../../src/view/ski-camera';
 import { ride } from '../../tests/helpers/rider';
@@ -14,13 +15,14 @@ import { ride } from '../../tests/helpers/rider';
 const KEPT = 'slope-play-preview-choice';
 const ROWS = {
   hill: [['steep', 'Steep'], ['steeper', 'Steeper'], ['steepest', 'Steepest']],
+  turns: [['quick', 'Turning: quick'], ['carving', 'Turning: wide'], ['first', 'Turning: as before']],
   camera: [['low', 'Lower camera'], ['high', 'Higher camera']],
   hero: [['Yaarbro', 'Yaarbro'], ['Caputo', 'Caputo']],
   difficulty: [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']],
   mode: [['play', 'Play it yourself'], ['watch', 'Watch']],
 } as const;
 type Key = keyof typeof ROWS;
-const choice: Record<Key, string> = { hill: 'steeper', camera: 'low', hero: 'Yaarbro', difficulty: 'normal', mode: 'play' };
+const choice: Record<Key, string> = { hill: 'steeper', turns: 'quick', camera: 'low', hero: 'Yaarbro', difficulty: 'normal', mode: 'play' };
 try {
   const kept = JSON.parse(window.localStorage.getItem(KEPT) ?? '{}') as Partial<Record<Key, string>>;
   for (const key of Object.keys(ROWS) as Key[]) if (ROWS[key].some(([id]) => id === kept[key])) choice[key] = kept[key]!;
@@ -36,6 +38,7 @@ const keep = (): void => {
 };
 const settle = (): void => {
   ON_TRIAL.steepness = choice.hill as Steepness;
+  ON_TRIAL.turns = choice.turns as TurnFeel;
   SKI_CAMERA_AT.height = choice.camera as 'low' | 'high';
 };
 settle();
@@ -106,7 +109,7 @@ panel.innerHTML = `<style>
 </style>`;
 for (const key of Object.keys(ROWS) as Key[]) {
   const row = document.createElement('div');
-  row.className = `row ${key === 'hill' ? 'big' : 'more'}`;
+  row.className = `row ${key === 'hill' ? 'big' : key === 'turns' ? '' : 'more'}`;
   const buttons = ROWS[key].map(([id, label]) => {
     const button = document.createElement('button');
     button.textContent = label;
@@ -137,7 +140,7 @@ top.addEventListener('click', () => {
 });
 const keys = document.createElement('div');
 keys.className = 'note more';
-keys.textContent = 'Left and right steer, Down slows, Up pushes along. Space jumps. X tucks (Yaarbro) or pounces (Caputo). In the air, hold a direction: up or down flips, left or right spins. Green poles are the easier way, black and orange the steeper one.';
+keys.textContent = 'Left and right steer, Down slows, Up pushes along. Space jumps. X tucks (Yaarbro) or pounces low and fast (Caputo; in the air, he dives). In the air, hold a direction: up or down flips, left or right spins. Green poles are the easier way, black and orange the steeper one.';
 const last = document.createElement('div');
 last.className = 'note more';
 last.textContent = 'Last run: none yet.';

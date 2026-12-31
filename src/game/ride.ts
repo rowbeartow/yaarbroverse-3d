@@ -2,17 +2,19 @@
 // at each corner. The hill pulls; the hero steers, slows, jumps and turns
 // flips. `game.ts` steps this in place of walking on a level with a hill.
 //
-// Steering: left and right point the hero that way across the trail, however
-// long they are held, and letting go brings them back to the way the trail
-// runs. So a held key can never turn a hero round to face uphill, and eight
-// directions on a keyboard are all it takes. Up pushes along, down slows.
+// Steering: left and right point the hero that way across the trail, a little
+// at once and further the longer they are held, and letting go brings them back
+// to the way the trail runs. So a tap moves over, a hold carves, a held key can
+// never turn a hero round to face uphill, and eight directions on a keyboard
+// are all it takes. Up pushes along, down slows.
 //
 // The two are equals (the owner, 2026-12-31: "I would want Yaarbro to be
 // playable as well"): the same top speed, the same jump, the same trees. What
 // differs is how it feels. Yaarbro's turns are wide and steady and he is soon
 // going again after a tumble; the move button tucks him down, faster but slower
 // to turn. Caputo's are sharp and quick and he takes longer to get going; the
-// move button is one big spring forward, board and all.
+// move button is a pounce, board and all: long and low down the hill, where a
+// jump goes up, and out of a jump it is a dive back down to the snow.
 
 import type { HeroName } from './hero';
 import type { Hill, HillTree } from './hill';
@@ -25,6 +27,32 @@ export interface RideNumbers {
   tree: 'bump' | 'tumble' | 'stop';
   /** Tricks: always land, have to be finished, or have to be finished and nearly straight. */
   landing: 'always' | 'finish' | 'line-up';
+  /** How turning feels (see TURNS). */
+  turns: TurnFeel;
+}
+
+/** The three ways of turning on trial on the play page. The owner, 2026-12-31: "Turning could use a little work". */
+export type TurnFeel = 'quick' | 'carving' | 'first';
+export const TURN_FEELS: readonly TurnFeel[] = ['quick', 'carving', 'first'];
+export const TURNS: Record<TurnFeel, TurnNumbers> = {
+  /** Goes where it is pointed: turns begin at once, bite hard, and stop when the key is let go. */
+  quick: { tap: 0.55, builds: 0.45, turn: 1.9, begins: 2.4, back: 1.8, grip: 2.7, pushes: 0 },
+  /** Wider and smoother, like skis on edge: builds up as it is held, and a finished turn gives a little push. */
+  carving: { tap: 0.4, builds: 0.9, turn: 1.3, begins: 1.7, back: 1.2, grip: 2.2, pushes: 2.2 },
+  /** As the practice slope was first ridden. */
+  first: { tap: 1, builds: 0, turn: 1, begins: 1, back: 0.7, grip: 1, pushes: 0 },
+};
+export interface TurnNumbers {
+  /** How far round a tap points the hero, as a share of the furthest, and how many seconds of holding it take to get there. */
+  tap: number;
+  builds: number;
+  /** Each hero's own turning numbers (RIDER), times these: how fast they come round, how soon that begins, how fast they come back when let go, and how well the edges bite. */
+  turn: number;
+  begins: number;
+  back: number;
+  grip: number;
+  /** Speed given back out of a turn held long enough, metres a second. */
+  pushes: number;
 }
 
 export const RIDE = {
@@ -91,14 +119,20 @@ export const RIDER = {
 
 /** Yaarbro's tuck: how much of the air's hold is left, and how much of his turning. */
 export const TUCK = { air: 0.5, turn: 0.45 } as const;
-/** Caputo's pounce on the board: up, forward, the most speed it can reach as a share of `top`, and the rest between two. */
-export const SPRING = { up: 6.8, forward: 5, most: 1.7, rest: 0.9 } as const;
+/**
+ * Caputo's pounce on the board. From the snow it is a long low leap: `up` is well under a jump's, `forward` well over
+ * anything else on the hill, up to `most` as a share of `top`. In the air it is a dive: straight down at `dive`, forward
+ * as well. `gather` seconds of crouching come first on the snow, `rest` is the time between two, and the speed over the
+ * hill's own fades away at `fades` (shares a second) once he is down.
+ */
+export const SPRING = { up: 5.2, forward: 9, most: 1.75, dive: 12, gather: 0.09, rest: 1.1, fades: 0.9 } as const;
 
 export type TrickName = 'Frontflip' | 'Backflip' | 'Spin';
 
 export type RideEvent =
   | { what: 'jump' }
-  | { what: 'spring' }
+  /** Caputo pounces: off the snow, or down out of the air. */
+  | { what: 'spring'; dive: boolean }
   /** Came down, this hard (metres a second into the snow). */
   | { what: 'land'; hard: number }
   /** A trick landed: which, and how many times round. */
@@ -112,9 +146,16 @@ export interface RideState {
   /** Degrees right of the way the trail runs that the hero points, and how fast that is changing. */
   angle: number;
   turning: number;
+  /** Seconds left or right has been held (below 0 to the left). */
+  held: number;
+  /** Caputo's pounce: seconds until he goes, once he has crouched for it (null when he is not about to), and whether he is in one. */
+  gathering: number | null;
+  springing: boolean;
   /** Braking, 0 to 1, and tucked, for drawing and sound. */
   braking: number;
   tucked: boolean;
+  /** Pushing along, slower than the hill or the stick asks for. */
+  pushing: boolean;
   /** Seconds left of a tumble. */
   tumble: number;
   /** The tree hit last, which lets the hero by, and for how much longer. */
@@ -166,8 +207,12 @@ export const newRide = (numbers: RideNumbers): RideState => ({
   numbers,
   angle: 0,
   turning: 0,
+  held: 0,
+  gathering: null,
+  springing: false,
   braking: 0,
   tucked: false,
+  pushing: false,
   tumble: 0,
   past: null,
   pastFor: 0,
@@ -284,6 +329,7 @@ export const stepRide = (ride: RideState, on: Riding, hill: Hill, input: RideInp
   const events: RideEvent[] = [];
   const own = RIDER[on.hero];
   const { top } = ride.numbers;
+  const turns = TURNS[ride.numbers.turns];
   ride.tumble = Math.max(0, ride.tumble - dt);
   ride.rest = Math.max(0, ride.rest - dt);
   ride.buffer = input.jumpPressed ? RIDE.buffer : Math.max(0, ride.buffer - dt);
@@ -291,6 +337,7 @@ export const stepRide = (ride: RideState, on: Riding, hill: Hill, input: RideInp
   const down = ride.tumble > 0;
   const steer = down || finished ? 0 : input.steer;
   const lean = down || finished ? 0 : input.lean;
+  ride.pushing = false;
   ride.tucked = on.hero === 'Yaarbro' && input.move && !down && !finished;
   if (frozen && !finished) {
     on.vx = 0;
@@ -298,8 +345,11 @@ export const stepRide = (ride: RideState, on: Riding, hill: Hill, input: RideInp
     on.vz = 0;
     ride.turning = 0;
     ride.angle = 0;
+    ride.held = 0;
     ride.buffer = 0;
     ride.trick = null;
+    ride.gathering = null;
+    ride.springing = false;
     const way = hill.way(on.x, on.z);
     on.facing = Math.atan2(way.x, way.z);
     return events;
@@ -309,12 +359,21 @@ export const stepRide = (ride: RideState, on: Riding, hill: Hill, input: RideInp
   const trailAngle = Math.atan2(way.x, way.z);
   ride.off = hill.off(on.x, on.z);
 
+  // How long the stick has been held one way, and the push out of a turn as it is let go or put over.
+  const hand = Math.abs(steer) > 0.1 ? Math.sign(steer) : 0;
+  const heldFor = Math.abs(ride.held);
+  const out = turns.pushes > 0 && on.grounded && hand !== Math.sign(ride.held) && !down ? turns.pushes * Math.max(0, Math.min(1, (heldFor - 0.35) / 0.5)) : 0;
+  if (hand !== Math.sign(ride.held)) ride.held = 0;
+  ride.held += hand * dt;
+
   if (on.grounded) {
-    // Point where the stick says, across the trail; let go, and come back to the trail's own way.
-    const target = steer * own.most;
-    const rate = own.turn * (ride.tucked ? TUCK.turn : 1) * (Math.abs(steer) > 0.1 ? 1 : 0.7);
-    const wanted = Math.max(-rate, Math.min(rate, (target - ride.angle) * 5));
-    ride.turning += (wanted - ride.turning) * (1 - Math.exp(-own.begins * dt));
+    // Point where the stick says, across the trail, further the longer it is held; let go, and come back to the trail's own way.
+    const share = turns.builds > 0 ? Math.min(1, Math.abs(ride.held) / turns.builds) : 1;
+    const target = steer * own.most * (turns.tap + (1 - turns.tap) * share * share * (3 - 2 * share));
+    const going = target * ride.angle > 0 && Math.abs(target) > Math.abs(ride.angle);
+    const rate = own.turn * (ride.tucked ? TUCK.turn : 1) * (hand === 0 ? turns.back : going || ride.angle === 0 ? turns.turn : Math.max(turns.turn, turns.back));
+    const wanted = Math.max(-rate, Math.min(rate, (target - ride.angle) * 5 * turns.turn));
+    ride.turning += (wanted - ride.turning) * (1 - Math.exp(-own.begins * turns.begins * dt));
     ride.angle += ride.turning * dt;
     const facing = trailAngle - ride.angle * RAD;
     on.facing = facing;
@@ -337,13 +396,17 @@ export const stepRide = (ride: RideState, on: Riding, hill: Hill, input: RideInp
       if (ride.braking > 0.2) along -= Math.sign(along) * Math.min(Math.abs(along), RIDE.brake * ride.braking * dt);
       else if (!finished) {
         const pushTo = top * (lean < -0.3 ? RIDE.pushUpTo : RIDE.pushTo);
+        ride.pushing = along < pushTo * 1.02;
         if (along < pushTo) along = Math.min(pushTo, along + own.push * dt);
       }
     } else along -= Math.sign(along) * Math.min(Math.abs(along), 9 * dt);
     // Sliding sideways bites into the snow, and most of it becomes going forward.
-    const kept = across * Math.exp(-own.grip * dt);
+    const kept = across * Math.exp(-own.grip * turns.grip * dt);
     along = Math.sign(along || 1) * Math.sqrt(along * along + RIDE.carve * (across * across - kept * kept));
     across = kept;
+    if (out > 0 && along > 0) along = Math.max(along, Math.min(along + out, top * 1.3));
+    // The speed of a pounce, over what the hill gives, fades once he is down.
+    if (on.hero === 'Caputo' && !ride.springing && along > top * 1.25) along -= (along - top * 1.25) * (1 - Math.exp(-SPRING.fades * dt));
     on.vx = ahead.x * along + side.x * across;
     on.vz = ahead.z * along + side.z * across;
     ride.coyote = RIDE.coyote;
@@ -355,7 +418,7 @@ export const stepRide = (ride: RideState, on: Riding, hill: Hill, input: RideInp
     on.vy -= RIDE.gravity * dt;
     const right = { x: -way.z, z: way.x };
     if (!down) {
-      turnOver(ride, on, hill, input, dt);
+      if (!ride.springing) turnOver(ride, on, hill, input, dt);
       const moves = steer * RIDE.airSteer * (ride.trick ? RIDE.trickSteer : 1) * dt;
       on.vx += right.x * moves;
       on.vz += right.z * moves;
@@ -370,26 +433,47 @@ export const stepRide = (ride: RideState, on: Riding, hill: Hill, input: RideInp
     ride.turning = 0;
   }
 
-  // Jump and spring.
+  // Jump, and pounce: gathered for on the snow, or a dive out of the air.
   const canPush = on.grounded || ride.coyote > 0;
+  const speed = Math.hypot(on.vx, on.vz);
+  /** How fast the snow under the hero rises at a speed over it. */
+  const rises = (vx: number, vz: number): number => {
+    const slope = hill.slope(on.x, on.z);
+    return slope.x * vx + slope.z * vz;
+  };
+  const leap = (forward: number): void => {
+    const to = Math.max(speed, Math.min(speed + forward, top * SPRING.most));
+    on.vx += Math.sin(on.facing) * (to - speed);
+    on.vz += Math.cos(on.facing) * (to - speed);
+    ride.springing = true;
+    ride.gathering = null;
+    ride.rest = SPRING.rest;
+  };
+  if (on.hero === 'Caputo' && input.movePressed && !down && !finished && ride.rest <= 0 && !ride.springing && ride.gathering === null && !ride.trick) {
+    if (canPush) ride.gathering = SPRING.gather;
+    else {
+      leap(SPRING.forward * 0.6);
+      on.vy = Math.min(on.vy, rises(on.vx, on.vz) - SPRING.dive);
+      events.push({ what: 'spring', dive: true });
+    }
+  }
+  if (down || finished) ride.gathering = null;
   if (!down && !finished && canPush && ride.buffer > 0) {
     on.vy = Math.max(on.vy, on.vy * RIDE.jumpKeeps) + RIDE.jump;
     on.grounded = false;
     ride.buffer = 0;
     ride.coyote = 0;
     ride.air = 0;
+    ride.gathering = null;
     events.push({ what: 'jump' });
-  } else if (!down && !finished && on.hero === 'Caputo' && input.movePressed && canPush && ride.rest <= 0) {
-    on.vy = Math.max(on.vy, on.vy * RIDE.jumpKeeps) + SPRING.up;
-    const speed = Math.hypot(on.vx, on.vz);
-    const to = Math.max(speed, Math.min(speed + SPRING.forward, top * SPRING.most));
-    on.vx += Math.sin(on.facing) * (to - speed);
-    on.vz += Math.cos(on.facing) * (to - speed);
+  } else if (ride.gathering !== null && (ride.gathering -= dt) <= 0) {
+    // Low: as fast down as the snow goes at the new speed, and a little up from that.
+    leap(SPRING.forward);
+    on.vy = rises(on.vx, on.vz) + SPRING.up;
     on.grounded = false;
-    ride.rest = SPRING.rest;
     ride.coyote = 0;
     ride.air = 0;
-    events.push({ what: 'spring' });
+    events.push({ what: 'spring', dive: false });
   }
 
   // Move, and meet the snow and the trees.
@@ -422,6 +506,7 @@ export const stepRide = (ride: RideState, on: Riding, hill: Hill, input: RideInp
       on.vy = follows;
       on.grounded = true;
       ride.landed = hard;
+      ride.springing = false;
       settle(ride, on, events);
       events.push({ what: 'land', hard });
     }
@@ -451,6 +536,8 @@ export const offTree = (ride: RideState, on: Riding, tree: HillTree): void => {
 export const tumble = (ride: RideState, on: Riding): void => {
   ride.tumble = RIDER[on.hero].tumble;
   ride.trick = null;
+  ride.gathering = null;
+  ride.springing = false;
 };
 
 /** True once a hero is so far under the trail that they have gone over the side. */
