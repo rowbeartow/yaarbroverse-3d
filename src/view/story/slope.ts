@@ -92,7 +92,7 @@ float snowNoise( vec2 p ) {
         '#include <map_fragment>',
         /* glsl */ `#include <map_fragment>
 	float groomed = smoothstep( 0.35, 0.65, vLie.x );
-	diffuseColor.rgb = mix( vec3( 0.80, 0.85, 0.91 ), vec3( 0.71, 0.78, 0.88 ), groomed );
+	diffuseColor.rgb = mix( vec3( 0.87, 0.89, 0.92 ), vec3( 0.80, 0.84, 0.90 ), groomed );
 	// Patches of older and newer snow, longer down the hill than across it: something for the eye to see go by.
 	float patches = snowNoise( vec2( vLie.y * 0.55, vSnowAt.z * 0.21 ) ) * 0.6 + snowNoise( vec2( vLie.y * 1.7 + 9.0, vSnowAt.z * 0.75 ) ) * 0.4;
 	diffuseColor.rgb *= 0.90 + 0.17 * patches;
@@ -110,7 +110,7 @@ float snowNoise( vec2 p ) {
 	// Too steep for snow to lie: bare rock.
 	float bare = smoothstep( 0.66, 0.56, vUpright + ( patches - 0.5 ) * 0.12 );
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.16, 0.18, 0.24 ) * ( 0.7 + 0.6 * patches ), bare );
-	diffuseColor.rgb *= mix( vec3( 0.55, 0.66, 0.86 ), vec3( 1.0 ), vLie.z );`,
+	diffuseColor.rgb *= mix( vec3( 0.66, 0.74, 0.88 ), vec3( 1.0 ), vLie.z );`,
       );
     if (simple) return;
     shader.fragmentShader = shader.fragmentShader.replace(

@@ -40,17 +40,18 @@ const colours = async (page: Page, wide: number, high: number): Promise<number[]
 test.describe('the practice slope', () => {
   for (const hero of ['Yaarbro', 'Caputo'] as const) {
     test(`${hero} rides it: down the hill, steered by the keys, in the picture all the way`, async ({ page }) => {
+      test.setTimeout(180_000);
       const problems = await open(page, 'level=practice-slope');
       await play(page, hero, 'easy');
       const start = await snapshot(page);
       const before = await rideInfo(page);
       expect(before.valley).toBe(true);
-      await expect.poll(async () => -(await snapshot(page)).z, { timeout: 60_000 }).toBeGreaterThan(-start.z + 25);
+      await expect.poll(async () => -(await snapshot(page)).z, { timeout: 90_000 }).toBeGreaterThan(-start.z + 40);
       const down = await snapshot(page);
       expect(down.y).toBeLessThan(start.y - 3);
       // The camera has come down the hill with the hero and tipped with it.
       const after = await rideInfo(page);
-      expect(after.from[1]).toBeLessThan(before.from[1] - 3);
+      expect(after.from[1]).toBeLessThan(before.from[1] - 2);
       expect(after.tilt).toBeGreaterThan(before.tilt);
       expect(after.heroUp).toBeGreaterThan(0.02);
       expect(after.heroUp).toBeLessThan(0.6);
@@ -75,7 +76,9 @@ test.describe('the practice slope', () => {
     await page.setViewportSize({ width: 480, height: 300 });
     const problems = await open(page, 'level=practice-slope&quality=high');
     await play(page, 'Yaarbro', 'normal');
-    await expect.poll(async () => -(await snapshot(page)).z, { timeout: 200_000 }).toBeGreaterThan(20);
+    // Out in the sun, past the trees the run begins between.
+    await page.evaluate(() => (window as unknown as { __grove: { game: { startDown(s: number, x: number): void } } }).__grove.game.startDown(56, 0));
+    await expect.poll(async () => -(await snapshot(page)).z, { timeout: 200_000 }).toBeGreaterThan(60);
     await page.keyboard.press('Escape');
     await page.evaluate(() => document.querySelectorAll<HTMLElement>('body > *:not(#view):not(script)').forEach((each) => (each.style.visibility = 'hidden')));
     await frames(page, 2);

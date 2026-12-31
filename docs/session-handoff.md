@@ -10,7 +10,7 @@ Step one of the ski level: one hill both heroes ride, to judge riding, steepness
 - **The riding**: `src/game/ride.ts`. `RIDE` has the numbers for everyone, `RIDER` what differs between the heroes, `SLOPE` in the level's `difficulty.ts` Easy, Normal and Hard, and `HILLS` there the three steepness settings (`ON_TRIAL` picks one).
 - **What it looks like**: `src/view/story/slope.ts`, the camera `src/view/ski-camera.ts`, the heroes on their skis and board `src/view/ride-pose.ts`, tracks and powder `src/view/ride-snow.ts`.
 - **Its play page**: `node tools/preview/slope-play.mjs <folder or file.html>`, with the steepness, the camera's height, the hero and the difficulty to pick, and the frame rate.
-- **The tests**: `tests/ride.test.ts` rides every hill as both heroes with a bot (`tests/helpers/rider.ts`), `tests/ski-camera.test.ts` holds the camera to its numbers, and `tests/browser/slope.spec.ts` rides it in the browsers and checks that the snow is neither blown out nor dark.
+- **The tests**: `tests/ride.test.ts` rides every hill as both heroes with a bot (`tests/helpers/rider.ts`), `tests/ski-camera.test.ts` holds the camera to its numbers, and `tests/browser/slope.spec.ts` rides it in the browsers and checks that the snow is neither blown out nor dark, and `tests/browser/slope-page.spec.ts` opens its play page from a file and changes the hill, hero and difficulty on it.
 - **Not known yet**: whether it is fun, whether it seems steep, and whether the owner's Mac holds 60 on Hard in Safari.
 - **After his yes**: take out the steepness settings he did not pick, and the slope becomes the level's ground. No route rule, enemies, hearts to find, checkpoints beyond the flags, or music of its own yet.
 
