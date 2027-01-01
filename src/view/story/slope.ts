@@ -47,7 +47,8 @@ import type { StoryMaterials } from './materials';
 import { viewsAt } from '../ski-camera';
 import { bendCopies, bendShape, laid } from './bent';
 import { buildCourse } from './course';
-import { mountains } from './mountains';
+import { LiftView } from './lift';
+import { mountains, summits } from './mountains';
 import { SKY_LIGHT, skyLit } from './snow-light';
 import { SLOPE_SKY, skyGlsl, storySky } from './sky';
 
@@ -614,6 +615,8 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
 
   const things = level.course ? buildCourse(level.course, hill, (x, z) => drawn(hill, x, z), simple) : null;
   if (things) group.add(things.group);
+  const lift = plan.lift ? new LiftView(hill, plan.lift, (x, z) => drawn(hill, x, z), simple) : null;
+  if (lift) group.add(lift.group);
 
   const air = flakes(simple ? 40 : 260);
   group.add(air.mesh);
@@ -627,6 +630,12 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
   const below = valley(simple, noiseMap, plan.valley ?? VALLEY_BELOW);
   behindAll(below, 1.9);
   sky.add(below);
+  // The peaks over the top of the hill: only where a camera looks back up it.
+  const over = plan.views?.some((view) => view.kind === 'front') ? summits(simple, SMALLER, SLOPE_SKY) : null;
+  if (over) {
+    over.children.forEach((peaks) => behindAll(peaks as Mesh, 1.95));
+    sky.add(over);
+  }
   group.add(sky);
 
   let plain = simple;
@@ -635,9 +644,14 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
     sky,
     crowns: firs.crowns,
     fog: { near: SLOPE_AIR.near, far: 900 },
-    update(_time, heroZ, heroX = 0) {
+    update(time, heroZ, heroX = 0) {
+      if (lift && plan.lift) {
+        lift.group.visible = -heroZ > plan.lift.from - 160 && -heroZ < plan.lift.to + 120;
+        if (lift.group.visible) lift.update(time);
+      }
       // What is behind the hero is only seen where the camera looks at it.
       const views = viewsAt(plan.views ?? [], -heroZ);
+      if (over) over.visible = views.front > 0;
       const behind = views.front > 0 ? 190 : views.side > 0 ? 70 : 26;
       for (const { mesh, near, far, full, light } of lengths) {
         mesh.visible = far <= heroZ + behind;
@@ -650,7 +664,7 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
     },
     place(camera: Vector3) {
       // Everything about the valley is a twelfth of its size, so it moves a twelfth as far.
-      below.position.set(-camera.x / SMALLER, -camera.y / SMALLER, -camera.z / SMALLER);
+      for (const far of over ? [below, over] : [below]) far.position.set(-camera.x / SMALLER, -camera.y / SMALLER, -camera.z / SMALLER);
     },
     setDetail(share) {
       plain = simple || share < 0.3;
@@ -659,6 +673,7 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
     dispose() {
       firs.dispose();
       things?.dispose();
+      lift?.dispose();
       for (const { full, light } of lengths) {
         full.dispose();
         light.dispose();

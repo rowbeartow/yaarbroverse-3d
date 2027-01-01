@@ -16,11 +16,7 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 
 /** The surface pictures, by what they are used for. File names are in CREDITS.md. */
 const SETS = {
-  bark: 'bark_brown_02',
-  rock: 'mossy_rock',
-  moss: 'aerial_grass_rock',
-  mossWood: 'moss_wood',
-  // The storybook look's own, drawn by tools/textures/.
+  // Drawn by tools/textures/.
   groveBark: 'grove_bark',
   groveMoss: 'grove_moss',
   groveRock: 'grove_rock',

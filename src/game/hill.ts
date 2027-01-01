@@ -84,6 +84,8 @@ export interface HillPlan {
   bend?: Bend;
   /** Stretches the camera rides elsewhere than behind the hero (src/view/ski-camera.ts). */
   views?: readonly HillView[];
+  /** A chairlift beside the trail, scenery only: from and to how far down, and how far out from the trail's edge (below 0 to the left). */
+  lift?: { from: number; to: number; aside: number };
   /** How far below the top the valley floor lies, for drawing it. */
   valley?: number;
   trees: readonly HillTree[];

@@ -220,7 +220,7 @@ export const buildSelkirks = (difficulty: Difficulty): Level => {
   }
 
   const { lay, big } = layCourse(numbers, green, black, trees);
-  const plan = { long: LONG, finish: FINISH, forks: FORKS, sides, rim: numbers.rim, trees, flags: FLAGS, ramps: lay.ramps, mountain, bend, views: VIEWS };
+  const plan = { long: LONG, finish: FINISH, forks: FORKS, sides, rim: numbers.rim, trees, flags: FLAGS, ramps: lay.ramps, mountain, bend, views: VIEWS, lift: { from: 462, to: 736, aside: -9 } };
   const bare = new Hill(plan);
   // The valley floor lies well below the finish, however steep the mountain.
   const hill = new Hill({ ...plan, valley: Math.round(110 - bare.trail(FINISH, 0)) });
