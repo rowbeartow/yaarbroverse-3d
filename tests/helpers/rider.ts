@@ -33,7 +33,7 @@ const wayThrough = (game: Game, side: SideName, look: number, sees: { snowballs:
   const lane = hill.plan.sides.find((each) => each.name === side)!;
   const s = -game.z;
   const speed = Math.max(4, Math.hypot(game.vx, game.vz));
-  const gate = game.level.course?.gates.find((each) => each.s > s + 1.5 && each.s < s + speed * 1.7 && hill.sideAt(each.s, each.x) === lane);
+  const gate = game.level.course?.gates.find((each) => each.s > s + 1.5 && each.s < s + speed * 1.7 && (hill.sideAt(each.s, each.x) === lane || !hill.forked(each.s)));
   const middle = lane.middle(s + look);
   const wanted = gate ? game.x + ((gate.x - game.x) * look) / (gate.s - s) : middle;
   let best = { x: middle, cost: Infinity };

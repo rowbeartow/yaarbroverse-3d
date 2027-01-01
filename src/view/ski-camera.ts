@@ -9,9 +9,14 @@
 //   - in the air follows the snow more than the hero, so a jump goes up the
 //     picture;
 //   - sees a little wider the faster the ride.
+// On some stretches it rides elsewhere (`views` on a hill, SKI_VIEWS): beside the
+// hero on the mountain's side, so they ride across the picture and a jump is
+// seen from the side, or down the hill in front of them, looking back up at
+// what is coming after them. It swings round between them, and all of it
+// follows the trail's bends (bend.ts).
 // It never shakes and never rolls. No 3D code here, so it is tested.
 
-import type { Hill } from '../game/hill';
+import type { Hill, HillView } from '../game/hill';
 
 export const SKI_CAMERA = {
   /** Metres behind the hero along the hill, and over it: the two heights the play page can switch between. */
@@ -53,6 +58,28 @@ export const SKI_CAMERA = {
 /** Which of the two heights is in use. The play page changes it; the game itself never does. */
 export const SKI_CAMERA_AT: { height: 'low' | 'high' } = { height: 'low' };
 
+/** Where the camera rides on the other stretches. */
+export const SKI_VIEWS: Record<HillView['kind'], { round: number; back: number; over: number; down: number; share: number; lead: number; sees: number }> = {
+  /** `round`: which way it faces against the way the trail runs, degrees: -90 looks to the left of it. `lead`: metres ahead of the hero that it keeps in the middle. */
+  side: { round: -90, back: 17, over: 5.2, down: 13, share: 0, lead: 7, sees: 58 },
+  /** High in front, looking back up: the trail a hero is riding onto fills the lower half of the picture, and what is behind them the top. */
+  front: { round: -180, back: 18.5, over: 10.5, down: 34, share: 1, lead: 0, sees: 68 },
+};
+/** Metres of trail the camera takes to swing from one to another: done by the time a stretch has begun. */
+export const SKI_SWING = 42;
+
+/** How much of each view is in use at `s` metres down: all of one, or some of two as the camera swings between them. */
+export const viewsAt = (views: readonly HillView[], s: number): { side: number; front: number } => {
+  const shares = { side: 0, front: 0 };
+  for (const { from, to, kind } of views) {
+    const ins = Math.min(1, Math.max(0, (s - from + SKI_SWING) / SKI_SWING));
+    const out = Math.min(1, Math.max(0, (to - s) / SKI_SWING));
+    const t = Math.min(ins, out);
+    shares[kind] = Math.max(shares[kind], t * t * (3 - 2 * t));
+  }
+  return shares;
+};
+
 export interface SkiView {
   from: { x: number; y: number; z: number };
   /** Which way it looks: a direction one metre long. */
@@ -76,26 +103,30 @@ export interface Rider {
 
 const ease = (from: number, to: number, rate: number, dt: number): number => from + (to - from) * (1 - Math.exp(-rate * dt));
 const wrap = (angle: number): number => Math.atan2(Math.sin(angle), Math.cos(angle));
+const RAD = Math.PI / 180;
+/** How far off the place is that the camera looks at, metres: two places put through the trail's bend make the way it looks. */
+const LOOKS = 16;
 
 export class SkiCamera {
   private at = { x: Infinity, y: 0, z: 0 };
-  /** How far down the hill tips, and which way the picture faces, radians. */
+  /** How far down the hill tips, and which way the hero heads off the trail's own way, radians. */
   private tipped = 0;
-  private yaw = Math.PI;
+  private yaw = 0;
   private fast = 0;
   private back = 0;
   private over = 0;
+  private shares = { side: 0, front: 0 };
 
   /** Straight to where it wants to be: at the start, and after a fall. */
   snap(rider: Rider, hill: Hill): void {
     this.at = { x: rider.x, y: hill.ground(rider.x, rider.z), z: rider.z };
     this.tipped = this.reads(rider, hill);
-    const way = hill.way(rider.x, rider.z);
-    this.yaw = Math.atan2(way.x, way.z);
+    this.yaw = 0;
     this.fast = 0;
     const { back, over } = SKI_CAMERA[SKI_CAMERA_AT.height];
     this.back = back;
     this.over = over;
+    this.shares = viewsAt(hill.plan.views ?? [], -rider.z);
   }
 
   private reads(rider: Rider, hill: Hill): number {
@@ -110,9 +141,9 @@ export class SkiCamera {
     const speed = Math.hypot(rider.vx, rider.vz);
     this.tipped = ease(this.tipped, this.reads(rider, hill), SKI_CAMERA.tip, dt);
     const way = hill.way(rider.x, rider.z);
-    const trail = Math.atan2(way.x, way.z);
-    const heads = speed > 1 ? wrap(Math.atan2(rider.vx, rider.vz) - trail) : 0;
-    this.yaw += wrap(trail + Math.max(-1.2, Math.min(1.2, heads)) * SKI_CAMERA.turn - this.yaw) * (1 - Math.exp(-SKI_CAMERA.round * dt));
+    const heads = speed > 1 ? wrap(Math.atan2(rider.vx, rider.vz) - Math.atan2(way.x, way.z)) : 0;
+    const trail = wrap(Math.atan2(way.x, way.z) - Math.PI);
+    this.yaw = ease(this.yaw, trail + Math.max(-1.2, Math.min(1.2, heads)) * SKI_CAMERA.turn, SKI_CAMERA.round, dt);
     at.x = ease(at.x, rider.x, SKI_CAMERA.aside, dt);
     at.z = ease(at.z, rider.z, SKI_CAMERA.follow, dt);
     const snow = hill.ground(rider.x, rider.z);
@@ -122,26 +153,54 @@ export class SkiCamera {
     const { back, over } = SKI_CAMERA[SKI_CAMERA_AT.height];
     this.back = ease(this.back, back, 3, dt);
     this.over = ease(this.over, over, 3, dt);
+    this.shares = viewsAt(hill.plan.views ?? [], -rider.z);
+  }
+
+  /** Which way the camera faces against the way the trail runs, degrees: 0 down it. What the stick means follows this. */
+  get round(): number {
+    return this.mix((view) => view.round, 0);
+  }
+
+  /** One of the camera's numbers, between the view behind the hero and whichever others are in use. */
+  private mix(of: (view: (typeof SKI_VIEWS)['side']) => number, behind: number): number {
+    const { side, front } = this.shares;
+    return behind * Math.max(0, 1 - side - front) + of(SKI_VIEWS.side) * side + of(SKI_VIEWS.front) * front;
   }
 
   view(hill: Hill): SkiView {
     const { at, tipped } = this;
-    const flat = { x: Math.sin(this.yaw), z: Math.cos(this.yaw) };
+    const { side, front } = this.shares;
+    const behind = Math.max(0, 1 - side - front);
+    const round = this.round * RAD;
+    const back = this.mix((view) => view.back, this.back);
+    const over = this.mix((view) => view.over, this.over);
+    // The way it faces, on the straightened hill: down it is -z.
+    const faces = Math.PI + this.yaw * (behind + 0.4 * front) - round;
+    const flat = { x: Math.sin(faces), z: Math.cos(faces) };
     const middle = hill.sideAt(-at.z, at.x).middle(-at.z);
-    const x = at.x + (middle - at.x) * SKI_CAMERA.lean - flat.x * this.back * Math.cos(tipped);
-    const z = at.z - flat.z * this.back * Math.cos(tipped);
+    const lead = this.mix((view) => view.lead, 0);
+    const along = Math.cos(round);
+    const x = at.x + (middle - at.x) * SKI_CAMERA.lean - flat.x * back * Math.cos(tipped);
+    const z = at.z - lead - flat.z * back * Math.cos(tipped);
     // Back up the line of the hill, then up off the snow; and over an edge the snow behind stands higher than that line.
-    const y = Math.max(at.y + this.back * Math.sin(tipped) + this.over, hill.ground(x, z) + SKI_CAMERA.clear);
-    const down = tipped * SKI_CAMERA.share + (SKI_CAMERA.down * Math.PI) / 180;
-    return {
-      from: { x, y, z },
-      look: { x: flat.x * Math.cos(down), y: -Math.sin(down), z: flat.z * Math.cos(down) },
-      sees: SKI_CAMERA.sees + (SKI_CAMERA.seesFast - SKI_CAMERA.sees) * this.fast,
-    };
+    const y = Math.max(at.y - lead * Math.tan(tipped) * 0.6 + back * Math.sin(tipped) * along + over, hill.ground(x, z) + SKI_CAMERA.clear);
+    const down = tipped * this.mix((view) => view.share, SKI_CAMERA.share) * along + this.mix((view) => view.down, SKI_CAMERA.down) * RAD;
+    const sees = this.mix((view) => view.sees, SKI_CAMERA.sees + (SKI_CAMERA.seesFast - SKI_CAMERA.sees) * this.fast);
+    let from = { x, z };
+    let way = flat;
+    const { bend } = hill.plan;
+    if (bend) {
+      // Both the camera and what it looks at lie on the bent trail, so it looks into a turn.
+      from = bend.to(x, z);
+      const to = bend.to(x + flat.x * LOOKS, z + flat.z * LOOKS);
+      const far = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+      way = { x: (to.x - from.x) / far, z: (to.z - from.z) / far };
+    }
+    return { from: { x: from.x, y, z: from.z }, look: { x: way.x * Math.cos(down), y: -Math.sin(down), z: way.z * Math.cos(down) }, sees };
   }
 
   /** How far down the picture is tipped, degrees, for the checks. */
   get tilt(): number {
-    return ((this.tipped * 180) / Math.PI) * SKI_CAMERA.share + SKI_CAMERA.down;
+    return (this.tipped / RAD) * SKI_CAMERA.share + SKI_CAMERA.down;
   }
 }

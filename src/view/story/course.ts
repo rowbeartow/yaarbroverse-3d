@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { COURSE, type Course } from '../../game/course';
 import type { Hill } from '../../game/hill';
 import { noise, seeded } from '../noise';
+import { bendCopies, bendShape } from './bent';
 import { skyLit } from './snow-light';
 
 const SNOW = new Color(0xe6edf5);
@@ -53,6 +54,7 @@ const sheet = (height: (x: number, z: number) => number, s: number, to: number, 
 
 /** `height` is the snow as it is drawn. */
 export const buildCourse = (course: Course, hill: Hill, height: (x: number, z: number) => number, simple: boolean): { group: Group; dispose(): void } => {
+  const { bend } = hill.plan;
   const group = new Group();
   group.name = 'course';
   const random = seeded(77);
@@ -62,7 +64,7 @@ export const buildCourse = (course: Course, hill: Hill, height: (x: number, z: n
   const glass = simple ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.05, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const add = (shape: BufferGeometry | null, look: MeshLambertMaterial | MeshStandardMaterial, casts: boolean): void => {
     if (!shape) return;
-    const mesh = new Mesh(shape, look);
+    const mesh = new Mesh(bendShape(shape, bend), look);
     mesh.castShadow = casts;
     mesh.receiveShadow = true;
     group.add(mesh);
@@ -87,7 +89,7 @@ export const buildCourse = (course: Course, hill: Hill, height: (x: number, z: n
       }),
     );
     poles.castShadow = true;
-    poles.computeBoundingSphere();
+    bendCopies(poles, bend);
     group.add(poles);
     const dye = new Color(color);
     add(mergeGeometries(mine.map((gate) => sheet(height, gate.s - 0.22, gate.s + 0.22, gate.x - gate.half, gate.x + gate.half, 0.05, 1, 6, () => dye))), stripes, false);
@@ -140,7 +142,7 @@ export const buildCourse = (course: Course, hill: Hill, height: (x: number, z: n
     place.scale.setScalar(1);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.computeBoundingSphere();
+    bendCopies(mesh, bend);
     group.add(mesh);
   }
 

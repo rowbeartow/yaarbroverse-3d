@@ -44,7 +44,7 @@ import { Players, endBests, ghostOn, isBiggestYet, type CatchOutcome, type EndBe
 import { DiveHint, diveHintText } from './ui/dive-hint';
 import { fishingButton, fishingHint, fishingNews } from './ui/fishing-words';
 import { pikeNews, rescueNews } from './ui/pike-words';
-import { courseNews, rideHint, rideMove, rideNews } from './ui/ride-words';
+import { courseNews, rideFall, rideHint, rideMove, rideNews, slideNews, viewNews } from './ui/ride-words';
 import { lineTaken, onSpot } from './game/fishing';
 import { Picker } from './ui/picker';
 import { Screens, isTouchDevice, loadChoice, needsTurning, type Choice } from './ui/screens';
@@ -110,7 +110,7 @@ const boot = (): void => {
   let owed = 0;
   // The stick follows the camera; in the water, where the camera may follow the swimmer, a held direction keeps its meaning from the splash on.
   const stickFrame = new StickFrame();
-  const steer = (input: Input): Input => (view ? stickToLevel(input, stickFrame.facing(input, view.facing, view.swimView || game.swimming)) : input);
+  const steer = (input: Input): Input => (view ? stickToLevel(input, stickFrame.facing(input, view.facing, view.swimView || game.swimming || Boolean(level.hill?.plan.views))) : input);
   let sinceGoal = 0;
   let turned = false;
   const seen = new Set<string>();
@@ -481,7 +481,11 @@ const boot = (): void => {
         const words = courseNews(event, game.hero, game.difficulty, !seen.has('sled'));
         if (event.what === 'sled') seen.add('sled');
         if (words) news(words.text, words.seconds);
-      } else if (event.type === 'fall') screens.say(level.hill ? 'Over the side! Back to the flags…' : 'Back to safety…', 2);
+      } else if (event.type === 'fall') screens.say(level.hill ? rideFall(events.some((each) => each.type === 'slide' && each.what === 'caught')) : 'Back to safety…', 2);
+      else if (event.type === 'slide') {
+        const words = slideNews(event, game.difficulty);
+        if (words) news(words.text, words.seconds);
+      }
       else if (event.type === 'piece' && event.kind === 'lower' && event.what === 'move' && !seen.has('lowered') && level.stepHints && reachedTop(event.id)) {
         seen.add('lowered');
         news(level.stepHints.lowered, 4);
@@ -527,6 +531,11 @@ const boot = (): void => {
     }
     // On a hill the safe places are lines of flags.
     if (level.hill) {
+      // The camera comes round to one side for the ramps: say once what the stick does there.
+      const view = level.hill.plan.views?.find(({ from, to }) => -game.z >= from - 30 && -game.z < to);
+      const words = view && !seen.has(`view-${view.kind}`) ? viewNews(view.kind) : null;
+      if (view) seen.add(`view-${view.kind}`);
+      if (words) news(words, 2.8);
       if (safe && game.seconds >= newsUntil) screens.say('Past the flags!', 1.6);
       return;
     }

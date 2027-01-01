@@ -40,3 +40,17 @@ export const courseNews = (event: Extract<GameEvent, { type: 'course' }>, hero: 
   if (event.did === 'bumped') return bump('Bump!');
   return null;
 };
+
+/** A line for the avalanche (avalanche.ts), or null when there is nothing to say. */
+export const slideNews = (event: Extract<GameEvent, { type: 'slide' }>, difficulty: Difficulty): { text: string; seconds: number } | null => {
+  if (event.what === 'breaks') return { text: difficulty === 'easy' ? 'Avalanche! It’s all right, just keep going!' : 'Avalanche! Don’t stop!', seconds: 2.6 };
+  if (event.what === 'near') return difficulty === 'easy' ? null : { text: 'It’s right behind you!', seconds: 1.6 };
+  if (event.what === 'spent') return { text: 'You outran it!', seconds: 2.4 };
+  return null;
+};
+
+/** What a hero sent back to the flags is told. */
+export const rideFall = (buried: boolean): string => (buried ? 'The avalanche got you! Back to the flags…' : 'Over the side! Back to the flags…');
+
+/** Said the first time the camera comes round to one side, where steering goes up and down the picture. */
+export const viewNews = (kind: 'side' | 'front'): string | null => (kind === 'side' ? 'Steer up and down now. Hit the ramps!' : null);

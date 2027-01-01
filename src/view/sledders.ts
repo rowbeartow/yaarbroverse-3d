@@ -28,6 +28,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { clone as cloneRigged } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { CourseState, Sledder, SledNumbers } from '../game/course';
 import type { Hill } from '../game/hill';
+import { laid } from './story/bent';
 import { skyLit } from './story/snow-light';
 
 const CLIPS = { idle: 'idle', winds: 'warning', throws: 'throw', tired: 'winded', beaten: 'defeated' } as const;
@@ -151,12 +152,14 @@ export class SleddersView {
       ball.visible = flying !== undefined;
       ring.visible = flying !== undefined && numbers.marks;
       if (!flying) return;
-      ball.position.set(flying.x, flying.y, flying.z);
+      const on = laid(hill.plan.bend, flying.x, flying.z);
+      ball.position.set(on.x, flying.y, on.z);
       ball.rotation.x += dt * 9;
       const { x, z } = flying.to;
       const slope = hill.slope(x, z);
-      ring.position.set(x, hill.ground(x, z) + 0.09, z);
-      ring.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(-slope.x, 1, -slope.z).normalize());
+      const lands = laid(hill.plan.bend, x, z);
+      ring.position.set(lands.x, hill.ground(x, z) + 0.09, lands.z);
+      ring.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(-slope.x, 1, -slope.z).normalize().applyAxisAngle(new Vector3(0, 1, 0), lands.turn));
       ring.scale.setScalar(0.95 + 1.1 * Math.max(0, flying.left / numbers.flies));
     });
   }
@@ -168,8 +171,9 @@ export class SleddersView {
     const slope = hill.slope(on.x, on.z);
     // The sled runs down the hill, turned the way it slides across; he sits on it facing back up at the hero.
     const heads = on.phase === 'waiting' ? -on.spot.hand * 0.9 : on.speed > 1 ? Math.atan2(on.vx, on.speed) : 0;
-    root.position.set(on.x, on.y + 0.04, on.z);
-    root.rotation.set(Math.atan(slope.z), Math.PI - heads, on.vx * 0.035 - Math.atan(slope.x));
+    const at = laid(hill.plan.bend, on.x, on.z);
+    root.position.set(at.x, on.y + 0.04, at.z);
+    root.rotation.set(Math.atan(slope.z), Math.PI - heads + at.turn, on.vx * 0.035 - Math.atan(slope.x));
 
     if (on.left < drawn.left && drawn.left !== Infinity) drawn.thrown = THROWN;
     drawn.left = on.left;

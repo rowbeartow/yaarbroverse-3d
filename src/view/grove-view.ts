@@ -70,6 +70,8 @@ import { buildLake } from './lake';
 import { Materials, WIND } from './materials';
 import { seeded } from './noise';
 import { MIST_COLOR } from './pictures';
+import { AvalancheView } from './avalanche';
+import { laid, sentOver } from './story/bent';
 import { SleddersView } from './sledders';
 import { SwimBeacon } from './swim-beacon';
 import { PictureTurn, SWIM_CAMERA, easeOut, mixFacing, pullIn } from './swim-camera';
@@ -396,6 +398,8 @@ export class GroveView {
     }
     this.sledders?.dispose();
     this.sledders = null;
+    this.avalanche?.dispose();
+    this.avalanche = null;
     if (this.boss) {
       this.scene.remove(this.boss.root, ...this.boss.extras);
       this.boss.dispose();
@@ -419,6 +423,10 @@ export class GroveView {
       this.scene.add(enemy.root, ...enemy.extras);
       return enemy;
     });
+    if (level.slide && level.hill) {
+      this.avalanche = new AvalancheView(level.hill, level.slide.spot, this.tier.simple);
+      this.scene.add(this.avalanche.group);
+    }
     if (level.course?.sleds.length) {
       const loaded = this.assets.models.get(ENEMY_MODELS.marmot.file);
       if (!loaded) throw new Error('The marmot was not loaded for his sled');
@@ -489,7 +497,7 @@ export class GroveView {
     this.levelView?.stones?.dispose();
     this.levelView?.under?.dispose();
     this.levelView?.pickups?.dispose();
-    const pickups = level.pickups?.length ? new PickupsView(level.pickups, this.materials) : null;
+    const pickups = level.pickups?.length ? new PickupsView(level.hill?.plan.bend ? level.pickups.map((each) => ({ ...each, ...laid(level.hill!.plan.bend, each.x, each.z) })) : level.pickups, this.materials) : null;
     if (pickups) root.add(pickups.group);
     this.levelView?.weeds?.dispose();
     const weeds = level.water?.some((pool) => pool.weeds?.length) ? (lake ? new LilyBeds(level.water) : new WeedBeds(level.water)) : null;
@@ -535,6 +543,12 @@ export class GroveView {
     this.fishingEvents = [];
     this.abilityEvents = [];
     this.clearAbility();
+    // A hill's leaf and berries lie where its trail bends to.
+    if (level.hill) {
+      const at = laid(level.hill.plan.bend, level.leaf.x, level.leaf.z);
+      solids.leaf.group.position.x = at.x;
+      solids.leaf.group.position.z = at.z;
+    }
     this.levelView = { ...solids, root, forest, scatter, release, lake, water, ropes, stones, under, pickups, weeds, fishing, shoals, pike, rescue };
     this.swimEvents = [];
     this.turn.snap(this.turn.yaw);
@@ -548,7 +562,7 @@ export class GroveView {
     this.lowestGround = Math.min(...level.solids.map((s) => s.top), level.hill ? -Infinity : Infinity);
     this.clearRideSnow();
     if (level.hill) {
-      this.rideSnow = new RideSnow(heroName, (x, z) => level.hill!.ground(x, z));
+      this.rideSnow = new RideSnow(heroName, (x, z) => level.hill!.ground(x, z), level.hill.plan.bend);
       this.scene.add(this.rideSnow.group);
     }
     this.follow = { ...level.spawn };
@@ -645,6 +659,8 @@ export class GroveView {
   private pounced = false;
   /** The marmots on sleds and their snowballs, on a level with any. */
   private sledders: SleddersView | null = null;
+  /** The hill's avalanche, on a level with one. */
+  private avalanche: AvalancheView | null = null;
 
   /** What the browser checks can ask about a ride: where the camera is and looks, how far the picture is tipped, how high up it the hero is (0 at the bottom, 1 at the top), and how much powder is in the air. */
   rideInfo(): { from: number[]; look: number[]; tilt: number; heroUp: number; powder: number; valley: boolean } | null {
@@ -751,8 +767,12 @@ export class GroveView {
     const y = before.y + (game.y - before.y) * blend;
     const z = before.z + (game.z - before.z) * blend;
 
+    // Where the hero lies on the mountain: the rules ride its trail straightened out (src/game/bend.ts).
+    const bend = level.hill?.plan.bend;
+    const on = laid(bend, x, z);
+
     // Hero.
-    hero.root.position.set(x, y, z);
+    hero.root.position.set(on.x, y, on.z);
     // With a fish on the line he faces it: the rod points straight ahead of him, along the line.
     let facing = game.facing;
     const hooked = game.fishing?.phase === 'hooked' && level.fishing ? fishingPoint(level.fishing, game.fishing.out, game.fishing.across) : null;
@@ -770,7 +790,7 @@ export class GroveView {
     const footing = hero.fourLegged && game.grounded ? level.solids.find((s) => s.id === game.groundId) : undefined;
     const tips = footing?.motion?.kind === 'tip';
     const riding = this.rideLook(game, facing, dt);
-    if (riding) hero.root.rotation.y = facing;
+    if (riding) hero.root.rotation.y = facing + on.turn;
     const pace = riding ? 0 : Math.min(Math.hypot(game.vx, game.vz) / MOVE.walkSpeed, 1);
     const { rocking } = this;
     if (tips && footing.id !== rocking.id) this.rocking = { id: footing.id, strength: 0, seconds: 0 };
@@ -816,8 +836,9 @@ export class GroveView {
       this.ghostShown = ghostPose !== null;
       this.ghost.root.visible = this.ghostShown;
       if (ghostPose) {
-        this.ghost.root.position.set(ghostPose.x, ghostPose.y, ghostPose.z);
-        this.ghost.root.rotation.y = ghostPose.facing;
+        const there = laid(bend, ghostPose.x, ghostPose.z);
+        this.ghost.root.position.set(there.x, ghostPose.y, there.z);
+        this.ghost.root.rotation.y = ghostPose.facing + there.turn;
         this.ghost.animate(
           {
             pace: ghostPose.pace,
@@ -859,6 +880,7 @@ export class GroveView {
       this.shadow.scale.set(hero.shadow.across * shrink, hero.shadow.along * shrink, 1);
     }
 
+    if (this.avalanche && game.slide) this.avalanche.update(game.slide, dt);
     if (this.sledders && game.course && level.course && level.hill) this.sledders.update(game.course, level.hill, level.course.marmots, dt);
     if (this.rideSnow && game.ride && level.hill) {
       const { rideSnow } = this;
@@ -867,8 +889,8 @@ export class GroveView {
       const slope = level.hill.slope(x, z);
       const shrink = 1 / (1 + Math.max(0, y - snowY) * 0.12);
       this.shadow.visible = true;
-      this.shadow.position.set(x, snowY + 0.06, z);
-      this.shadow.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(-slope.x, 1, -slope.z).normalize());
+      this.shadow.position.set(on.x, snowY + 0.06, on.z);
+      this.shadow.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(-slope.x, 1, -slope.z).normalize().applyAxisAngle(new Vector3(0, 1, 0), on.turn));
       this.shadow.scale.set(shrink, shrink, 1);
       const right = { x: -Math.cos(facing), z: Math.sin(facing) };
       for (const event of this.rideEvents) {
@@ -936,7 +958,7 @@ export class GroveView {
     this.puffs.update(dt);
     this.thump *= Math.exp(-9 * dt);
     levelView.stones?.update(level.solids, game.grounded ? game.groundId : null, dt);
-    levelView.pickups?.update(game.collected, game, this.clock, dt);
+    levelView.pickups?.update(game.collected, on, this.clock, dt);
     // The hooked pike's leap through a long thrash: looks only, and the line goes up with it.
     const leap = leapOf(game.pike, game.fishing);
     // The pike first: while it is on the line, the line runs to its mouth, wherever this frame has it.
@@ -950,8 +972,9 @@ export class GroveView {
     if (levelView.rescue && game.rescue) levelView.rescue.update(game.rescue, { x, z }, dt);
     if (game.ability || this.ability) {
       const drawn = this.abilityFor(game.hero);
-      if (game.ability) for (const { event, counted } of this.abilityEvents) drawn.event(event, game.ability, event.what === 'launch' && hero.strikeFrom(this.strikesFrom) ? this.strikesFrom : null, counted);
-      drawn.update(game.ability, this.camera.position, dt);
+      const sent = game.ability ? sentOver(game.ability, level.hill?.plan.bend) : null;
+      if (game.ability) for (const { event, counted } of this.abilityEvents) drawn.event(event, sent!, event.what === 'launch' && hero.strikeFrom(this.strikesFrom) ? this.strikesFrom : null, counted);
+      drawn.update(sent, this.camera.position, dt);
     }
     this.abilityEvents = [];
 
@@ -1008,7 +1031,7 @@ export class GroveView {
       this.camera.lookAt(...this.eye.at);
     }
     this.aimSun();
-    FEET.value.set(x, y, z);
+    FEET.value.set(on.x, y, on.z);
     // Only the stretch of the grove near the camera is drawn: the mist hides the rest.
     levelView.forest.update(WIND.time.value, this.follow.z, this.follow.x);
     levelView.scatter.show(this.follow.z, this.follow.x);
@@ -1054,11 +1077,13 @@ export class GroveView {
     const wanted = this.turns ? cameraFor(game.level, this.lastStood) : { facing: 0, pull: 1 };
     this.turn.snap(wanted.facing);
     this.pull = wanted.pull;
-    if (this.hero) this.hero.root.rotation.y = game.facing;
+    if (this.hero) this.hero.root.rotation.y = game.facing + laid(game.level.hill?.plan.bend, game.x, game.z).turn;
   }
 
   /** Which way the camera faces now, in degrees seen from above (0 looks along -z). The stick follows it. */
   get facing(): number {
+    // On a hill the rules' directions are the trail's own, and the camera rides behind, beside or in front of the hero on it.
+    if (this.level?.hill) return Math.round(this.ski.round / 90) * 90;
     return this.turn.facing;
   }
 
@@ -1229,7 +1254,13 @@ export class GroveView {
     const middle = new Vector3(this.follow.x * this.lean().sun + ahead.x * 14, this.follow.y, this.follow.z + ahead.z * 14);
     // Down a hill the middle of the picture is lower than the hero.
     const hill = this.level?.hill;
-    if (hill) middle.y = hill.ground(middle.x, middle.z);
+    if (hill) {
+      if (hill.plan.views) middle.z = this.follow.z - 14 * Math.cos((this.ski.round * Math.PI) / 180);
+      middle.y = hill.ground(middle.x, middle.z);
+      const at = laid(hill.plan.bend, middle.x, middle.z);
+      middle.x = at.x;
+      middle.z = at.z;
+    }
     if (this.tier.shadowSize > 0) {
       const right = new Vector3(0, 1, 0).cross(this.sunFrom).normalize();
       const up = this.sunFrom.clone().cross(right);

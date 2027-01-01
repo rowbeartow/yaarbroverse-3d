@@ -100,6 +100,8 @@ export const RIDE = {
   carve: 0.9,
   /** How hard the hill's sideways tilt pulls a hero off the line they ride. */
   slip: 0.35,
+  /** How much a turn of the trail itself (bend.ts) swings a hero toward its outside, as a share of how far it turns under them: lean into it, or drift wide. */
+  swings: 1.6,
 } as const;
 
 /** What differs between the two. Angles in degrees. */
@@ -377,6 +379,9 @@ export const stepRide = (ride: RideState, on: Riding, hill: Hill, input: RideInp
     const wanted = Math.max(-rate, Math.min(rate, (target - ride.angle) * 5 * turns.turn));
     ride.turning += (wanted - ride.turning) * (1 - Math.exp(-own.begins * turns.begins * (0.4 + 0.6 * ride.holds) * dt));
     ride.angle += ride.turning * dt;
+    // The trail turns under a hero, who carries on the way they were going until their edges bring them round.
+    const bend = finished ? 0 : (hill.plan.bend?.curve(-on.z) ?? 0);
+    if (bend !== 0) ride.angle -= (bend * Math.hypot(on.vx, on.vz) * RIDE.swings * dt) / RAD;
     const facing = trailAngle - ride.angle * RAD;
     on.facing = facing;
     const ahead = { x: Math.sin(facing), z: Math.cos(facing) };

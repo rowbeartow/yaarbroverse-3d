@@ -77,7 +77,7 @@ describe('the practice slope', () => {
       expect((hill.steepness(edge + 12, green.middle(edge + 12)) * 180) / Math.PI).toBeLessThan(HILLS[steepness].headwall);
     }
     // Side by side again where the trails run into one, so there is no cliff between them.
-    const { joins } = hill.plan;
+    const [{ joins }] = hill.plan.forks;
     for (let s = joins - 40; s <= joins; s += 2) expect(hill.snow(green.middle(s), -s), `at ${s}`).toBeCloseTo(hill.snow(black.middle(s), -s), 1);
   });
 

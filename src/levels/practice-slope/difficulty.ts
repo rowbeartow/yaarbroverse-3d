@@ -12,24 +12,15 @@ import type { Difficulty } from '../../game/difficulty';
 import type { SledNumbers } from '../../game/course';
 import type { Rim } from '../../game/hill';
 import type { RideNumbers, TurnFeel } from '../../game/ride';
+import type { TrailNumbers } from '../ski/lay';
 
-export interface SlopeNumbers {
+export interface SlopeNumbers extends TrailNumbers {
   /** The rest of how it rides, how turning feels, is on trial (ON_TRIAL). */
   ride: Omit<RideNumbers, 'turns'>;
-  /** How wide each trail is. */
-  wide: number;
   /** What is past the right-hand edge: snow banked up, level powder, or a drop. */
   rim: Rim;
   /** How many of the small firs that stand on the trails themselves are there. */
   onTrail: number;
-  /** Gates: metres from one to the next, half the way between the poles, and how far to each side of the trail they swing, as a share of its half. */
-  gates: { apart: number; half: number; swing: number };
-  /** Rows of rocks: metres from one row to the next, how many rocks in a row, and the least way through, metres. */
-  rocks: { apart: number; many: number; gap: number };
-  /** How much of the trail a log lies across: 1 is all of it, and has to be jumped. */
-  log: number;
-  /** How much of the trail's width the ice covers. */
-  ice: number;
   /** Where the marmots wait with their sleds, metres down, and what they are like (course.ts). */
   sleds: readonly number[];
   marmots: SledNumbers;

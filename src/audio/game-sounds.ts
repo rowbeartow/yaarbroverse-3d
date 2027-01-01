@@ -160,6 +160,14 @@ export class GameSounds {
           else if (event.did === 'bumped') sound.play('landWood');
         }
       }
+      // The avalanche: a rush and a crack as it breaks loose, and a thump when it is at a hero's back.
+      else if (event.type === 'slide') {
+        if (event.what === 'breaks') {
+          sound.play('gust');
+          sound.play('landWood');
+        }
+        else if (event.what === 'near') sound.play('landMoss');
+      }
       else if (event.type === 'fall') sound.play('fall');
       else if (event.type === 'splash') {
         sound.play('waterIn', { volume: splashVolume(event.speed) });

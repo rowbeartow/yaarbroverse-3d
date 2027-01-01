@@ -9,6 +9,7 @@ import type { JumpAssist } from './assist';
 import type { BossSpot } from './boss';
 import type { Pickup } from './collect';
 import type { EnemySpot, EnemyTuning } from './enemy';
+import type { SlideNumbers, SlideSpot } from './avalanche';
 import type { Course } from './course';
 import type { Hill } from './hill';
 import type { Motion, Piece } from './moving';
@@ -151,6 +152,8 @@ export interface Level {
   ride?: RideNumbers;
   /** What there is to do on the way down it: gates, logs, ice, marmots on sleds (see course.ts). */
   course?: Course;
+  /** An avalanche down a stretch of the hill (see avalanche.ts). */
+  slide?: { spot: SlideSpot; numbers: SlideNumbers };
   /** Ids of the solids in the order a run crosses them, start to goal. A pool's id stands for swimming across it, and a rope's for swinging on it. */
   route: string[];
   /** The level's sections in order, each with the ids of its solids in route order. */

@@ -3,7 +3,9 @@
 // The tracks are one draw and the powder another.
 
 import { BufferGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+import type { Bend } from '../game/bend';
 import type { HeroName } from '../game/hero';
+import { laid } from './story/bent';
 
 /** Metres between two marks of a track, and how many are kept. */
 const EVERY = 0.4;
@@ -64,10 +66,12 @@ export class RideSnow {
   private readonly matrix = new Matrix4();
   private readonly turn = new Quaternion();
   private readonly scale = new Vector3();
+  private readonly spot = new Vector3();
 
   constructor(
     private readonly hero: HeroName,
     private readonly ground: (x: number, z: number) => number,
+    private readonly bend?: Bend,
   ) {
     const lines = TRACKS[hero].length;
     this.marks = new Float32Array(MARKS * lines * 6 * 3);
@@ -112,7 +116,8 @@ export class RideSnow {
           for (const side of [-0.5, 0.5]) {
             const x = now.x + right.x * (out + side * wide) - ahead.x * 0.4;
             const z = now.z + right.z * (out + side * wide) - ahead.z * 0.4;
-            edge.push(x, this.ground(x, z) + 0.035, z);
+            const at = laid(this.bend, x, z);
+            edge.push(at.x, this.ground(x, z) + 0.035, at.z);
           }
         }
         if (this.edge && !jumped) this.lay(this.edge, edge);
@@ -156,7 +161,8 @@ export class RideSnow {
     while (this.live.length > 0 && this.live[0].age >= LASTS) this.live.shift();
     this.live.forEach((bit, i) => {
       const t = Math.min(1, bit.age / LASTS);
-      this.bits.setMatrixAt(i, this.matrix.compose(bit.at, this.turn, this.scale.setScalar(Math.max(1e-4, bit.size * (0.7 + 1.6 * t) * (1 - t * t)))));
+      const at = laid(this.bend, bit.at.x, bit.at.z);
+      this.bits.setMatrixAt(i, this.matrix.compose(this.spot.set(at.x, bit.at.y, at.z), this.turn, this.scale.setScalar(Math.max(1e-4, bit.size * (0.7 + 1.6 * t) * (1 - t * t)))));
     });
     this.bits.count = this.live.length;
     this.bits.visible = this.live.length > 0;

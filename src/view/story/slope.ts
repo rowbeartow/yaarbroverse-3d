@@ -44,6 +44,8 @@ import { asTexture, canvasOf } from '../pictures';
 import { AIR, SLOPE_AIR } from './air';
 import { Firs } from './firs';
 import type { StoryMaterials } from './materials';
+import { viewsAt } from '../ski-camera';
+import { bendCopies, bendShape, laid } from './bent';
 import { buildCourse } from './course';
 import { mountains } from './mountains';
 import { SKY_LIGHT, skyLit } from './snow-light';
@@ -106,9 +108,8 @@ const behindAll = (mesh: Mesh, order: number): void => {
   mesh.renderOrder = order;
 };
 
-/** How far to the left and the right of the middle the snow is drawn. */
-const LEFT = -112;
-const RIGHT = 84;
+/** How far to the left and the right of the middle the snow is drawn: further on the mountain's side, where that is always the left. */
+const sidesOf = (hill: Hill): { left: number; right: number } => (hill.plan.mountain ? { left: -96, right: 96 } : { left: -112, right: 84 });
 
 /** The snow as drawn: the hill's own height, with a little roll and lump to it off the trails. */
 const drawn = (hill: Hill, x: number, z: number): number => {
@@ -117,7 +118,7 @@ const drawn = (hill: Hill, x: number, z: number): number => {
   // Past where anyone can ride, the hill falls away to the valley.
   const past = Math.max(0, -z - hill.plan.long - 6);
   // And the ridge on the left rolls over, out of reach among its trees.
-  const ridge = Math.max(0, -x - 62);
+  const ridge = Math.max(0, (hill.plan.mountain ? Math.abs(x) : -x) - 62);
   return hill.snow(x, z) + lumps - 0.09 * past * past - 0.022 * ridge * ridge;
 };
 
@@ -187,6 +188,7 @@ float snowNoise( vec2 p ) { return texture2D( uNoise, p / ${CELLS.toFixed(1)} ).
 /** The snow, in lengths, so what is behind the hero is left out. Finer where the hill bends. */
 const snow = (hill: Hill, material: Lit, simple: boolean): { mesh: Mesh; near: number; far: number }[] => {
   const columns: number[] = [];
+  const { left: LEFT, right: RIGHT } = sidesOf(hill);
   for (let x = LEFT; x < RIGHT; ) {
     columns.push(x);
     x += Math.abs(x) < 30 ? (simple ? 2 : 1) : simple ? 7 : 3.2;
@@ -242,7 +244,7 @@ const snow = (hill: Hill, material: Lit, simple: boolean): { mesh: Mesh; near: n
     shape.setAttribute('normal', new Float32BufferAttribute(normals, 3));
     shape.setAttribute('lie', new Float32BufferAttribute(lie, 3));
     shape.setIndex(index);
-    const mesh = new Mesh(shape, material);
+    const mesh = new Mesh(bendShape(shape, hill.plan.bend), material);
     mesh.receiveShadow = true;
     lengths.push({ mesh, near: -rows[from], far: -rows[to] });
   }
@@ -350,7 +352,7 @@ const valleyHeight = (x: number, z: number): number => {
 };
 
 /** The valley far below: its ground, woods, fields and lake, drawn small and close and moved as something far off. */
-const valley = (simple: boolean, noiseMap: DataTexture): Mesh => {
+const valley = (simple: boolean, noiseMap: DataTexture, deep: number): Mesh => {
   const rings = simple ? 26 : 52;
   const around = simple ? 60 : 132;
   const positions: number[] = [];
@@ -366,7 +368,7 @@ const valley = (simple: boolean, noiseMap: DataTexture): Mesh => {
       const e = 30 + radius * 0.02;
       const nx = (valleyHeight(x - e, z) - valleyHeight(x + e, z)) / (2 * e);
       const nz = (valleyHeight(x, z - e) - valleyHeight(x, z + e)) / (2 * e);
-      positions.push(x / SMALLER, (y - VALLEY_BELOW) / SMALLER, z / SMALLER);
+      positions.push(x / SMALLER, (y - deep) / SMALLER, z / SMALLER);
       own.push(nx, nz, y);
     }
   }
@@ -501,7 +503,11 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
   const firs = new Firs(random, FIR_SQUARES);
   const tints = [0xffffff, 0xeef6ff, 0xf4f1e6, 0xe2eef2];
   const trees = plan.trees.filter((tree) => !tree.rock);
-  for (const tree of trees) firs.add(tree.x, drawn(hill, tree.x, tree.z) - 0.35, tree.z, tree.tall, tints[Math.floor(random() * tints.length)]);
+  const { bend } = plan;
+  for (const tree of trees) {
+    const at = laid(bend, tree.x, tree.z);
+    firs.add(at.x, drawn(hill, tree.x, tree.z) - 0.35, at.z, tree.tall, tints[Math.floor(random() * tints.length)]);
+  }
   firs.build(renderer, materials, { ...SLOPE_SUNLIGHT, from: SLOPE_AIR.light }, materials.snowBoughs, 0.84);
   group.add(firs.group);
 
@@ -513,17 +519,24 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
     new CylinderGeometry(0.02, 0.025, 0.2, 5, 1, true).translate(0, 0.08, 0),
   ]);
   const place = new Object3D();
-  const casters = new InstancedMesh(darkness, new MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: DoubleSide }), trees.length);
-  trees.forEach((tree, i) => {
-    place.position.set(tree.x, drawn(hill, tree.x, tree.z) - 0.35, tree.z);
-    place.rotation.set(0, random() * Math.PI, 0);
-    place.scale.set(tree.tall, tree.tall, tree.tall);
-    place.updateMatrix();
-    casters.setMatrixAt(i, place.matrix);
-  });
-  casters.castShadow = true;
-  casters.frustumCulled = false;
-  group.add(casters);
+  const unseen = new MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: DoubleSide });
+  // In lengths of the hill, so that only those near the sun's picture are drawn into it.
+  const reach = 48;
+  for (let from = -reach; from < plan.long + reach; from += reach) {
+    const here = trees.filter((tree) => -tree.z >= from && -tree.z < from + reach);
+    if (!here.length) continue;
+    const casters = new InstancedMesh(darkness, unseen, here.length);
+    here.forEach((tree, i) => {
+      place.position.set(tree.x, drawn(hill, tree.x, tree.z) - 0.35, tree.z);
+      place.rotation.set(0, random() * Math.PI, 0);
+      place.scale.set(tree.tall, tree.tall, tree.tall);
+      place.updateMatrix();
+      casters.setMatrixAt(i, place.matrix);
+    });
+    casters.castShadow = true;
+    bendCopies(casters, bend);
+    group.add(casters);
+  }
 
   // Poles down both edges of both trails, a flag on each: green for the green trail, black and orange for the black one.
   place.scale.setScalar(1);
@@ -532,6 +545,8 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
     const { stick, cloth: flag } = TRAIL_COLORS[side.name];
     const spots: { x: number; z: number; turn: number }[] = [];
     for (let s = 6; s < plan.finish; s += 9) {
+      // Where there is one trail, one line of poles down each edge.
+      if (side.name === 'black' && Math.abs(side.middle(s) - plan.sides[0].middle(s)) < 0.5) continue;
       for (const hand of [-1, 1]) {
         const x = side.middle(s) + hand * (side.half + 0.35);
         // Where the two trails are one, no poles stand in the middle of it.
@@ -547,7 +562,7 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
       poles.setMatrixAt(i, place.matrix);
     });
     poles.castShadow = true;
-    poles.computeBoundingSphere();
+    bendCopies(poles, bend);
     group.add(poles);
   }
 
@@ -562,20 +577,20 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
     tall.setMatrixAt(i, place.matrix);
   });
   tall.castShadow = true;
-  tall.computeBoundingSphere();
+  bendCopies(tall, bend);
   group.add(tall);
 
   // The signs where the trails part, and the banner over the finish: high enough to ride under, camera and all.
-  for (const [name, x] of [['green', -2.6], ['black', 2.6]] as const) {
-    const sign = board(trailSign(name), 2.3, 2.3, 1, simple);
-    const z = -(plan.parts + 27);
-    sign.position.set(x, drawn(hill, x, z), z);
-    group.add(sign);
-  }
+  const stand = (thing: Group, x: number, z: number): void => {
+    const at = laid(bend, x, z);
+    thing.position.set(at.x, drawn(hill, x, z), at.z);
+    thing.rotation.y = at.turn;
+    group.add(thing);
+  };
+  for (const { parts } of plan.forks) for (const [name, x] of [['green', -2.6], ['black', 2.6]] as const) stand(board(trailSign(name), 2.3, 2.3, 1, simple), x, -(parts + 27));
   const across = Math.max(...plan.sides.map((side) => side.half)) * 2 + 2.4;
   const arch = board(finishBanner, across, across * 0.15, 7.2, simple);
-  arch.position.set(0, drawn(hill, 0, -plan.finish), -plan.finish);
-  group.add(arch);
+  stand(arch, 0, -plan.finish);
 
   const things = level.course ? buildCourse(level.course, hill, (x, z) => drawn(hill, x, z), simple) : null;
   if (things) group.add(things.group);
@@ -589,7 +604,7 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
   const ranges = mountains(simple, SLOPE_SKY);
   ranges.children.forEach((range, i) => behindAll(range as Mesh, 1.1 + i * 0.1));
   sky.add(ranges);
-  const below = valley(simple, noiseMap);
+  const below = valley(simple, noiseMap, plan.valley ?? VALLEY_BELOW);
   behindAll(below, 1.9);
   sky.add(below);
   group.add(sky);
@@ -601,9 +616,14 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
     crowns: firs.crowns,
     fog: { near: SLOPE_AIR.near, far: 900 },
     update(_time, heroZ, heroX = 0) {
-      for (const { mesh, far } of lengths) mesh.visible = far <= heroZ + 26;
-      firs.show(heroX, heroZ, plain);
-      air.middle.value = { x: heroX, y: hill.ground(heroX, heroZ) + 3, z: heroZ - 6 };
+      // What is behind the hero is only seen where the camera looks at it.
+      const views = viewsAt(plan.views ?? [], -heroZ);
+      const behind = views.front > 0 ? 190 : views.side > 0 ? 70 : 26;
+      for (const { mesh, far } of lengths) mesh.visible = far <= heroZ + behind;
+      const at = laid(bend, heroX, heroZ);
+      firs.show(at.x, at.z, plain);
+      const ahead = laid(bend, heroX, heroZ - 6 * (1 - 2 * views.front));
+      air.middle.value = { x: ahead.x, y: hill.ground(heroX, heroZ) + 3, z: ahead.z };
     },
     place(camera: Vector3) {
       // Everything about the valley is a twelfth of its size, so it moves a twelfth as far.

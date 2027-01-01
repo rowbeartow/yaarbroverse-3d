@@ -10,6 +10,7 @@ import { BOUNCING_GROVE } from './bouncing-grove/level';
 import { COCOLALLA } from './cocolalla/level';
 import { PRACTICE_SLOPE } from './practice-slope/level';
 import { SANDBOX } from './sandbox/level';
+import { SELKIRKS_LEVEL } from './selkirks/level';
 
 export type { LevelEntry, SceneryName } from './entry';
 
@@ -18,10 +19,11 @@ export const LEVELS: readonly LevelEntry[] = [BOUNCING_GROVE, COCOLALLA, SANDBOX
 /**
  * Trials: a level built to judge one thing on, which is not made of footing, so
  * the bot and the rules about footing do not run over it. Each has tests of its
- * own (the practice slope: `tests/ride.test.ts`). Never shown to players, and
+ * own (the practice slope: `tests/ride.test.ts`; the Selkirks, which is being
+ * built: `tests/selkirks.test.ts`). Never shown to players, and
  * opened only by its name on the address or by its play page.
  */
-export const TRIALS: readonly LevelEntry[] = [PRACTICE_SLOPE];
+export const TRIALS: readonly LevelEntry[] = [PRACTICE_SLOPE, SELKIRKS_LEVEL];
 
 /** The levels players are shown. Development levels are left out. */
 export const listedLevels = (): LevelEntry[] => LEVELS.filter((level) => !level.devOnly);

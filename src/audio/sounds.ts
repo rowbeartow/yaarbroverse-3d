@@ -82,11 +82,11 @@ const BOSSES = ['bouncing-grove', 'sandbox', 'cocolalla'] as const;
 /** Sounds only Cocolalla Lake plays. */
 const LAKE = ['cocolalla'] as const;
 /** The marmot scout's sounds, for the levels that have one. */
-const SCOUTS = ['bouncing-grove', 'sandbox', 'cocolalla', 'practice-slope'] as const;
+const SCOUTS = ['bouncing-grove', 'sandbox', 'cocolalla', 'practice-slope', 'selkirks'] as const;
 /** The creak of wood that is about to move: the grove's tipping logs, and the lake's sinking logs and posts. */
 const WOOD = ['bouncing-grove', 'sandbox', 'cocolalla'] as const;
 /** Sounds of riding a hill of snow, for the levels that have one. */
-const SNOW = ['practice-slope'] as const;
+const SNOW = ['practice-slope', 'selkirks'] as const;
 /** Sounds of rope swings, for the levels that hang any. */
 const ROPES = ['cocolalla'] as const;
 /** Sounds of deep water, for the levels that have any. */
@@ -304,7 +304,7 @@ export const SOUNDS = {
     source: { files: ['moss-fall.wav'] },
   },
   gust: {
-    home: GROVE,
+    home: [...GROVE, ...SNOW],
     group: 'World', label: 'Wind before a bough moves', mix: 'cue', level: -3, vary: 0.04,
     what: 'A gust that swells just before a windy bough rises or sinks: its tell. The owner picked choice B.',
     source: { files: ['gust.wav'] },

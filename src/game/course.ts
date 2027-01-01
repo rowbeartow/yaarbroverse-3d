@@ -174,6 +174,17 @@ const push = (on: Riding, ride: RideState, by: number, most: number): void => {
 };
 
 /** One step of everything on the way down. `before` is where the hero was, in metres down, a step ago. `rams`: the hero's own move is on, and would knock a marmot off his sled. */
+/** Whether a marmot is there to be struck from a distance (ability.ts). */
+export const sledUp = (sled: Sledder): boolean => sled.phase === 'riding' || sled.phase === 'winding' || sled.phase === 'tired';
+
+/** Knocks a marmot off his sled, and gives the hero the push for it. */
+export const strikeSled = (sled: Sledder, ride: RideState, on: Riding): void => {
+  sled.phase = 'beaten';
+  sled.thrown = Math.sign(sled.x - on.x) || 1;
+  sled.timer = 1.6;
+  push(on, ride, COURSE.prize, COURSE.prizeMost);
+};
+
 export const stepCourse = (state: CourseState, course: Course, ride: RideState, on: Riding, hill: Hill, before: number, rams: boolean, frozen: boolean, dt: number): CourseEvent[] => {
   const events: CourseEvent[] = [];
   const s = -on.z;
@@ -288,10 +299,8 @@ export const stepCourse = (state: CourseState, course: Course, ride: RideState, 
     // Caught up with: knocked off his sled by a tuck, a pounce or a landing on top of him, and only bumped into otherwise.
     if (frozen || Math.hypot(on.x - sled.x, on.z - sled.z) > COURSE.touches || over > 1.9) continue;
     const wins = rams || (!on.grounded && on.vy < -2);
-    sled.phase = 'beaten';
-    sled.thrown = Math.sign(sled.x - on.x) || 1;
-    sled.timer = 1.6;
-    if (wins) push(on, ride, COURSE.prize, COURSE.prizeMost);
+    if (wins) strikeSled(sled, ride, on);
+    else Object.assign(sled, { phase: 'beaten', thrown: Math.sign(sled.x - on.x) || 1, timer: 1.6 });
     events.push({ what: 'sled', id: sled.spot.id, did: wins ? 'beaten' : 'bumped' });
   }
 
