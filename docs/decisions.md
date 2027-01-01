@@ -1199,3 +1199,19 @@ The owner's words, after riding the first version: "Feels pretty close. Turning 
 - **The frame rate**: the snow and the valley behind it worked out their patterns afresh for every dot of the picture, the valley even where the hill hid it. The patterns come from one small picture now, what is hidden is not drawn, the snow is lit in a simpler way, and only the nearest firs are drawn in full. Only the owner's Mac can say what it holds.
 
 Supersedes: the first version's riding without poles, its hill "with nothing on it but trees, huckleberries and two trails", and its pounce.
+
+## 2026-12-31: The mountain, top to bottom
+
+The owner's words, after the second practice slope: "Build the mountain". He did not say which hill he liked best, whether it held 60, or whether it was fun, so each difficulty keeps the hill it opened on (Easy steep, Normal steeper, Hard steepest) and the play page can still change it. The rest here is Claude's calls:
+
+- **The level is The Selkirks**: 1,250 m of trail dropping about 390 m on Easy, 490 m on Normal and 590 m on Hard. Five stretches: first turns, the fork, the ramps, the avalanche, marmot meadow. Two to two and a half minutes on Easy, under two on Normal, about a minute and a half on Hard.
+- **The trail turns over the mountain.** The rules still ride it as if it ran straight, and everything that draws it bends it (`src/game/bend.ts`). In a turn the hero swings toward the outside.
+- **The camera moves round**, so that not all of it runs away from the camera (the route rule of 2026-11-15): from the side over the ramps, so the jumps are seen, and from in front with the avalanche behind the hero. What the stick means follows the picture.
+- **The route rule on a hill**: a hill is ridden at ten times a walk's pace, so its turns are long ones, and the camera rides along, so a hero crosses the picture one way only for now. `tests/selkirks.test.ts` holds it to at least a fifth of the way across the picture, 8% toward the camera and five turns. The chase after Beau Flex is the place for a stretch the other way.
+- **The avalanche**: on Easy it roars up close behind and never catches anyone. On Normal it catches a hero who stops or falls twice. On Hard one tumble can be enough. Being caught is a fall, back to the flags above it. There are no flags within it: a hero set down there from a standstill could not get away.
+- **Walblum's kick and Claw Slash work on the marmots**, from a little further off than on foot, and fly along with a hero who is moving.
+- **Three hidden leaves**: over the black trail's second edge, over the last big ramp, and against the bank at the edge of the green trail in the meadow.
+- **The far snow is drawn from a quarter of the corners**, so the mountain costs no more triangles to draw than the practice slope did.
+- **The practice slope stays** as the small bed the riding rules are tested on.
+
+Supersedes: none.

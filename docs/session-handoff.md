@@ -2,7 +2,21 @@
 
 Last updated: 2026-12-31. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. The pike fight, the rescue, the lake's gameplay fixes (pull request 113) and Caputo's new movement (114) are live. So are Walblum's kick and Claw Slash (115). So are his seven sound picks (116). Everything under "The record" is as earlier sessions wrote it.
 
-## The practice slope (2026-12-31): on a branch, its second version waiting for the owner to play it
+## The Selkirks (2026-12-31): the whole mountain, on a branch, waiting for the owner to ride it
+
+"Build the mountain", he said after the second practice slope. The run works from top to finish as both heroes on every difficulty, by either trail. It is on no screen (`TRIALS`); `?level=selkirks` opens it. **It does not merge before he has ridden it and said yes.** Why it is as it is: `docs/decisions.md`, 2026-12-31 (the last entry). Where it is:
+
+- **The level**: `src/levels/selkirks/`. `layout.ts` has the five stretches (`STRETCHES`), the turns (`BENDS`), where the camera rides (`VIEWS`), the avalanche, the flags and everything on the trail; `difficulty.ts` the numbers, and which mountain each difficulty has (`PICKED` overrides it for a play page). What it shares with the practice slope for laying out a trail: `src/levels/ski/lay.ts`.
+- **How the trail turns**: `src/game/bend.ts`. The rules ride the trail straightened out; whatever draws a place on it puts it through `laid` (`src/view/story/bent.ts`).
+- **The avalanche**: rules in `src/game/avalanche.ts`, drawn by `src/view/avalanche.ts`.
+- **The cameras**: `SKI_VIEWS` in `src/view/ski-camera.ts`.
+- **Its play page**: `node tools/preview/mountain-play.mjs <folder or file.html>`. What the two rides' pages share is `tools/preview/hill-play.ts`.
+- **The tests**: `tests/selkirks.test.ts`, `tests/bend.test.ts`, `tests/avalanche.test.ts`, `tests/browser/selkirks.spec.ts`.
+- **Still to do**: more of the Selkirks' look, room in the download, Beau Flex (`docs/decisions.md` has his picks), its sounds (the avalanche borrows the grove's gust and a thump) and music. Before it goes on the level list: a ghost keeps places only within 655 m of the start (`REACH` in `src/game/ghost.ts`), and this run is twice as long.
+- **Not known yet**: his lowest frame rate on Hard, his favourite hill, and whether it is fun.
+
+## The practice slope (2026-12-31): on the same branch
+
 
 Step one of the ski level: one hill both heroes ride, to judge riding, steepness and the frame rate on. It is on no screen; `?level=practice-slope` opens it. **It does not merge before the owner has played it and said yes.** He rode the first version the same day; the second answers his notes on it. What he picked for the whole level, Beau Flex as its boss included, his notes, and why the slope is as it is: `docs/decisions.md`, 2026-12-31 (two entries). Where it is:
 
