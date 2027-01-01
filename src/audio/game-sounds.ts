@@ -7,6 +7,7 @@
 //   - sounds that last (Yaarbro's roll, the mosquito's whine, water lapping), set every step
 // And underwater the whole mix is muffled, for as long as the hero's head is under.
 
+import { slideGap } from '../game/avalanche';
 import type { Enemy } from '../game/enemy';
 import type { Game, GameEvent } from '../game/game';
 import { MOVE, STEP } from '../game/hero';
@@ -132,10 +133,10 @@ export class GameSounds {
     for (const event of events) {
       if (event.type === 'jump') {
         // A quiet push-off from whatever the hero was standing on. There is no jump sound of its own.
-        sound.play(soft(this.underfoot) ? 'pushMoss' : 'pushWood', { voice });
+        sound.play(game.ride || soft(this.underfoot) ? 'pushMoss' : 'pushWood', { voice });
       } else if (event.type === 'land') {
         // A landing sounds like the surface: two soft footsteps with a low thump under them.
-        sound.play(soft(this.kindOf(game)) ? 'landMoss' : 'landWood', { voice });
+        sound.play(game.ride || soft(this.kindOf(game)) ? 'landMoss' : 'landWood', { voice });
         // The landing is the step: the next footstep is a full stride away.
         this.walked = 0;
       } else if (event.type === 'bounce') sound.play('bounce');
@@ -143,6 +144,31 @@ export class GameSounds {
       // The new button, as it is sent: Walblum's kick, or Claw Slash. What it strikes sounds as any strike does.
       // Each is the hero's own already, so Caputo's softer voice is not laid over his.
       else if (event.type === 'ability' && event.what === 'launch') sound.play(game.hero === 'Caputo' ? 'clawSlash' : 'kick');
+      // Riding: a trick landed rings, and a tree knocks. A hit's own thump comes with the heart it costs.
+      else if (event.type === 'ride') {
+        if (event.what === 'trick') sound.play('hiddenLeaf');
+        else if (event.what === 'tree') sound.play('landWood', { voice });
+      }
+      // On the way down: a gate rings and every third in a row rings out, a log knocks, and the marmots on sleds sound as the scouts do. A snowball lands softly.
+      else if (event.type === 'course') {
+        if (event.what === 'gate') sound.play(event.row % 3 === 0 ? 'hiddenLeaf' : 'huckleberry');
+        else if (event.what === 'log') sound.play('landWood');
+        else if (event.what === 'snowball') sound.play('landMoss', { volume: event.did === 'hit' ? 1 : 0.6 * byDistance(Math.hypot(event.x - game.x, event.z - game.z)) });
+        else if (event.what === 'sled') {
+          if (event.did === 'winds-up') sound.play('marmotTell');
+          else if (event.did === 'throws') sound.play('marmotThrow');
+          else if (event.did === 'beaten') sound.play('strike');
+          else if (event.did === 'bumped') sound.play('landWood');
+        }
+      }
+      // The avalanche: a rush and a crack as it breaks loose, and a thump when it is at a hero's back.
+      else if (event.type === 'slide') {
+        if (event.what === 'breaks') {
+          sound.play('gust');
+          sound.play('landWood');
+        }
+        else if (event.what === 'near') sound.play('landMoss');
+      }
       else if (event.type === 'fall') sound.play('fall');
       else if (event.type === 'splash') {
         sound.play('waterIn', { volume: splashVolume(event.speed) });
@@ -284,6 +310,21 @@ export class GameSounds {
     if (game.fishing) {
       const { phase, reeling, fight } = game.fishing;
       this.sound.setLoop('fishReel', !reeling ? 0 : phase === 'hooked' ? (fight === 'thrash' ? 1 : 0.7) : phase === 'wait' ? 0.5 : 0);
+    }
+
+    // Snow under a rider: louder with speed, and more so sliding round a turn or braking. In twentieths, as the whine is.
+    if (game.ride) {
+      const speed = Math.hypot(game.vx, game.vz);
+      const slides = Math.min(1, Math.abs(game.ride.turning) / 120 + game.ride.braking);
+      const heard = game.grounded && !game.complete ? Math.min(1, (speed / game.ride.numbers.top) * (0.55 + 0.45 * slides)) : 0;
+      this.sound.setLoop('snowSlide', Math.round(heard * 20) / 20);
+    }
+
+    // The avalanche roars from the moment it breaks loose, and is at its loudest on a hero's heels; it dies away once it has stopped.
+    if (game.slide) {
+      const gap = slideGap(game.slide, -game.z);
+      const roars = gap === null ? (game.slide.phase === 'spent' ? Math.max(0, 0.5 - game.slide.clock * 0.4) : 0) : Math.min(1, Math.max(0.4, 1.15 - gap / 40));
+      this.sound.setLoop('avalanche', game.complete ? 0 : Math.round(roars * 20) / 20);
     }
 
     // The mosquito's whine: the nearest one that is still about.

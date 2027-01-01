@@ -30,6 +30,8 @@ export const ABILITY = {
   cone: 70,
   /** A target this close counts whichever way the hero faces: it is right beside them. */
   beside: 2,
+  /** From a hero riding down a hill: a little further, and to the side of them as well. */
+  riding: { range: 12, beside: 7 },
   /** How fast it flies out, and how far it flies when there is nothing to hit. */
   out: 22,
   empty: 6,
@@ -109,7 +111,8 @@ export interface AbilityHero {
  * The target a press would pick: the nearest within range and inside the cone
  * of the way the hero faces (or right beside the hero), or null.
  */
-export const pickTarget = (hero: AbilityHero, targets: readonly AbilityTarget[]): AbilityTarget | null => {
+export const pickTarget = (hero: AbilityHero, targets: readonly AbilityTarget[], riding = false): AbilityTarget | null => {
+  const { range, beside } = riding ? ABILITY.riding : ABILITY;
   const faceX = Math.sin(hero.facing);
   const faceZ = Math.cos(hero.facing);
   const within = Math.cos((ABILITY.cone * Math.PI) / 180);
@@ -121,9 +124,9 @@ export const pickTarget = (hero: AbilityHero, targets: readonly AbilityTarget[])
     const dz = target.z - hero.z;
     const flat = Math.hypot(dx, dz);
     const far = Math.max(0, Math.hypot(dx, dy, dz) - target.radius);
-    if (far > ABILITY.range || far >= nearest) continue;
+    if (far > range || far >= nearest) continue;
     const ahead = flat > 1e-6 ? (dx * faceX + dz * faceZ) / flat : 1;
-    if (ahead < within && far > ABILITY.beside) continue;
+    if (ahead < within && far > beside) continue;
     best = target;
     nearest = far;
   }
@@ -134,11 +137,19 @@ export const pickTarget = (hero: AbilityHero, targets: readonly AbilityTarget[])
  * Advances the button by one step. `pressed` is a fresh press that the game
  * allows (the hero has the button, and is on their feet or in the air, not
  * swimming, hanging or fishing). `targets` is everything that could be struck
- * right now.
+ * right now. `carried` is how far a hero riding down a hill has come this step:
+ * it is thrown from a moving hero there, so it goes along with them as well.
  */
-export const stepAbility = (state: AbilityState, hero: AbilityHero, pressed: boolean, targets: readonly AbilityTarget[], dt: number): AbilityEvent[] => {
+export const stepAbility = (state: AbilityState, hero: AbilityHero, pressed: boolean, targets: readonly AbilityTarget[], dt: number, carried: { x: number; y: number; z: number } | null = null): AbilityEvent[] => {
   const events: AbilityEvent[] = [];
   state.timer += dt;
+  if (carried && (state.phase === 'out' || state.phase === 'back')) {
+    for (const moved of [state, state.aim]) {
+      moved.x += carried.x;
+      moved.y += carried.y;
+      moved.z += carried.z;
+    }
+  }
   const chest = { x: hero.x, y: hero.y + ABILITY.from, z: hero.z };
 
   if (state.phase === 'rest' && state.timer >= ABILITY.rest) {
@@ -147,7 +158,7 @@ export const stepAbility = (state: AbilityState, hero: AbilityHero, pressed: boo
   }
   if (state.phase === 'ready') {
     if (!pressed) return events;
-    const target = pickTarget(hero, targets);
+    const target = pickTarget(hero, targets, carried !== null);
     Object.assign(state, chest);
     state.phase = 'out';
     state.timer = 0;
@@ -200,7 +211,7 @@ export const stepAbility = (state: AbilityState, hero: AbilityHero, pressed: boo
   }
 
   if (state.phase === 'back') {
-    const speed = Math.max(ABILITY.back, Math.hypot(hero.vx, hero.vz) + ABILITY.backOver);
+    const speed = carried ? ABILITY.back : Math.max(ABILITY.back, Math.hypot(hero.vx, hero.vz) + ABILITY.backOver);
     if (fly(chest, speed, ABILITY.home)) {
       state.phase = 'rest';
       state.timer = 0;

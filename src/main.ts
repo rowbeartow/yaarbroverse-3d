@@ -44,6 +44,7 @@ import { Players, endBests, ghostOn, isBiggestYet, type CatchOutcome, type EndBe
 import { DiveHint, diveHintText } from './ui/dive-hint';
 import { fishingButton, fishingHint, fishingNews } from './ui/fishing-words';
 import { pikeNews, rescueNews } from './ui/pike-words';
+import { courseNews, rideFall, rideHint, rideMove, rideNews, slideNews, viewNews } from './ui/ride-words';
 import { lineTaken, onSpot } from './game/fishing';
 import { Picker } from './ui/picker';
 import { Screens, isTouchDevice, loadChoice, needsTurning, type Choice } from './ui/screens';
@@ -68,6 +69,10 @@ interface PreviewHook {
   at?: string;
   difficulty?: Difficulty;
   hero?: HeroName;
+  /** The hero and difficulty for the next run, for a page that changes them without loading again. */
+  picks?: () => { hero: HeroName; difficulty: Difficulty };
+  /** Called with each new run before it starts, to set it up: how far down a hill it begins, say. */
+  begin?: (game: Game) => void;
   /** Plays in place of the controls. Null from it hands this step to the player. */
   pilot?: (game: Game) => Input | null;
   again?: (game: Game) => boolean;
@@ -105,7 +110,7 @@ const boot = (): void => {
   let owed = 0;
   // The stick follows the camera; in the water, where the camera may follow the swimmer, a held direction keeps its meaning from the splash on.
   const stickFrame = new StickFrame();
-  const steer = (input: Input): Input => (view ? stickToLevel(input, stickFrame.facing(input, view.facing, view.swimView || game.swimming)) : input);
+  const steer = (input: Input): Input => (view ? stickToLevel(input, stickFrame.facing(input, view.facing, view.swimView || game.swimming || Boolean(level.hill?.plan.views))) : input);
   let sinceGoal = 0;
   let turned = false;
   const seen = new Set<string>();
@@ -208,11 +213,13 @@ const boot = (): void => {
     saveHaul();
     endFinds = null;
     endFish = null;
+    if (preview?.picks) choice = preview.picks();
     level = entry.build(choice.difficulty);
     // The new button is won by rescuing Walblum, and from then on is there from the start of every level.
     game = new Game(level, choice.difficulty, choice.hero, { ability: hasAbility() });
     toFind = pickupCounts(level.pickups);
     if (preview?.at) game.startOn(preview.at);
+    preview?.begin?.(game);
     before = { x: game.x, y: game.y, z: game.z };
     owed = 0;
     sinceGoal = 0;
@@ -374,11 +381,12 @@ const boot = (): void => {
     screens.setPlace(level.name, choice.difficulty);
     screens.setHearts(game.hearts, level.hearts);
     setMode('playing');
-    const moveName = MOVE_NAME[choice.hero];
+    const moveName = level.hill ? rideMove(choice.hero) : MOVE_NAME[choice.hero];
     // The new button is told of last, and only to a player who has it.
     const extra = game.ability ? ABILITY_NAME[choice.hero] : null;
     screens.setMove(moveName);
-    screens.say(
+    if (level.hill) screens.say(rideHint(choice.hero, isTouchDevice()), 7);
+    else screens.say(
       isTouchDevice()
         ? `Left thumb moves. Right thumb jumps. The ${moveName} button is above Jump.${extra ? ` Orange is ${extra}.` : ''}`
         : `Arrow keys or W A S D to move. Space to jump. X or Shift to ${moveName.toLowerCase()}.${extra ? ` C to ${extra.toLowerCase()}.` : ''}`,
@@ -466,7 +474,18 @@ const boot = (): void => {
         if (game.pike?.phase === 'hooked' && (event.what === 'tell' || event.what === 'thrash' || event.what === 'calm' || event.what === 'wasted' || event.what === 'taut')) continue;
         const words = fishingNews(event, isTouchDevice(), level.fishing?.numbers.snap === Infinity, biggest);
         if (words) news(words.text, words.seconds);
-      } else if (event.type === 'fall') screens.say('Back to safety…', 2);
+      } else if (event.type === 'ride') {
+        const words = rideNews(event, game.difficulty);
+        if (words) news(words, 1.8);
+      } else if (event.type === 'course') {
+        const words = courseNews(event, game.hero, game.difficulty, !seen.has('sled'));
+        if (event.what === 'sled') seen.add('sled');
+        if (words) news(words.text, words.seconds);
+      } else if (event.type === 'fall') screens.say(level.hill ? rideFall(events.some((each) => each.type === 'slide' && each.what === 'caught')) : 'Back to safety…', 2);
+      else if (event.type === 'slide') {
+        const words = slideNews(event, game.difficulty);
+        if (words) news(words.text, words.seconds);
+      }
       else if (event.type === 'piece' && event.kind === 'lower' && event.what === 'move' && !seen.has('lowered') && level.stepHints && reachedTop(event.id)) {
         seen.add('lowered');
         news(level.stepHints.lowered, 4);
@@ -509,6 +528,16 @@ const boot = (): void => {
         if (words) news(words, 4);
       } else if (event.type === 'safe') safe = true;
       else if (event.type === 'goal') screens.say(level.goalLine ?? 'You made it!', 4);
+    }
+    // On a hill the safe places are lines of flags.
+    if (level.hill) {
+      // The camera comes round to one side for the ramps: say once what the stick does there.
+      const view = level.hill.plan.views?.find(({ from, to }) => -game.z >= from - 30 && -game.z < to);
+      const words = view && !seen.has(`view-${view.kind}`) ? viewNews(view.kind) : null;
+      if (view) seen.add(`view-${view.kind}`);
+      if (words) news(words, 2.8);
+      if (safe && game.seconds >= newsUntil) screens.say('Past the flags!', 1.6);
+      return;
     }
     if (healedNews && game.returning === 0 && game.seconds >= newsUntil) {
       news(healedNews, 3);

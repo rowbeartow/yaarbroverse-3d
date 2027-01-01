@@ -11,8 +11,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** The helpers in tests/helpers that play the game: the bot, the keyboard player, the fishing bot, and the hero dropped in the water. */
-export const PLAYERS = ['bot', 'keyboard', 'fisher', 'water-exit'];
+/** The helpers in tests/helpers that play the game: the bot, the keyboard player, the fishing bot, the hero dropped in the water, and the bot that rides a hill. */
+export const PLAYERS = ['bot', 'keyboard', 'fisher', 'water-exit', 'rider'];
 
 /** How long one bot-run test may take, in milliseconds: five minutes. The slowest takes about 7 seconds here. */
 export const BOT_RUN_LIMIT = 300_000;

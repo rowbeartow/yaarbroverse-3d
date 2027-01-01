@@ -1,0 +1,12 @@
+{
+  "about": "Where the fingers of Yaarbro's left hand bend, for tools/grip-hands.mjs. In the hand bone's own space: y runs along the fingers, x out of the palm, z toward the thumb. The right hand is its mirror image. Each finger: its knuckle, its middle joint, its tip. The thumb: its root and its tip.",
+  "hands": { "LeftHand": 1, "RightHand": -1 },
+  "fingers": {
+    "Index": [[4, 30, 5], [3.5, 40, 6], [3, 50.6, 8]],
+    "Middle": [[3, 31, -1], [2.5, 41, -1.5], [2, 52, -2]],
+    "Ring": [[1.5, 29, -8], [1, 38, -10], [0.5, 47.4, -12]],
+    "Pinky": [[0.5, 25.5, -14], [0.5, 32, -16.2], [0.5, 38.7, -17.4]]
+  },
+  "thumb": { "bone": [[12.5, 22, 8.5], [18.5, 35.7, 13]], "hinge": [1, 0, 0.1], "past": 7 },
+  "blend": { "knuckle": [3.5, 2], "middle": [2.5, 2], "thumb": [3, 4] }
+}

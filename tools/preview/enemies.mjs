@@ -84,7 +84,7 @@ writeFileSync(join(media, 'enemies.json'), `${JSON.stringify(enemies, null, 2)}\
 
 // The game's forest light, and the turf the banks are covered in.
 writeFileSync(join(media, 'forest.hdr.txt'), readFileSync('public/media/hdri/forest.hdr').toString('base64'));
-const turf = 'assets/textures/aerial_grass_rock/aerial_grass_rock';
+const turf = 'assets/textures/grove_moss/grove_moss';
 await sharp(`${turf}_diff_1k.jpg`).resize(512).jpeg({ quality: 82 }).toFile(join(media, 'turf_color.jpg'));
 await sharp(`${turf}_nor_gl_1k.jpg`).resize(512).jpeg({ quality: 82 }).toFile(join(media, 'turf_normal.jpg'));
 

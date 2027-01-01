@@ -1,6 +1,36 @@
 # Session handoff
 
-Last updated: 2026-12-30. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. The pike fight, the rescue, the lake's gameplay fixes (pull request 113) and Caputo's new movement (114) are live. So are Walblum's kick and Claw Slash (115). So are his seven sound picks (116). Everything under "The record" is as earlier sessions wrote it.
+Last updated: 2026-12-31. Rewritten on 2026-12-04 after two rounds of the owner's playtest notes (2026-12-02 and 2026-12-04; `docs/decisions.md` has every entry), and changed on 2026-12-23 when he played the underwater chase camera and liked it. That camera (pull request 103) is in the game. The pike fight, the rescue, the lake's gameplay fixes (pull request 113) and Caputo's new movement (114) are live. So are Walblum's kick and Claw Slash (115). So are his seven sound picks (116). Everything under "The record" is as earlier sessions wrote it.
+
+## The Selkirks (2026-12-31): the whole mountain, on a branch, waiting for the owner to ride it
+
+"Build the mountain", he said after the second practice slope. The run works from top to finish as both heroes on every difficulty, by either trail. It is on no screen (`TRIALS`); `?level=selkirks` opens it. **It does not merge before he has ridden it and said yes.** Why it is as it is: `docs/decisions.md`, 2026-12-31 (the last entry). Where it is:
+
+- **The level**: `src/levels/selkirks/`. `layout.ts` has the five stretches (`STRETCHES`), the turns (`BENDS`), where the camera rides (`VIEWS`), the avalanche, the flags and everything on the trail; `difficulty.ts` the numbers, and which mountain each difficulty has (`PICKED` overrides it for a play page). What it shares with the practice slope for laying out a trail: `src/levels/ski/lay.ts`.
+- **How the trail turns**: `src/game/bend.ts`. The rules ride the trail straightened out; whatever draws a place on it puts it through `laid` (`src/view/story/bent.ts`).
+- **The avalanche**: rules in `src/game/avalanche.ts`, drawn by `src/view/avalanche.ts`.
+- **The look**: peaks over the top of the hill, seen with the avalanche (`summits` in `src/view/story/mountains.ts`), and a chairlift across the bowl (`src/view/story/lift.ts`, `lift` on the hill's plan).
+- **The download**: 17.6 MB of 20 since the four photographed textures of the first look came out. What is left of that look (the Sandbox and the grove's comparison page) uses the storybook's surfaces.
+- **The cameras**: `SKI_VIEWS` in `src/view/ski-camera.ts`.
+- **Its play page**: `node tools/preview/mountain-play.mjs <folder or file.html>`. What the two rides' pages share is `tools/preview/hill-play.ts`.
+- **The tests**: `tests/selkirks.test.ts`, `tests/bend.test.ts`, `tests/avalanche.test.ts`, `tests/browser/selkirks.spec.ts`.
+- **Still to do**: Beau Flex (`docs/decisions.md` has his picks), its sounds (the avalanche borrows the grove's gust and a thump) and music.
+- **Not known yet**: his lowest frame rate on Hard, his favourite hill, and whether it is fun.
+
+## The practice slope (2026-12-31): on the same branch
+
+
+Step one of the ski level: one hill both heroes ride, to judge riding, steepness and the frame rate on. It is on no screen; `?level=practice-slope` opens it. **It does not merge before the owner has played it and said yes.** He rode the first version the same day; the second answers his notes on it. What he picked for the whole level, Beau Flex as its boss included, his notes, and why the slope is as it is: `docs/decisions.md`, 2026-12-31 (two entries). Where it is:
+
+- **The hill**: `src/game/hill.ts` (the ground, the two trails, the trees), with its shape in `src/levels/practice-slope/layout.ts`.
+- **The riding**: `src/game/ride.ts`. `RIDE` has the numbers for everyone, `RIDER` what differs between the heroes, `SLOPE` in the level's `difficulty.ts` Easy, Normal and Hard, and `HILLS` there the three steepness settings (`ON_TRIAL` picks one, and how turning feels: `TURNS` in `ride.ts`).
+- **What there is to do on it**: `src/game/course.ts` (gates, logs, ice, marmots on sleds and their snowballs), ramps and rocks in `hill.ts`, laid out by `layCourse` in the level's `layout.ts` from the numbers in `difficulty.ts`; `meet` in `game.ts` says what a hit costs.
+- **Yaarbro's hands**: `tools/grip-hands.mjs` puts finger bones in his model as it is in the game, from `tools/yaarbro.hands.json`. Run it again after his model is compressed again. Only skiing closes his hands so far; fishing still holds things at the palms.
+- **What it looks like**: `src/view/story/slope.ts`, the camera `src/view/ski-camera.ts`, the heroes on their skis and board `src/view/ride-pose.ts`, tracks and powder `src/view/ride-snow.ts`, the gates, logs, rocks, ice and ramps `src/view/story/course.ts`, and the marmots on sleds `src/view/sledders.ts` (the scout's own model).
+- **Its play page**: `node tools/preview/slope-play.mjs <folder or file.html>`, with the difficulty (each opens on its own hill: steep, steeper, steepest), the steepness, turning, the camera's height and the hero to pick, and the frame rate with its lowest.
+- **The tests**: `tests/ride.test.ts` rides every hill as both heroes with a bot (`tests/helpers/rider.ts`), `tests/course.test.ts` checks everything on the way down and how often a careless rider is sent back on each difficulty, `tests/ski-camera.test.ts` holds the camera to its numbers, and `tests/browser/slope.spec.ts` rides it in the browsers and checks that the snow is neither blown out nor dark, and `tests/browser/slope-page.spec.ts` opens its play page from a file and changes the hill, hero and difficulty on it.
+- **Not known yet**: whether it is fun, whether it seems steep, and whether the owner's Mac holds 60 on Hard in Safari (the first version went down to 52; what was cut is in `docs/decisions.md`).
+- **After his yes**: take out the steepness settings he did not pick, and the slope becomes the level's ground. No route rule, avalanche, boss, hearts to find, checkpoints beyond the flags, or music of its own yet.
 
 ## Seven new sounds (2026-12-30): live
 
@@ -196,9 +226,9 @@ Built in Blender by script on 2026-11-25:
 ### The roadmap, in the owner's order
 
 1. **Milestone eleven, part two: under way.** The monster pike fight, the rescue, Walblum's kick, Claw Slash and the seven sounds are in (see the top of this page).
-2. **The Bouncing Grove reshaped by the route rule.** Today 92% of it runs away from the camera with no camera turns; it is on the route test's waiting list until then. Plan it the way the lake was planned: a map from above with the camera's facing in each part, for the owner's OK before anything is built.
+2. **Skiing in the Selkirks**, with Yaarbro on skis, Caputo on a snowboard and Beau Flex as the boss: next, ahead of the grove (the owner's picks, 2026-12-30). Step one, the practice slope, is built and waits for him (see the top of this page).
 3. **Simple gripping hands for Yaarbro** (the owner's word, 2026-11-20), before skiing and climbing: one bone that curls his fingers and one for his thumb, on each hand.
-4. Skiing in the Selkirks, with Caputo on a snowboard.
+4. **The Bouncing Grove reshaped by the route rule.** Today 92% of it runs away from the camera with no camera turns; it is on the route test's waiting list until then. Plan it the way the lake was planned: a map from above with the camera's facing in each part, for the owner's OK before anything is built.
 5. Mountain climbing on rock, ice and trees.
 
 ---

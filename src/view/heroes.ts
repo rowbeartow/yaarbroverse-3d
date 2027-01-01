@@ -7,6 +7,7 @@ import type { Group, Object3D, Vector3 } from 'three';
 import type { HeroName } from '../game/hero';
 import type { Assets } from './assets';
 import type { Grips, JawGrip } from './held-tackle';
+import type { RideLook } from './ride-pose';
 import { HERO_MODELS, ModelHero, STAND_IN, wantsStandIn } from './hero-model';
 
 /** What the hero is doing this frame, for the animation. */
@@ -41,6 +42,8 @@ export interface Pose {
   /** How far a log that tips has rocked under a four-legged hero, for the tail that balances him (radians). */
   rock?: number;
   fishing?: { phase: 'aim' | 'cast' | 'wait' | 'hooked' | 'show'; timer: number; reeling: boolean } | null;
+  /** Riding a hill, on skis or a snowboard (see ride-pose.ts). Left out everywhere else. */
+  ride?: RideLook;
   /** How many times the new button has been sent this run (see ability.ts): the hero's clip for it plays each time this goes up. */
   strikes?: number;
 }

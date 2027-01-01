@@ -180,11 +180,20 @@ describe('a ghost stays small', () => {
       steps: 4,
       samples: [
         { x: 0, y: 0, z: 0, facing: 0, grounded: true, rolling: false, pouncing: false, swimming: false, under: false, climbing: false, cut: false },
-        { x: 0, y: 0, z: -900, facing: 0, grounded: true, rolling: false, pouncing: false, swimming: false, under: false, climbing: false, cut: false },
+        { x: 0, y: 0, z: -2000, facing: 0, grounded: true, rolling: false, pouncing: false, swimming: false, under: false, climbing: false, cut: false },
       ],
     };
     expect(encodeGhost(ghost)).toBeNull();
     expect(saveGhost(new FakeStorage(), slot(), ghost)).toBe(false);
+  });
+
+  it('a run down a whole mountain is kept, a little more roughly', () => {
+    const at = (z: number): Ghost['samples'][number] => ({ x: 3.33, y: z / 3, z, facing: 0, grounded: true, rolling: false, pouncing: false, swimming: false, under: false, climbing: false, cut: false });
+    const back = decodeGhost(encodeGhost({ interval: 4, steps: 8, samples: [at(0), at(-611.11), at(-1262.34)] }))!;
+    expect(back.samples[2].z).toBeCloseTo(-1262.34, 1);
+    expect(back.samples[1].y).toBeCloseTo(-203.7, 1);
+    // A unit nobody writes is not read.
+    expect(decodeGhost(JSON.stringify({ ...JSON.parse(encodeGhost({ interval: 4, steps: 4, samples: [at(0), at(-9)] })!), u: 7 }))).toBeNull();
   });
 
   it('a run with nothing in it makes no ghost', () => {

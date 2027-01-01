@@ -187,12 +187,12 @@ export class Materials {
     const set = (name: SetName, look: Look = {}): Lit =>
       make({ ...look, map: assets.sets[name].color, normalMap: assets.sets[name].normal });
 
-    const mossWood = assets.sets.mossWood.color;
-    this.bark = mossy(set('bark', { color: 0xe8d8c8, roughness: 0.92, bump: 1.4 }), mossWood, linear(0xb8e070), 0.7);
-    this.rock = mossy(set('rock', { color: 0xd8d6d0, roughness: 0.88, bump: 1.3 }), mossWood, linear(0xa8d868), 0.6);
-    this.mossTop = set('moss', { color: 0xa2f06c, roughness: 0.97, bump: 1.2 });
-    this.stoneTop = set('rock', { color: 0xf0ece4, roughness: 0.85, bump: 1.1 });
-    // Only the look before the storybook look has this ground, and only a preview page shows it: it makes do with the storybook's.
+    // Only the look before the storybook look is made of these, and only the Sandbox and a preview page show it: it makes do with the storybook's surfaces.
+    const overgrown = assets.sets.groveMoss.color;
+    this.bark = mossy(set('groveBark', { color: 0xe8d8c8, roughness: 0.92, bump: 1.4 }), overgrown, linear(0xb8e070), 0.7);
+    this.rock = mossy(set('groveRock', { color: 0xd8d6d0, roughness: 0.88, bump: 1.3 }), overgrown, linear(0xa8d868), 0.6);
+    this.mossTop = set('groveMoss', { color: 0xa2f06c, roughness: 0.97, bump: 1.2 });
+    this.stoneTop = set('groveRock', { color: 0xf0ece4, roughness: 0.85, bump: 1.1 });
     this.ground = set('groveFloor', { color: 0xc8dcb8, roughness: 0.96 });
 
     this.rings = make({ map: ringsPicture(), roughness: 0.82 });

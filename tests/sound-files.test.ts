@@ -5,9 +5,10 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RESCUE_RINGS } from '../src/audio/game-sounds';
 import { MIX, SOUNDS, SOUND_LIMITS, soundFiles, type SoundDef } from '../src/audio/sounds';
-import { LEVELS } from '../src/levels';
+import { LEVELS as LISTED, TRIALS } from '../src/levels';
 import { RECIPES } from '../src/audio/synth';
 
+const LEVELS = [...LISTED, ...TRIALS];
 const FOLDER = 'assets/audio';
 const onDisk = readdirSync(FOLDER).sort();
 const defs = Object.values(SOUNDS) as SoundDef[];

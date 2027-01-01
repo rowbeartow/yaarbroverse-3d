@@ -21,6 +21,7 @@ import {
   PointsMaterial,
   SphereGeometry,
   type Material,
+  type Vector3,
 } from 'three';
 import type { Level } from '../game/level';
 import type { Materials } from './materials';
@@ -433,6 +434,8 @@ export interface Forest {
   setDetail(share: number): void;
   /** True when the surroundings draw the lake bed under the level's pools, so the pools leave out their own rock basins. */
   lakeBed?: boolean;
+  /** Puts what is far off where it belongs for a camera at this place, for surroundings with a valley below. */
+  place?(camera: Vector3): void;
   /** Where the haze begins and where it hides everything, in metres from the camera, when not the forest's mist. */
   fog?: { near: number; far: number };
 }

@@ -60,6 +60,20 @@ export const LAKE_AIR: AirLook = {
   water: 0,
 };
 
+/** High on a ski slope: thin clear air and a sun ahead and to the left, so the hill's shadows lie across the trail. */
+export const SLOPE_AIR: AirLook = {
+  sun: new Vector3(-0.62, 0.5, -0.6).normalize(),
+  light: new Vector3(-0.66, 0.62, -0.42).normalize(),
+  gold: new Color(0xffe3bd).multiplyScalar(1.05),
+  blue: new Color(0xa9cdee),
+  deep: new Color(0x6f9fcc),
+  thick: 0.0016,
+  near: 60,
+  valley: -9000,
+  falling: 0,
+  water: null,
+};
+
 export const AIR = {
   uniforms: {
     /** Toward the sun. */

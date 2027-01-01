@@ -17,6 +17,9 @@ import { PIKE, dragPike, hookPike, lineNumbers, newPike, pikeFighting, pikeUp, r
 import { slideRound, wallsAt } from './reef';
 import { RESCUE, completeRescue, logAt, newRescue, rescueReady, stepRescue, type Rescue, type RescuePhase } from './rescue';
 import { HANG, ROPE, grab, handOf, handSpeed, letGo, newRope, ropeInReach, stepHeld, stepLoose, type RopeState } from './rope';
+import { newSlide, resetSlide, stepSlide, type SlideEvent, type SlideState } from './avalanche';
+import { newCourse, onIce, resetCourse, stepCourse, type CourseEvent, type CourseState, sledUp, strikeSled } from './course';
+import { lost, newRide, offTree, stepRide, tumble, type RideEvent, type RideState } from './ride';
 import { SWIM, climbOut, inWater, inWeeds, keepInWater, waterAt, type Water } from './swim';
 
 /** What the player is asking for during one step. */
@@ -100,6 +103,12 @@ export type GameEvent =
   | ({ type: 'piece' } & PieceEvent)
   /** Picked up a huckleberry or a hidden leaf (see collect.ts). `found` is how many of that kind this run has now. */
   | { type: 'pickup'; id: string; kind: PickupKind; found: number }
+  /** Riding a hill (see ride.ts): a trick landed, a trick that did not come round, or a tree. Jumps and landings are reported as on foot. */
+  | ({ type: 'ride' } & Extract<RideEvent, { what: 'trick' | 'crash' | 'tree' }>)
+  /** On the way down a hill (see course.ts): a gate, a log, a marmot on a sled or a snowball. */
+  | ({ type: 'course' } & CourseEvent)
+  /** The avalanche (see avalanche.ts): broke loose, is right behind, caught the hero, or has spent itself. */
+  | ({ type: 'slide' } & SlideEvent)
   /** Something happened at the fishing spot (see fishing.ts). */
   | ({ type: 'fishing' } & FishingEvent)
   | { type: 'goal' };
@@ -135,6 +144,9 @@ export interface Summary {
 const EPSILON = 1e-4;
 /** How far down a hero walking on a tilted surface keeps to it in one step. */
 const STICK_DOWN = 0.3;
+
+/** How much of its hold on the snow an edge keeps on ice. */
+const ICE_HOLDS = 0.1;
 
 export class Game {
   readonly level: Level;
@@ -180,6 +192,12 @@ export class Game {
   readonly rescue: Rescue | null;
   /** The new button, for a hero who has won it (see ability.ts), or null. */
   readonly ability: AbilityState | null;
+  /** How the hero is riding (see ride.ts), on a level with a hill to ride, or null. */
+  readonly ride: RideState | null;
+  /** What there is on the way down the hill and how it stands (see course.ts), on a level with a course, or null. */
+  readonly course: CourseState | null;
+  /** The hill's avalanche and how it stands (see avalanche.ts), on a level with one, or null. */
+  readonly slide: SlideState | null;
   /** Hearts left, and hearts lost over the whole run. */
   hearts: number;
   heartsLost = 0;
@@ -189,6 +207,8 @@ export class Game {
   stunned = 0;
   /** Out of hearts: counts down to going back to the last safe bank. */
   fainting = 0;
+  /** Under the avalanche: back to the flags at the end of this step. */
+  private buried = false;
   /** The level's fishing spot as it is now (see fishing.ts), or null when the level has none. */
   readonly fishing: FishingState | null;
   /** Whether Jump was held on the last step, so that one press of it stops fishing once. */
@@ -265,6 +285,9 @@ export class Game {
     this.pike = level.pike ? newPike(level.pike) : null;
     this.rescue = level.rescue ? newRescue(level.rescue) : null;
     this.ability = options.ability ? newAbility() : null;
+    this.ride = level.hill && level.ride ? newRide(level.ride) : null;
+    this.course = level.course ? newCourse(level.course) : null;
+    this.slide = level.slide ? newSlide() : null;
     const under = surfaceBelow(level, this.x, this.z, this.y, MOVE.footRadius);
     this.groundId = under ? under.id : null;
     this.safeSpot = { ...level.spawn, id: under?.safe ? under.id : null };
@@ -298,6 +321,18 @@ export class Game {
     const z = s.safeAt?.z ?? s.z;
     Object.assign(this, { x, y: s.top, z, vx: 0, vy: 0, vz: 0, grounded: true, groundId: s.id });
     this.safeSpot = { x, y: s.top, z, id: s.id };
+  }
+
+  /** Starts the run `s` metres down the hill at `x` across it, as if the level began there: for a preview page. Does nothing on a level with no hill. */
+  startDown(s: number, x: number): void {
+    const { hill } = this.level;
+    if (!hill || !this.ride) return;
+    const z = -Math.max(0, Math.min(hill.plan.finish - 10, s));
+    Object.assign(this, { x, y: hill.ground(x, z), z });
+    this.ride.flag = hill.plan.flags.filter((flag) => flag < -z).length - 1;
+    this.safeSpot = { x, y: this.y, z, id: null };
+    if (this.course && this.level.course) resetCourse(this.course, this.level.course, -z);
+    if (this.slide && this.level.slide) resetSlide(this.slide, this.level.slide.spot, -z);
   }
 
   /** The pool the hero is swimming in, if any. */
@@ -432,6 +467,12 @@ export class Game {
     this.swinging = null;
     this.lastRope = null;
     this.thrown = false;
+    if (this.ride) {
+      Object.assign(this.ride, newRide(this.ride.numbers), { flag: this.ride.flag, tricks: this.ride.tricks, fastest: this.ride.fastest });
+      this.groundId = null;
+      if (this.course && this.level.course) resetCourse(this.course, this.level.course, -this.z);
+      if (this.slide && this.level.slide) resetSlide(this.slide, this.level.slide.spot, -this.z);
+    }
     for (const rope of this.ropes) Object.assign(rope, newRope(rope.rope));
     // Tipping logs and crumbling moss are as they were at the start.
     resetPieces(this.level.solids);
@@ -559,7 +600,10 @@ export class Game {
         this.events.push({ type: 'rope', id: within.rope.id, what: 'grab' });
       }
     }
-    if (this.swinging) {
+    if (this.ride) {
+      this.rideOn(moveX, moveZ, jumpHeld && !jumpWasHeld, !frozen && Boolean(input.move), frozen, dt);
+      this.moveWasHeld = Boolean(input.move);
+    } else if (this.swinging) {
       this.swingOn(this.swinging, jumpHeld && !jumpWasHeld, dt);
       this.moveWasHeld = Boolean(input.move);
     } else if (this.swimming || this.climbing > 0) {
@@ -896,7 +940,9 @@ export class Game {
     }
     const reach = leaf.radius + MOVE.bodyRadius;
     const distanceSquared = (this.x - leaf.x) ** 2 + (middleY - leaf.y) ** 2 + (this.z - leaf.z) ** 2;
-    if (distanceSquared <= reach * reach && this.goalOpen) {
+    // A ride ends at the finish line, however far to the side of the leaf the hero crosses it.
+    const finished = this.ride && level.hill ? -this.z >= level.hill.plan.finish : distanceSquared <= reach * reach;
+    if (finished && this.goalOpen) {
       this.complete = true;
       // Reaching the leaf and whoever waits beside it is one moment.
       if (this.rescue) {
@@ -908,8 +954,9 @@ export class Game {
     }
 
     // A fall: back to the last safe bank, with the hearts the hero had.
-    if (this.y < level.fallY) {
+    if (this.ride && level.hill ? this.buried || lost(this, level.hill) : this.y < level.fallY) {
       this.falls += 1;
+      this.buried = false;
       this.events.push({ type: 'fall' });
       this.toSafeSpot();
       return;
@@ -1083,6 +1130,7 @@ export class Game {
     const { boss, pike } = this;
     if (boss && bossFighting(boss)) targets.push({ key: 'boss', x: boss.x, y: boss.y + boss.spot.height / 2, z: boss.z, radius: boss.spot.radius });
     if (pike && pikeUp(pike)) targets.push({ key: 'pike', x: pike.x, y: pike.y, z: pike.z, radius: PIKE.radius });
+    for (const sled of this.course?.sledders ?? []) if (sledUp(sled)) targets.push({ key: `sled:${sled.spot.id}`, x: sled.x, y: sled.y + 0.8, z: sled.z, radius: 0.7 });
     return targets;
   }
 
@@ -1094,7 +1142,7 @@ export class Game {
     const pressed = held && !state.held && free;
     state.held = held;
     const how = ABILITY_STRIKE[this.hero];
-    for (const event of stepAbility(state, this, pressed, this.abilityTargets(), dt)) {
+    for (const event of stepAbility(state, this, pressed, this.abilityTargets(), dt, this.ride ? { x: this.vx * dt, y: this.vy * dt, z: this.vz * dt } : null)) {
       this.events.push({ type: 'ability', ...event });
       if (event.what !== 'reach') continue;
       const { x: alongX, z: alongZ } = state.heading;
@@ -1122,6 +1170,11 @@ export class Game {
         this.events.push({ type: 'pike', id, what: 'hit', how, left: pike.health });
         if (phase === 'beaten') this.pikeBeaten();
         else this.events.push({ type: 'pike', id, what: 'phase', phase });
+      } else if (event.target.startsWith('sled:')) {
+        const sled = this.course?.sledders.find((each) => `sled:${each.spot.id}` === event.target);
+        if (!sled || !this.ride) continue;
+        strikeSled(sled, this.ride, this);
+        this.events.push({ type: 'course', what: 'sled', id: sled.spot.id, did: 'beaten' });
       } else {
         const enemy = this.enemies.find((each) => `enemy:${each.spot.id}` === event.target);
         const phase = enemy ? strikeEnemy(enemy, alongX, alongZ) : null;
@@ -1130,6 +1183,99 @@ export class Game {
         this.events.push({ type: 'enemy', id: enemy.spot.id, kind: enemy.kind, phase }, { type: 'strike', id: enemy.spot.id, kind: enemy.kind, how, left: enemy.hits });
       }
     }
+  }
+
+  /** One step of riding the level's hill (see ride.ts), and what a tree or a missed trick costs. */
+  private rideOn(moveX: number, moveZ: number, jumpPressed: boolean, moveHeld: boolean, frozen: boolean, dt: number): void {
+    const { ride } = this;
+    const { hill } = this.level;
+    if (!ride || !hill) return;
+    const input = { steer: moveX, lean: moveZ, jumpPressed, move: moveHeld, movePressed: moveHeld && !this.moveWasHeld };
+    const before = -this.z;
+    ride.holds = this.level.course && this.grounded && onIce(this.level.course, this.x, this.z) ? ICE_HOLDS : 1;
+    // A hit takes a rider's buttons for as long as the tumble lasts, not their speed: only a fall or fainting stops them.
+    for (const event of stepRide(ride, this, hill, input, this.returning > 0, this.complete || this.fainting > 0, dt)) {
+      if (event.what === 'jump') this.events.push({ type: 'jump' });
+      else if (event.what === 'spring') {
+        this.movesUsed += 1;
+        this.events.push({ type: 'pounce' });
+      } else if (event.what === 'land') this.events.push(event.hard > 13 ? { type: 'land', heavy: true } : { type: 'land' });
+      else {
+        this.events.push({ type: 'ride', ...event });
+        if (event.what === 'tree') this.hitTree(event.tree.x, event.tree.z, event);
+        // A trick that lands wrong is a tumble; on Hard it costs a heart as well.
+        else if (event.what === 'crash') {
+          if (ride.numbers.landing === 'line-up') this.crashed(this.x, this.z);
+          tumble(ride, this);
+        }
+      }
+    }
+    if (this.course && this.level.course) this.meet(this.course, before, frozen, dt);
+    if (this.slide && this.level.slide) {
+      const { spot, numbers } = this.level.slide;
+      const safe = frozen || this.complete || this.fainting > 0 || this.returning > 0;
+      for (const event of stepSlide(this.slide, spot, numbers, ride.numbers.top, -this.z, safe, dt)) {
+        this.events.push({ type: 'slide', ...event });
+        if (event.what === 'caught') this.buried = true;
+      }
+    }
+    this.rolling = false;
+    // Riding past a line of flags makes it the place a fall goes back to.
+    const { flags } = hill.plan;
+    const next = ride.flag + 1;
+    if (next < flags.length && -this.z >= flags[next] && this.grounded && !frozen) {
+      ride.flag = next;
+      const z = -flags[next];
+      const x = hill.sideAt(-z, this.x).middle(-z);
+      this.safeSpot = { x, y: hill.ground(x, z), z, id: `flag-${next + 1}` };
+      this.events.push({ type: 'safe', solidId: `flag-${next + 1}` });
+    }
+  }
+
+  /** A rider has hit a tree: turned aside on every difficulty, and down with a heart gone on Normal and Hard. */
+  private hitTree(x: number, z: number, event: Extract<RideEvent, { what: 'tree' }>): void {
+    const { ride } = this;
+    if (!ride) return;
+    offTree(ride, this, event.tree);
+    if (ride.numbers.tree === 'bump' || !this.crashed(x, z)) return;
+    tumble(ride, this);
+  }
+
+  /** One step of what there is on the way down (see course.ts), and what running into it costs. */
+  private meet(course: CourseState, before: number, frozen: boolean, dt: number): void {
+    const { ride } = this;
+    const { hill } = this.level;
+    if (!ride || !hill || !this.level.course) return;
+    const rams = ride.tucked || ride.springing;
+    for (const event of stepCourse(course, this.level.course, ride, this, hill, before, rams, frozen || this.complete || this.fainting > 0, dt)) {
+      this.events.push({ type: 'course', ...event });
+      const runsInto = event.what === 'log' || (event.what === 'sled' && event.did === 'bumped');
+      if (!runsInto && !(event.what === 'snowball' && event.did === 'hit')) continue;
+      const { tree } = ride.numbers;
+      // A log or a marmot costs what a tree does, and throws the hero over the top of it. A snowball only slows, short of Hard.
+      const keeps = runsInto ? { bump: 0.6, tumble: 0.4, stop: 0.25 }[tree] : { bump: 0.8, tumble: 0.65, stop: 0.4 }[tree];
+      this.vx *= keeps;
+      this.vz *= keeps;
+      if (event.what === 'log') {
+        this.vy = Math.max(this.vy, 3.2);
+        this.grounded = false;
+      }
+      if (tree === 'bump' || !this.crashed(this.x, this.z)) continue;
+      if (runsInto || tree === 'stop') tumble(ride, this);
+    }
+  }
+
+  /** Costs a rider a heart without throwing them: the ride says what a crash does to their speed. False while nothing can hurt them. */
+  private crashed(x: number, z: number): boolean {
+    const { vx, vy, vz, grounded } = this;
+    if (!this.hurt(x, z)) return false;
+    Object.assign(this, { vx, vy, vz, grounded });
+    this.stunned = 0;
+    this.knocked = false;
+    // `hurt` reports itself next step; say it now, so nothing waits a step.
+    this.events.push(...this.pending);
+    this.pending = [];
+    return true;
   }
 
   /** Standing on a safe solid makes it the place a fall returns the hero to. */

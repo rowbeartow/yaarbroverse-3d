@@ -1158,3 +1158,64 @@ The owner's words: "Sound picks: Pike hooked A, Line snaps A, Pike surfacing B, 
 - **Room for them**: one ground texture is gone from the download. Only the look before the storybook look used it, which no player sees; the preview pages that still show that look have the storybook's ground in its place.
 
 Supersedes: the borrowed sounds of 2026-11-26 and 2026-12-27 for these seven moments.
+
+## 2026-12-31: The ski level's picks, and a practice slope to judge riding on
+
+The owner's words, of 2026-12-30 and 2026-12-31: "Plan the ski level". Then, on a board of choices: "The mountain C, Speed A, Caputo's board A, In the air A, The big danger A, Who gets in your way A, The ending C, One for the grown-up A. Our own idea: I don't love the ending options. I think he should battle Beau Flex who has a snowball cannon/gun. Morlock would be my second choice, which could also be cool if we want to save Beau for later levels. Also, the options are all for Caputo. I would want Yaarbro to be playable as well." Then, on a board about that fight: "Where you fight A, How you get him A, His biggest trick A, When he loses A. Our own idea: It needs to seem steep. In the preview, it looks flat." Then "Yes, install and start", to a practice slope being built.
+
+What he picked:
+
+- **The mountain**: green and black trails that fork and come back together, so each player takes the one that suits them.
+- **Speed**: the hill does the pulling. A rider steers and slows.
+- **Caputo rides a snowboard with all four paws on it.** Yaarbro skis. Both can play the whole level.
+- **In the air**: tricks. **The big danger**: an avalanche. **In the way**: marmots on sleds.
+- **The ending is a fight with Beau Flex**: chased down the last slope on his sled, hit when his snowball cannon runs empty, a giant snowball for his biggest trick, and he rolls away inside it, so that he can come back. Morlock is kept for a later level.
+- **The ski level comes before the grove is reshaped.**
+- **It has to seem steep.** That comes first.
+
+The practice slope is step one: one hill with nothing on it but trees, huckleberries and two trails, for the owner to judge whether riding is fun, whether it seems steep and whether it holds 60 frames a second. It is on no screen of the game, and it does not merge before he has played it and said yes. The rest here is Claude's calls:
+
+- **What makes it seem steep**: it is steep (30 to 42 degrees on its steepest part, with three settings to pick from), the way down goes over edges that hide what is past them, the camera sits low and tips down with the hill, and there is a lake in a valley far below that comes up as the hero goes down.
+- **The two heroes are equals**: the same top speed, jump and hearts. Yaarbro turns wide and steady, is sooner on his way after a crash, and tucks for speed. Caputo turns sharp and quick, and pounces.
+- **Tricks**: a direction held in the air. Easy always lands them, Normal finishes one that is nearly round, and on Hard it has to be lined up.
+- **Trees**: a bump on Easy, a tumble and a heart on Normal and Hard. A tree that has been hit lets the hero by, so nobody is stuck behind one.
+- **The edge of the trail** is a bank on Easy, deep snow on Normal and a drop on Hard.
+- **Yaarbro skis without poles for now**: gripping hands come before poles (his word of 2026-11-20).
+- **Nothing was added to the download**: snow, skis, board, flags and the sound of sliding are all made in code, and the music is the grove's until the level has its own.
+
+Supersedes: the roadmap's order of 2026-12-04, for skiing and the grove's new shape.
+
+## 2026-12-31: The practice slope, second version: turning, poles, a real pounce, and something to do on the way down
+
+The owner's words, after riding the first version: "Feels pretty close. Turning could use a little work, and definitely needs poles. Caputo - X and Space seem to be the same." Then: "Turning was either huge turns or too small to make the adjustments. Both felt WAY too easy with boring obstacles and action. Went from 52-60." He named no hill as the best, so all three stay. Claude's calls on each:
+
+- **Turning**: a tap moves a hero over about half a metre, and a hold builds into a wide carve, with nothing missing in between. Half the trouble was the slide: a hero went on sideways for most of a second after the key was let go, and most of a turn happened then. It is less than half that now. A second, wider feel is on the play page to compare.
+- **Poles for Yaarbro, and fingers to hold them**: nine bones added to each hand of the model he already has, so nothing about how he looks or moves elsewhere has changed. He plants the inside pole in each turn and pushes off with both when he is slow.
+- **Caputo's pounce is a lunge and no longer a second jump**: 0.7 m high where his jump is 2.4 m, at up to nine metres a second faster, paws out. Pressed in the air it is a dive back to the snow.
+- **Something to do every second or two**, on a hill nearly twice as long: gates to ride between, each a push, rocks and logs to dodge or jump, ice that will not hold an edge, ramps, and marmots on sleds who come out in front and throw snowballs back (his pick of who gets in the way). Tuck or pounce into one that is out of breath and he is off his sled. The avalanche is not in: the marmots try out the dodging first.
+- **How hard**: Easy costs no hearts, whatever a rider does. On Normal a careless test rider is sent back to the flags about three or four times. On Hard about ten times, and often is not down in two and a half minutes, where a skilled one is sent back about once. `tests/course.test.ts` holds it to that.
+- **Rings on the snow show where snowballs land on Easy only**, as with every enemy's aim (his rule for Normal and Hard).
+- **Fair**: a marmot never throws at a hero who is in the air, down or hardly moving, nor on the heels of another's snowball.
+- **The frame rate**: the snow and the valley behind it worked out their patterns afresh for every dot of the picture, the valley even where the hill hid it. The patterns come from one small picture now, what is hidden is not drawn, the snow is lit in a simpler way, and only the nearest firs are drawn in full. Only the owner's Mac can say what it holds.
+
+Supersedes: the first version's riding without poles, its hill "with nothing on it but trees, huckleberries and two trails", and its pounce.
+
+## 2026-12-31: The mountain, top to bottom
+
+The owner's words, after the second practice slope: "Build the mountain". He did not say which hill he liked best, whether it held 60, or whether it was fun, so each difficulty keeps the hill it opened on (Easy steep, Normal steeper, Hard steepest) and the play page can still change it. The rest here is Claude's calls:
+
+- **The level is The Selkirks**: 1,250 m of trail dropping about 390 m on Easy, 490 m on Normal and 590 m on Hard. Five stretches: first turns, the fork, the ramps, the avalanche, marmot meadow. Two to two and a half minutes on Easy, under two on Normal, about a minute and a half on Hard.
+- **The trail turns over the mountain.** The rules still ride it as if it ran straight, and everything that draws it bends it (`src/game/bend.ts`). In a turn the hero swings toward the outside.
+- **The camera moves round**, so that not all of it runs away from the camera (the route rule of 2026-11-15): from the side over the ramps, so the jumps are seen, and from in front with the avalanche behind the hero. What the stick means follows the picture.
+- **The route rule on a hill**: a hill is ridden at ten times a walk's pace, so its turns are long ones, and the camera rides along, so a hero crosses the picture one way only for now. `tests/selkirks.test.ts` holds it to at least a fifth of the way across the picture, 8% toward the camera and five turns. The chase after Beau Flex is the place for a stretch the other way.
+- **The avalanche**: on Easy it roars up close behind and never catches anyone. On Normal it catches a hero who stops or falls twice. On Hard one tumble can be enough. Being caught is a fall, back to the flags above it. There are no flags within it: a hero set down there from a standstill could not get away.
+- **Walblum's kick and Claw Slash work on the marmots**, from a little further off than on foot, and fly along with a hero who is moving.
+- **Three hidden leaves**: over the black trail's second edge, over the last big ramp, and against the bank at the edge of the green trail in the meadow.
+- **The far snow is drawn from a quarter of the corners**, so the mountain costs no more triangles to draw than the practice slope did.
+- **Peaks over the avalanche and a chairlift across the bowl.** The peaks make the mountain stand over a hero riding toward the camera; the lift's towers stand straight up, which shows how the snow tilts.
+- **The first look's four photographed textures are out of the download** (2.1 MB). No player has seen them since the storybook look.
+- **The avalanche has a roar made in code**, until the owner picks its sound.
+- **A ghost of a long run is kept to the nearest 5 cm** and not 2, so that it reaches the bottom of the mountain.
+- **The practice slope stays** as the small bed the riding rules are tested on.
+
+Supersedes: none.

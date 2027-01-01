@@ -147,6 +147,8 @@ interface LeafLook {
   tone?: number;
   /** How much fuller the picture is made for each halving in the distance. */
   fill?: number;
+  /** How much snow lies on what faces the sky, 0 to 1. */
+  snow?: number;
 }
 
 /** The soft light on leaves: from the sky, from the sunny side, and thrown up from the ground. */
@@ -163,7 +165,7 @@ const LEAF_LIGHT = {
  */
 const leafy = (simple: boolean, look: LeafLook): MeshLambertMaterial => {
   const material = new MeshLambertMaterial({ map: look.map ?? null, color: look.tone ?? 0xffffff, side: DoubleSide, vertexColors: look.painted ?? false, alphaTest: look.map ? 0.45 : 0 });
-  patched(material, `leafy:${simple}:${JSON.stringify([look.sway, look.speed, look.parts, look.glow, look.fill])}`, (shader) => {
+  patched(material, `leafy:${simple}:${JSON.stringify([look.sway, look.speed, look.parts, look.glow, look.fill, look.snow])}`, (shader) => {
     shader.uniforms.uWindTime = WIND.time;
     shader.uniforms.uFeet = FEET;
     shader.uniforms.uLeafSky = LEAF_LIGHT.sky;
@@ -245,7 +247,11 @@ void RE_Direct_Leaf( const in IncidentLight directLight, const in vec3 geometryP
 	}`,
       )
       // Both faces of a leaf are lit as the shape says, not turned round for the back.
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n\tnormal *= faceDirection;\n#endif');
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n\tnormal *= faceDirection;\n#endif${
+        look.snow
+          ? `\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.74, 0.80, 0.90 ), ${look.snow.toFixed(2)} * smoothstep( 0.45, 0.8, inverseTransformDirection( normal, viewMatrix ).y + ( vLight - 0.6 ) * 0.5 ) );`
+          : ''
+      }`);
   });
   return material;
 };
@@ -277,6 +283,8 @@ export class StoryMaterials {
   readonly stem: Lit;
   /** Boughs. */
   readonly boughs: MeshLambertMaterial;
+  /** Boughs with snow lying on them. */
+  readonly snowBoughs: MeshLambertMaterial;
   /** Ferns, bushes and flowers. */
   readonly plants: MeshLambertMaterial;
   /** Moss that spills over an edge. */
@@ -337,6 +345,7 @@ export class StoryMaterials {
 
     const map = assets.foliage;
     this.boughs = leafy(simple, { map, sway: 0.22, speed: 0.8, glow: 0.7, tone: 0xc4d2c4 });
+    this.snowBoughs = leafy(simple, { map, sway: 0.16, speed: 0.8, glow: 0.35, tone: 0xaebcb8, snow: 0.92 });
     this.plants = leafy(simple, { map, sway: 0.13, speed: 1.2, glow: 0.6 });
     this.hanging = leafy(simple, { map, sway: 0.1, speed: 0.9, glow: 0.18, tone: 0xc4cf9c });
     this.beards = leafy(simple, { map, sway: 0.12, speed: 0.9, glow: 0.3, tone: 0xc9d3bd, fill: 0.05 });
@@ -345,13 +354,13 @@ export class StoryMaterials {
 
   /** Every material, for settings that apply to all of them. */
   all(): Lit[] {
-    return [this.bark, this.moss, this.rock, this.side, this.floor, this.shore, this.bed, this.granite, this.drift, this.wood, this.rings, this.cap, this.gills, this.stem, this.boughs, this.plants, this.hanging, this.beards, this.blades];
+    return [this.bark, this.moss, this.rock, this.side, this.floor, this.shore, this.bed, this.granite, this.drift, this.wood, this.rings, this.cap, this.gills, this.stem, this.boughs, this.snowBoughs, this.plants, this.hanging, this.beards, this.blades];
   }
 
   /** Whether leaf edges are blended by the samples of each pixel, or simply cut. */
   setSamples(samples: number): void {
     const soft = samples > 0;
-    for (const material of [this.boughs, this.plants, this.hanging, this.beards]) {
+    for (const material of [this.boughs, this.snowBoughs, this.plants, this.hanging, this.beards]) {
       if (material.alphaToCoverage === soft) continue;
       material.alphaToCoverage = soft;
       material.needsUpdate = true;
