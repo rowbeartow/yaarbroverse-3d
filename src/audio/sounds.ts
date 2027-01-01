@@ -291,6 +291,12 @@ export const SOUNDS = {
     what: 'A soft hiss of snow under skis or a board, louder the faster the ride and in a turn, and gone in the air. Made in code.',
     source: { synth: 'snowSlide' },
   },
+  avalanche: {
+    home: SNOW,
+    group: 'World', label: 'Avalanche', mix: 'cue', level: -2, loop: true,
+    what: 'A deep roar for as long as the avalanche comes down, louder the nearer it is. Made in code, until the owner picks one.',
+    source: { synth: 'avalanche' },
+  },
   mossRustle: {
     home: GROVE,
     group: 'World', label: 'Moss about to crumble', mix: 'cue', level: -3, vary: 0.06,

@@ -1212,6 +1212,10 @@ The owner's words, after the second practice slope: "Build the mountain". He did
 - **Walblum's kick and Claw Slash work on the marmots**, from a little further off than on foot, and fly along with a hero who is moving.
 - **Three hidden leaves**: over the black trail's second edge, over the last big ramp, and against the bank at the edge of the green trail in the meadow.
 - **The far snow is drawn from a quarter of the corners**, so the mountain costs no more triangles to draw than the practice slope did.
+- **Peaks over the avalanche and a chairlift across the bowl.** The peaks make the mountain stand over a hero riding toward the camera; the lift's towers stand straight up, which shows how the snow tilts.
+- **The first look's four photographed textures are out of the download** (2.1 MB). No player has seen them since the storybook look.
+- **The avalanche has a roar made in code**, until the owner picks its sound.
+- **A ghost of a long run is kept to the nearest 5 cm** and not 2, so that it reaches the bottom of the mountain.
 - **The practice slope stays** as the small bed the riding rules are tested on.
 
 Supersedes: none.

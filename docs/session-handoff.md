@@ -9,10 +9,12 @@ Last updated: 2026-12-31. Rewritten on 2026-12-04 after two rounds of the owner'
 - **The level**: `src/levels/selkirks/`. `layout.ts` has the five stretches (`STRETCHES`), the turns (`BENDS`), where the camera rides (`VIEWS`), the avalanche, the flags and everything on the trail; `difficulty.ts` the numbers, and which mountain each difficulty has (`PICKED` overrides it for a play page). What it shares with the practice slope for laying out a trail: `src/levels/ski/lay.ts`.
 - **How the trail turns**: `src/game/bend.ts`. The rules ride the trail straightened out; whatever draws a place on it puts it through `laid` (`src/view/story/bent.ts`).
 - **The avalanche**: rules in `src/game/avalanche.ts`, drawn by `src/view/avalanche.ts`.
+- **The look**: peaks over the top of the hill, seen with the avalanche (`summits` in `src/view/story/mountains.ts`), and a chairlift across the bowl (`src/view/story/lift.ts`, `lift` on the hill's plan).
+- **The download**: 17.6 MB of 20 since the four photographed textures of the first look came out. What is left of that look (the Sandbox and the grove's comparison page) uses the storybook's surfaces.
 - **The cameras**: `SKI_VIEWS` in `src/view/ski-camera.ts`.
 - **Its play page**: `node tools/preview/mountain-play.mjs <folder or file.html>`. What the two rides' pages share is `tools/preview/hill-play.ts`.
 - **The tests**: `tests/selkirks.test.ts`, `tests/bend.test.ts`, `tests/avalanche.test.ts`, `tests/browser/selkirks.spec.ts`.
-- **Still to do**: more of the Selkirks' look, room in the download, Beau Flex (`docs/decisions.md` has his picks), its sounds (the avalanche borrows the grove's gust and a thump) and music. Before it goes on the level list: a ghost keeps places only within 655 m of the start (`REACH` in `src/game/ghost.ts`), and this run is twice as long.
+- **Still to do**: Beau Flex (`docs/decisions.md` has his picks), its sounds (the avalanche borrows the grove's gust and a thump) and music.
 - **Not known yet**: his lowest frame rate on Hard, his favourite hill, and whether it is fun.
 
 ## The practice slope (2026-12-31): on the same branch

@@ -2,6 +2,8 @@
 // mute works and is remembered, and what the rules report turns into the
 // right sounds. A stand-in speaker writes down what it is asked to do.
 
+import { AVALANCHE } from '../src/levels/selkirks/layout';
+import { SELKIRKS_LEVEL } from '../src/levels/selkirks/level';
 import { describe, expect, it } from 'vitest';
 import { GameSounds, FAR, LAPPING, NEAR, RESCUE_RINGS, STROKE, byDistance, lappingAt, splashVolume } from '../src/audio/game-sounds';
 import { buildLake } from '../src/levels/cocolalla/layout';
@@ -305,6 +307,23 @@ describe('what the game sounds like', () => {
     expect(speaker.names().filter((name) => name.startsWith('step'))).toEqual([]);
     run({ moveX: 0, moveZ: 0, jump: false }, 0.2);
     expect(speaker.loops.get('roll')).toBe(0);
+  });
+
+  it('the avalanche roars while it comes down, louder the nearer it is, and not before or long after', () => {
+    const level = SELKIRKS_LEVEL.build('easy');
+    const game = new Game(level, 'easy', 'Yaarbro');
+    const { speaker, run } = listening(game);
+    game.startDown(AVALANCHE.from - 12, level.hill!.plan.sides[0].middle(AVALANCHE.from - 12));
+    run({ moveX: 0, moveZ: 0, jump: false }, 0.1);
+    expect(speaker.loops.get('avalanche') ?? 0).toBe(0);
+    while (game.slide!.phase === 'waiting') run({ moveX: 0, moveZ: 0, jump: false }, 0.1);
+    const far = speaker.loops.get('avalanche')!;
+    expect(far).toBeGreaterThan(0.3);
+    run({ moveX: 0, moveZ: 1, jump: false }, 5);
+    expect(speaker.loops.get('avalanche')).toBeGreaterThan(far);
+    game.startDown(AVALANCHE.to + 20, 0);
+    run({ moveX: 0, moveZ: 0, jump: false }, 0.1);
+    expect(speaker.loops.get('avalanche')).toBe(0);
   });
 
   it("Caputo's pounce", () => {

@@ -53,8 +53,9 @@ export interface GhostPose extends GhostSample {
 
 export const GHOST_MAX_SAMPLES = 2400;
 export const GHOST_FIRST_INTERVAL = 4;
-/** Places are kept to the nearest 2 cm, measured from the first sample. */
+/** Places are kept to the nearest 2 cm, measured from the first sample; on a run that goes further than that can say (a mountain), to the nearest 5 cm. */
 const UNIT = 50;
+const LONG_UNIT = 20;
 const REACH = 32767;
 const BYTES = 8;
 
@@ -197,23 +198,25 @@ const fromText = (text: string): Uint8Array | null => {
 
 /**
  * A ghost as text for the browser's storage. Null when it cannot be kept: the
- * run wandered further from its start than a sample can say (about 650 m).
+ * run wandered further from its start than a sample can say (about 1,600 m).
  */
 export const encodeGhost = (ghost: Ghost): string | null => {
   const origin = ghost.samples[0];
   if (!origin || ghost.samples.length > GHOST_MAX_SAMPLES + 1) return null;
   const bytes = new Uint8Array(ghost.samples.length * BYTES);
   const view = new DataView(bytes.buffer);
+  const far = Math.max(...ghost.samples.map((s) => Math.max(Math.abs(s.x - origin.x), Math.abs(s.y - origin.y), Math.abs(s.z - origin.z))));
+  const unit = far * UNIT <= REACH ? UNIT : LONG_UNIT;
   for (let i = 0; i < ghost.samples.length; i += 1) {
     const s = ghost.samples[i];
-    const place = [s.x - origin.x, s.y - origin.y, s.z - origin.z].map((metres) => Math.round(metres * UNIT));
+    const place = [s.x - origin.x, s.y - origin.y, s.z - origin.z].map((metres) => Math.round(metres * unit));
     if (place.some((units) => !Number.isFinite(units) || Math.abs(units) > REACH)) return null;
     place.forEach((units, k) => view.setInt16(i * BYTES + k * 2, units));
     const turn = ((s.facing % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
     view.setUint8(i * BYTES + 6, Math.round((turn / (2 * Math.PI)) * 256) & 255);
     view.setUint8(i * BYTES + 7, (s.grounded ? 1 : 0) | (s.rolling ? 2 : 0) | (s.pouncing ? 4 : 0) | (s.cut ? 8 : 0) | (s.swimming ? 16 : 0) | (s.under ? 32 : 0) | (s.climbing ? 64 : 0));
   }
-  return JSON.stringify({ v: 1, i: ghost.interval, n: ghost.steps, o: [origin.x, origin.y, origin.z], d: toText(bytes) });
+  return JSON.stringify({ v: 1, i: ghost.interval, n: ghost.steps, o: [origin.x, origin.y, origin.z], ...(unit === UNIT ? {} : { u: unit }), d: toText(bytes) });
 };
 
 /** Reads a ghost back from storage. Null for anything that is not a sound recording. */
@@ -222,8 +225,9 @@ export const decodeGhost = (text: unknown): Ghost | null => {
     if (typeof text !== 'string' || text.length > 40_000) return null;
     const saved: unknown = JSON.parse(text);
     if (typeof saved !== 'object' || saved === null) return null;
-    const { v, i, n, o, d } = saved as Record<string, unknown>;
+    const { v, i, n, o, u = UNIT, d } = saved as Record<string, unknown>;
     const whole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0;
+    if (u !== UNIT && u !== LONG_UNIT) return null;
     if (v !== 1 || !whole(i) || !whole(n) || typeof d !== 'string') return null;
     if (!Array.isArray(o) || o.length !== 3 || !o.every((value) => typeof value === 'number' && Number.isFinite(value))) return null;
     const bytes = fromText(d);
@@ -236,9 +240,9 @@ export const decodeGhost = (text: unknown): Ghost | null => {
     for (let k = 0; k < count; k += 1) {
       const flags = view.getUint8(k * BYTES + 7);
       samples.push({
-        x: (o[0] as number) + view.getInt16(k * BYTES) / UNIT,
-        y: (o[1] as number) + view.getInt16(k * BYTES + 2) / UNIT,
-        z: (o[2] as number) + view.getInt16(k * BYTES + 4) / UNIT,
+        x: (o[0] as number) + view.getInt16(k * BYTES) / u,
+        y: (o[1] as number) + view.getInt16(k * BYTES + 2) / u,
+        z: (o[2] as number) + view.getInt16(k * BYTES + 4) / u,
         facing: (view.getUint8(k * BYTES + 6) / 256) * 2 * Math.PI,
         grounded: (flags & 1) !== 0,
         rolling: (flags & 2) !== 0,

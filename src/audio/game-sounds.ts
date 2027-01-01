@@ -7,6 +7,7 @@
 //   - sounds that last (Yaarbro's roll, the mosquito's whine, water lapping), set every step
 // And underwater the whole mix is muffled, for as long as the hero's head is under.
 
+import { slideGap } from '../game/avalanche';
 import type { Enemy } from '../game/enemy';
 import type { Game, GameEvent } from '../game/game';
 import { MOVE, STEP } from '../game/hero';
@@ -317,6 +318,13 @@ export class GameSounds {
       const slides = Math.min(1, Math.abs(game.ride.turning) / 120 + game.ride.braking);
       const heard = game.grounded && !game.complete ? Math.min(1, (speed / game.ride.numbers.top) * (0.55 + 0.45 * slides)) : 0;
       this.sound.setLoop('snowSlide', Math.round(heard * 20) / 20);
+    }
+
+    // The avalanche roars from the moment it breaks loose, and is at its loudest on a hero's heels; it dies away once it has stopped.
+    if (game.slide) {
+      const gap = slideGap(game.slide, -game.z);
+      const roars = gap === null ? (game.slide.phase === 'spent' ? Math.max(0, 0.5 - game.slide.clock * 0.4) : 0) : Math.min(1, Math.max(0.4, 1.15 - gap / 40));
+      this.sound.setLoop('avalanche', game.complete ? 0 : Math.round(roars * 20) / 20);
     }
 
     // The mosquito's whine: the nearest one that is still about.

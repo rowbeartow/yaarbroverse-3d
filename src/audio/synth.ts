@@ -177,6 +177,26 @@ export const RECIPES = {
       breath(ctx, out, { kind: 'low', from: 320, for: 2.1, level: 0.35, struck: false });
     },
   },
+  /** The avalanche: a deep roar with a rush over it, uneven as tumbling snow is. What is uneven goes round a whole number of times, so its join cannot be heard. */
+  avalanche: {
+    length: 1,
+    loop: true,
+    draw: (ctx, out) => {
+      const rolls = ctx.createGain();
+      rolls.gain.value = 0.75;
+      for (const [rate, deep] of [[3, 0.16], [5, 0.1]] as const) {
+        const lfo = ctx.createOscillator();
+        const depth = ctx.createGain();
+        lfo.frequency.value = rate;
+        depth.gain.value = deep;
+        lfo.connect(depth).connect(rolls.gain);
+        lfo.start(0);
+      }
+      rolls.connect(out);
+      breath(ctx, rolls, { kind: 'low', from: 170, for: 2.1, level: 0.8, struck: false });
+      breath(ctx, rolls, { kind: 'band', from: 620, for: 2.1, level: 0.22, struck: false, q: 0.5 });
+    },
+  },
   /** The mosquito's warning: the whine climbs and quickens before it dives. */
   mosquitoTell: {
     length: 0.6,
