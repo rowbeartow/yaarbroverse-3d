@@ -41,7 +41,7 @@ export interface SelkirkNumbers extends TrailNumbers {
 export const SELKIRKS: Record<Difficulty, SelkirkNumbers> = {
   easy: {
     mountain: 'steep', ride: { top: 10, tree: 'bump', landing: 'always' }, wide: 14, ramps: 0.62, rim: 'bank', hearts: 5, protection: 1.5,
-    gates: { apart: 24, half: 2.6, swing: 0.32 }, rocks: { apart: 18, many: 1, gap: 6 }, log: 0.4, ice: 0.45, sleds: [955],
+    gates: { apart: 24, half: 2.6, swing: 0.32 }, rocks: { apart: 18, many: 1, gap: 6 }, log: 0.4, ice: 0.45, sleds: [232, 955],
     marmots: { ahead: 17, most: 1.15, rest: 2.4, winds: 0.9, flies: 1.15, leads: 0, throws: 3, tired: 7, marks: true },
     leaves: { edge: [8, 3.2], ramp: [5, 3.7] },
     // Roars up close behind and never catches anyone.

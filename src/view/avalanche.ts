@@ -3,7 +3,7 @@
 // bounding along before it. One draw for the billows and one for the lumps.
 // Looks only: its front is where the rules have it.
 
-import { Color, Group, IcosahedronGeometry, InstancedMesh, MeshLambertMaterial, Object3D } from 'three';
+import { CanvasTexture, Color, Group, IcosahedronGeometry, InstancedMesh, MeshLambertMaterial, Object3D, Sprite, SpriteMaterial } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { SlideSpot, SlideState } from '../game/avalanche';
 import type { Hill } from '../game/hill';
@@ -14,6 +14,8 @@ import { skyLit } from './story/snow-light';
 export const AVALANCHE_LOOK = {
   billows: 170,
   lumps: 34,
+  /** Soft clouds of powder hanging over the front: few, for each is a big part of the picture. */
+  clouds: 7,
   /** How far back from its front a billow rolls, how high the highest get, metres, and how many times a second one comes round. */
   deep: 24,
   high: 10,
@@ -31,6 +33,8 @@ export class AvalancheView {
   private readonly look: MeshLambertMaterial;
   private readonly place = new Object3D();
   private readonly seeds: { across: number; phase: number; size: number; spin: number }[];
+  private readonly clouds: Sprite[] = [];
+  private readonly powder: SpriteMaterial | null = null;
   private clock = 0;
 
   constructor(
@@ -61,6 +65,24 @@ export class AvalancheView {
     for (const mesh of [this.billows, this.lumps]) {
       mesh.frustumCulled = false;
       this.group.add(mesh);
+    }
+    if (!simple) {
+      const picture = document.createElement('canvas');
+      picture.width = picture.height = 64;
+      const pen = picture.getContext('2d', { willReadFrequently: true })!;
+      const soft = pen.createRadialGradient(32, 32, 2, 32, 32, 32);
+      soft.addColorStop(0, 'rgba(255,255,255,0.75)');
+      soft.addColorStop(0.55, 'rgba(244,248,255,0.34)');
+      soft.addColorStop(1, 'rgba(240,246,255,0)');
+      pen.fillStyle = soft;
+      pen.fillRect(0, 0, 64, 64);
+      this.powder = new SpriteMaterial({ map: new CanvasTexture(picture), transparent: true, depthWrite: false, opacity: 0.7 });
+      for (let i = 0; i < AVALANCHE_LOOK.clouds; i += 1) {
+        const cloud = new Sprite(this.powder);
+        cloud.renderOrder = 6;
+        this.clouds.push(cloud);
+        this.group.add(cloud);
+      }
     }
     this.group.visible = false;
   }
@@ -101,6 +123,17 @@ export class AvalancheView {
         put(this.lumps, i - billows, state.s - 3 + 6 * Math.sin(t * Math.PI) * (0.4 + 0.6 * seed.size), x, 2.6 * Math.abs(Math.sin(t * Math.PI * 2)) * (1 - t) + 0.2, (0.18 + 0.42 * seed.size) * grows, this.clock * 7 + seed.spin);
       }
     });
+    // The powder drifts up off the front and thins as it goes.
+    this.clouds.forEach((cloud, i) => {
+      const t = (i / this.clouds.length + this.clock * 0.16) % 1;
+      const across = ((i * 0.618) % 1) * 2 - 1;
+      const s = Math.min(state.s + 1.5 - t * 12, this.spot.to + 4);
+      const x = middle + across * wide * 0.8;
+      const on = laid(bend, x, -s);
+      const size = (5 + 9 * t) * grows * Math.sin(Math.min(1, t * 4) * 1.57) * Math.sin(Math.min(1, (1 - t) * 3) * 1.57);
+      cloud.position.set(on.x, hill.trail(s, x) + 1.5 + t * 9, on.z);
+      cloud.scale.setScalar(Math.max(0.001, size));
+    });
     this.billows.instanceMatrix.needsUpdate = true;
     this.lumps.instanceMatrix.needsUpdate = true;
   }
@@ -112,5 +145,7 @@ export class AvalancheView {
     this.billows.dispose();
     this.lumps.dispose();
     this.look.dispose();
+    this.powder?.map?.dispose();
+    this.powder?.dispose();
   }
 }
