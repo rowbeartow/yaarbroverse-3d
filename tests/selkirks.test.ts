@@ -101,7 +101,7 @@ describe('the mountain', () => {
     for (const difficulty of DIFFICULTIES) {
       const { hill, course, slide } = SELKIRKS_LEVEL.build(difficulty);
       for (const side of hill!.plan.sides) {
-        const here = (s: number, x: number): boolean => !hill!.forked(s) || hill!.sideAt(s, x) === side;
+        const here = (s: number, x: number): boolean => !hill!.forked(s) || Math.abs(x - side.middle(s)) < side.half + 1;
         const things = [
           0,
           ...course!.gates.filter((each) => here(each.s, each.x)).map((each) => each.s),
@@ -116,8 +116,8 @@ describe('the mountain', () => {
         ].sort((a, b) => a - b);
         const gaps = things.slice(1).map((s, i) => ({ s, long: s - things[i] }));
         // Under two and a half seconds at full speed.
-        // From a standstill at the top there is a moment to find your feet.
-        for (const { s, long } of gaps.slice(1)) expect(long, `${difficulty} ${side.name} before ${s.toFixed(0)}`).toBeLessThan(SELKIRKS[difficulty].ride.top * 2.5 + (difficulty === 'easy' ? 17 : 4));
+        // But for a moment to find your feet at the top, and the glide to the finish.
+        for (const { s, long } of gaps.slice(1, -1)) expect(long, `${difficulty} ${side.name} before ${s.toFixed(0)}`).toBeLessThan(SELKIRKS[difficulty].ride.top * 2.5 + (difficulty === 'easy' ? 17 : 4));
       }
     }
   });

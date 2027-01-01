@@ -185,8 +185,19 @@ float snowNoise( vec2 p ) { return texture2D( uNoise, p / ${CELLS.toFixed(1)} ).
   return material;
 };
 
+/** A length of the snow: drawn from every corner it has while it is near, and from every other one each way once it is far down the hill. */
+interface SnowLength {
+  mesh: Mesh;
+  near: number;
+  far: number;
+  full: BufferGeometry;
+  light: BufferGeometry;
+}
+/** How far ahead of the hero the snow is drawn in full, metres. */
+const SNOW_FULL = 130;
+
 /** The snow, in lengths, so what is behind the hero is left out. Finer where the hill bends. */
-const snow = (hill: Hill, material: Lit, simple: boolean): { mesh: Mesh; near: number; far: number }[] => {
+const snow = (hill: Hill, material: Lit, simple: boolean): SnowLength[] => {
   const columns: number[] = [];
   const { left: LEFT, right: RIGHT } = sidesOf(hill);
   for (let x = LEFT; x < RIGHT; ) {
@@ -204,14 +215,13 @@ const snow = (hill: Hill, material: Lit, simple: boolean): { mesh: Mesh; near: n
   rows.push(end);
   const heights = rows.map((s) => columns.map((x) => drawn(hill, x, -s)));
   const wide = columns.length;
-  const lengths: { mesh: Mesh; near: number; far: number }[] = [];
+  const lengths: SnowLength[] = [];
   const each = 36;
   for (let from = 0; from < rows.length - 1; from += each) {
     const to = Math.min(rows.length - 1, from + each);
     const positions: number[] = [];
     const normals: number[] = [];
     const lie: number[] = [];
-    const index: number[] = [];
     for (let r = from; r <= to; r += 1) {
       const s = rows[r];
       const before = Math.max(0, r - 1);
@@ -233,20 +243,30 @@ const snow = (hill: Hill, material: Lit, simple: boolean): { mesh: Mesh; near: n
         lie.push(1 - smooth(0, 1.4, off), x - hill.sideAt(s, x).middle(s), light);
       }
     }
-    for (let r = 0; r < to - from; r += 1) {
-      for (let c = 0; c < wide - 1; c += 1) {
-        const a = r * wide + c;
-        index.push(a, a + 1, a + wide, a + 1, a + wide + 1, a + wide);
+    /** Its faces, from every corner or from every other one; the last row and column are always in, so nothing falls short. */
+    const faces = (step: number): number[] => {
+      const index: number[] = [];
+      for (let r = 0; r < to - from; r += step) {
+        for (let c = 0; c < wide - 1; c += step) {
+          const [a, b] = [r * wide + c, r * wide + Math.min(wide - 1, c + step)];
+          const on = (Math.min(to - from, r + step) - r) * wide;
+          index.push(a, b, a + on, b, b + on, a + on);
+        }
       }
-    }
+      return index;
+    };
     const shape = new BufferGeometry();
     shape.setAttribute('position', new Float32BufferAttribute(positions, 3));
     shape.setAttribute('normal', new Float32BufferAttribute(normals, 3));
     shape.setAttribute('lie', new Float32BufferAttribute(lie, 3));
-    shape.setIndex(index);
-    const mesh = new Mesh(bendShape(shape, hill.plan.bend), material);
+    shape.setIndex(faces(1));
+    bendShape(shape, hill.plan.bend);
+    const light = new BufferGeometry();
+    for (const name of ['position', 'normal', 'lie']) light.setAttribute(name, shape.getAttribute(name));
+    light.setIndex(faces(2));
+    const mesh = new Mesh(shape, material);
     mesh.receiveShadow = true;
-    lengths.push({ mesh, near: -rows[from], far: -rows[to] });
+    lengths.push({ mesh, near: -rows[from], far: -rows[to], full: shape, light });
   }
   return lengths;
 };
@@ -619,7 +639,10 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
       // What is behind the hero is only seen where the camera looks at it.
       const views = viewsAt(plan.views ?? [], -heroZ);
       const behind = views.front > 0 ? 190 : views.side > 0 ? 70 : 26;
-      for (const { mesh, far } of lengths) mesh.visible = far <= heroZ + behind;
+      for (const { mesh, near, far, full, light } of lengths) {
+        mesh.visible = far <= heroZ + behind;
+        mesh.geometry = near < heroZ - SNOW_FULL ? light : full;
+      }
       const at = laid(bend, heroX, heroZ);
       firs.show(at.x, at.z, plain);
       const ahead = laid(bend, heroX, heroZ - 6 * (1 - 2 * views.front));
@@ -636,6 +659,10 @@ export const buildStorySlope = (level: Level, materials: StoryMaterials, rendere
     dispose() {
       firs.dispose();
       things?.dispose();
+      for (const { full, light } of lengths) {
+        full.dispose();
+        light.dispose();
+      }
       look.dispose();
       noiseMap.dispose();
     },
